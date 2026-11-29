@@ -15,7 +15,7 @@
     "loopOuterDiameter": 540,
     "loopCenter": [
       540,
-      660
+      637
     ]
   },
   "fruitRings": {
@@ -39,16 +39,16 @@
     ]
   },
   "trackCar": {
-    "comment": "Cars use ONE scale everywhere (parking, plaza, track) so they never change size when they move between areas. That scale comes from the parking cell (parking.carFill.maxWidth x cell); widthOfRoad is the target it must meet on the track (checked by tests).",
-    "widthOfRoad": 0.8,
+    "comment": "Cars use ONE scale per size everywhere (lot, plaza, track). The scale comes from the parking cell; on the track medium/large cars are ~71% of the road width. (FARM2_PLAN.md 3.0: reduced from 80% so that every off-track route is physically drivable without touching parked cars; see RULES.md.)",
+    "widthOfRoad": 0.71,
     "tolerance": 0.06
   },
   "parking": {
-    "comment": "Half-cell grid spanning the screen width (~4.6% margins): cell = one car width (px); cols/rows are counted in HALF cells (20 x 9 = 10 x 4.5 cells). maxHoleHalfCells: largest connected empty region; empty 2x2 blocks are never allowed.",
-    "cols": 20,
-    "rows": 9,
-    "cell": 98,
-    "originY": 1312,
+    "comment": "Half-cell grid spanning the screen width (~5% margins): cell = one car width (px); cols/rows are counted in HALF cells (22 x 8 = 11 x 4 cells). maxHoleHalfCells: largest 8-connected empty region; empty 2x2 blocks are never allowed.",
+    "cols": 22,
+    "rows": 8,
+    "cell": 88,
+    "originY": 1396,
     "laneWidth": 92,
     "maxHoleHalfCells": 4,
     "carFill": {
@@ -57,7 +57,7 @@
     }
   },
   "props": {
-    "centerY": 1842,
+    "centerY": 1840,
     "size": [
       190,
       100
@@ -65,21 +65,53 @@
     "pitch": 270
   },
   "stalls": {
-    "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). One faint ground-colored guide line per available stall (a parked car covers it). Cars park nose-up tilted 20 deg toward the left leg; headingDeg -110 uses the near top-down 'up' sprite, whose width matches the real car width. count = default quota, max = after expansion.",
+    "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). Stall i is centred at (firstX + i*pitch, rowY), between the two corridors. Each stall is marked by two faint ground-colored lines; a parked car stands between them. Cars drive in nose first from the lane with a tight turn (turnRadius) and reverse out; headingDeg -110 = nose up, tilted 20 deg toward the left leg. count = default quota, max = after expansion.",
     "count": 5,
     "max": 7,
-    "rowY": 1100,
-    "pitch": 124,
+    "rowY": 1042,
+    "pitch": 105,
     "headingDeg": -110,
     "line": {
-      "length": 200,
-      "width": 8,
+      "length": 190,
+      "width": 6,
       "alpha": 0.55,
       "color": [
         196,
         172,
         132
       ]
-    }
+    },
+    "firstX": 199,
+    "turnRadius": 27
+  },
+  "routes": {
+    "comment": "Junctions and one-way off-track routes (logical px). mergeX/divergeX: where cars join the left leg / leave the right leg (on screen, ~15% / ~85% of the width). Cars come up the left corridor, turn onto the left leg's line (behind the merge point) and are on the centerline runIn px after the merge point; cars for the stalls leave runIn px before the diverge point, follow the right leg to the right corridor and go down to the lane. laneY: one-way (leftward) lane between stalls and lot. lotEdgeLeftX/RightX: off-screen edge lanes for cars leaving the lot sideways: a car only turns once its tail has cleared the lot, so it briefly leaves the screen (like the legs do). lotTurnRadius: tight turn from the lot onto the lane (keeps long cars clear of the stalls). trackExtension: straight extension of the right leg so leaving cars get fully off screen. mergeZone: radius around the merge/diverge points where a route may overlap the road.",
+    "mergeX": 162,
+    "divergeX": 918,
+    "laneY": 1270,
+    "leftCorridorX": 53,
+    "rightCorridorX": 1027,
+    "lotEdgeLeftX": -70,
+    "lotEdgeRightX": 1150,
+    "turnRadius": 50,
+    "trackExtension": 420,
+    "mergeZone": 260,
+    "runIn": 60,
+    "lotTurnRadius": 27
+  },
+  "carSize": {
+    "comment": "On-screen car size per type at the shared scale (sprite 'up' view: length x width), used for spacing, leaving the screen and route clearance tests; tests check it against the sprites.",
+    "small": [
+      110,
+      68
+    ],
+    "medium": [
+      150,
+      88
+    ],
+    "large": [
+      191,
+      90
+    ]
   }
 }

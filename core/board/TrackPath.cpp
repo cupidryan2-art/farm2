@@ -66,6 +66,16 @@ std::optional<TrackPath::Placement> TrackPath::fitPlacement(const std::string& j
     return p;
 }
 
+TrackPath TrackPath::extended(float extra, float step) const {
+    std::vector<Vec2f> pts = points_;
+    const Vec2f dir = (points_.back() - points_[points_.size() - 2]).normalized();
+    for (float d = step; d <= extra + 1e-3f; d += step) pts.push_back(points_.back() + dir * d);
+    TrackPath out(std::move(pts));
+    out.halfWidth_ = halfWidth_;
+    out.loop_ = loop_;
+    return out;
+}
+
 size_t TrackPath::segmentAt(float s) const {
     const auto it = std::upper_bound(cumulative_.begin(), cumulative_.end(), s);
     const auto idx = static_cast<size_t>(std::distance(cumulative_.begin(), it));

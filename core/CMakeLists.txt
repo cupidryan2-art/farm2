@@ -6,10 +6,18 @@ add_library(farm_core STATIC
   common/Rng.cpp
   board/TrackPath.cpp
   board/RingLayout.cpp
+  board/BoardModel.cpp
+  board/RefillPlanner.cpp
   parking/ParkingLot.cpp
   parking/ParkingGenerator.cpp
   game/LayoutConfig.cpp
   game/LevelConfig.cpp
+  game/RouteNetwork.cpp
+  game/SlotManager.cpp
+  game/World.cpp
+  game/RuleEngine.cpp
+  game/Snapshot.cpp
+  controller/GameController.cpp
 )
 target_include_directories(farm_core PUBLIC ${CMAKE_SOURCE_DIR})
 target_link_libraries(farm_core PUBLIC nlohmann_json::nlohmann_json PRIVATE farm2_warnings)

@@ -22,7 +22,7 @@ struct LayoutConfig {
     float trackCarTolerance = 0.06f;
     // waiting stalls on the plaza (FARM2_PLAN.md 3.0)
     int stallCount = 5, stallMax = 7;
-    float stallRowY = 1080, stallPitch = 124, stallHeadingDeg = -115;
+    float stallFirstX = 200, stallRowY = 1090, stallPitch = 116, stallHeadingDeg = -110, stallTurnRadius = 30;
     float stallLineLength = 200, stallLineWidth = 8, stallLineAlpha = 0.55f;
     int stallLineColor[3] = {196, 172, 132};
     int parkingCols = 14, parkingRows = 12;   // half cells
@@ -30,17 +30,20 @@ struct LayoutConfig {
     float parkingOriginY = 1294, laneWidth = 92;
     int maxHoleHalfCells = 3;
     float carLengthFill = 0.95f, carMaxWidth = 1.04f;
+    // routes / junctions
+    float mergeX = 162, divergeX = 918, laneY = 1270, leftCorridorX = 58, rightCorridorX = 1022;
+    float lotEdgeLeftX = -2, lotEdgeRightX = 1082, turnRadius = 56, trackExtension = 420, mergeZone = 150;
+    float lotTurnRadius = 27, runIn = 60;
+    Vec2f carSize[3] = {{123, 76}, {167, 98}, {213, 100}};  // per VehicleSize: on-screen length, width
     float propsCenterY = 1854, propsPitch = 270;
     Vec2f propSize{190, 116};
 
     float halfCell() const { return parkingCell * 0.5f; }
     // The single on-screen car width (all sizes, all areas): see layout.json "trackCar".
     float carWidth() const { return parkingCell * carMaxWidth; }
-    // Stall i (0 .. stallMax-1): fixed positions, the default ones on the left (entrance side),
-    // the ones unlocked by "+" appended on the right.
-    Vec2f stallCenter(int i) const {
-        return {screenW * 0.5f + (static_cast<float>(i) - static_cast<float>(stallMax - 1) * 0.5f) * stallPitch, stallRowY};
-    }
+    // Stall i (0 .. stallMax-1): fixed positions left to right; the ones unlocked by "+" are
+    // appended on the right.
+    Vec2f stallCenter(int i) const { return {stallFirstX + static_cast<float>(i) * stallPitch, stallRowY}; }
     float parkingOriginX() const { return (screenW - static_cast<float>(parkingCols) * halfCell()) * 0.5f; }
 };
 

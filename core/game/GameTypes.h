@@ -1,0 +1,75 @@
+#pragma once
+// Plain types shared by the gameplay core: vehicle state machine, commands (player intents),
+// events (notifications for the view; rules never wait for them), timing.
+#include <string>
+#include <vector>
+
+#include "core/board/BoardModel.h"
+#include "core/common/Types.h"
+
+namespace farm {
+
+// FARM2_PLAN.md 2: InParking -> ToEntrance -> OnTrack -> { Leaving -> Gone | ToSlot -> Parked -> ToEntrance ... }
+// plus Stashed (claw prop). "Bumping" is presentation only and never a state.
+enum class VehicleState : uint8_t { InParking, ToEntrance, OnTrack, Leaving, Gone, ToSlot, Parked, Stashed };
+const char* nameOf(VehicleState s);
+
+enum class RouteKind : uint8_t { None, LotExit, StallToMerge, DivertToStall, Lift };
+
+enum class Outcome : uint8_t { Playing, Win, Fail };
+
+enum class CommandType : uint8_t {
+    TapLotCar,      // dispatch a parked-lot car
+    TapStallCar,    // send a waiting car around again
+    TapStash,       // bring the stashed car back (needs a free quota)
+    ExpandSlots,    // "+" approved by the host
+    Revive,         // +1 slot once, after a fail
+    PropUfo,        // lift a lot car to the entrance, ignoring blockers
+    PropClaw,       // move a waiting car to the stash, freeing its quota
+    PropShuffle,    // recolor the lot (capacity per color preserved)
+};
+const char* nameOf(CommandType t);
+
+struct Command {
+    Tick tick = 0;  // applied at the start of this tick
+    CommandType type = CommandType::TapLotCar;
+    VehicleId target = kInvalidId;
+};
+
+enum class EventType : uint8_t {
+    Dispatched,        // a = stall bound
+    Bumped,            // a = blocking vehicle (view: drive to the blocker, bounce back)
+    SlotsFull,         // tap refused: no free quota
+    NotWaiting,        // tap on something that cannot move now
+    StateChanged,      // a = old state, b = new state
+    Merged,            // entered the track
+    FruitCollected,    // a = fruit id, b = column, c = color; t = exact contact time (tick fraction)
+    RefillCommitted,   // plan carried in GameEvent::refill
+    QuotaChanged,      // a = used, b = capacity
+    Gone,              // drove off screen; quota released
+    StashChanged,      // a = vehicle in the stash (or -1)
+    LotShuffled,
+    OutcomeChanged,    // a = Outcome
+};
+
+struct RefillPlan;  // fwd (RefillPlanner.h)
+
+struct GameEvent {
+    EventType type = EventType::StateChanged;
+    Tick tick = 0;
+    VehicleId vehicle = kInvalidId;
+    int a = 0, b = 0, c = 0;
+    double t = 0.0;
+};
+
+struct LogicTiming {
+    float trackSpeed = 9.f;      // px per tick on the track
+    float offTrackSpeed = 9.f;   // px per tick on routes
+    float reverseSpeed = 4.5f;   // px per tick while reversing out of a stall
+    float minGap = 14.f;         // bumper-to-bumper gap kept between moving cars
+    int refillMoveTicks = 18;
+    int refillWaveGapTicks = 6;
+};
+bool loadLogicTiming(const std::string& animConfigPath, LogicTiming& out, std::string* error = nullptr);
+
+} // namespace farm

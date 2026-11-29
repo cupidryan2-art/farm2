@@ -36,6 +36,9 @@ public:
     static std::optional<Placement> fitPlacement(const std::string& jsonPath, float loopOuterDiameter,
                                                  Vec2f loopCenter, std::string* error = nullptr);
 
+    // Same path with a straight extension of `extra` px past its end (loop info kept).
+    TrackPath extended(float extra, float step = 4.f) const;
+
     float length() const { return cumulative_.empty() ? 0.f : cumulative_.back(); }
     Vec2f positionAt(float s) const;   // s clamped to [0, length]
     Vec2f tangentAt(float s) const;    // unit direction of travel

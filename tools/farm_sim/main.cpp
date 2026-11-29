@@ -1,0 +1,134 @@
+// farm_sim: headless simulation, level validation and solving.
+//
+//   farm_sim --level L1 [--solve] [--budget N] [--max-resends R] [--assets DIR] [--json out.json]
+//   farm_sim --all --solve
+//
+// Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
+// Solve: shortest solution in player actions (see Solver.h), difficulty metrics:
+//   shortest solution steps, average number of available actions along it, peak quota used.
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "Solver.h"
+#include "core/game/Snapshot.h"
+#include "core/parking/ParkingGenerator.h"
+
+using namespace farm;
+
+namespace {
+
+struct Args {
+    std::vector<std::string> levels;
+    bool solve = false;
+    long long budget = 200000;
+    int maxResends = 12;
+    std::string assets = FARM2_ASSET_DIR;
+    std::string json;
+    std::string replayOut;
+};
+
+int run(const Args& a) {
+    nlohmann::json report = nlohmann::json::array();
+    bool allOk = true;
+    for (const auto& id : a.levels) {
+        std::string err;
+        auto world = loadWorld(a.assets, id, &err);
+        if (!world) { std::fprintf(stderr, "%s: %s\n", id.c_str(), err.c_str()); return 2; }
+        GameModel m;
+        if (!newGame(*world, m, &err)) { std::fprintf(stderr, "%s: %s\n", id.c_str(), err.c_str()); return 2; }
+
+        // ---- validation ----
+        const size_t nColors = world->colors.keys.size();
+        const auto fruits = world->level.fruitCountByColor(nColors);
+        std::vector<int> cap(nColors, 0);
+        for (const auto& v : m.vehicles) cap[static_cast<size_t>(v.color)] += v.capacity;
+        const bool capOk = cap == fruits;
+        std::printf("== %s (%s) ==\n", id.c_str(), world->level.name.c_str());
+        std::printf("fruits %d in %d rings x %d; cars %zu; quota %d (max %d)\n", m.board.remaining(),
+                    world->level.ringCount, world->rings.perRing(), m.vehicles.size(), m.slots.capacity(),
+                    m.slots.maxCapacity());
+        std::printf("capacity per color == fruits per color: %s\n", capOk ? "yes" : "NO");
+        std::printf("parking: occupancy %.0f%%, blocker depth %d, largest gap %d half cells, lot exit order %s\n",
+                    m.lot.occupancy() * 100.0, maxBlockerDepth(m.lot), largestHole(m.lot),
+                    exitOrder(m.lot).size() == m.lot.cars().size() ? "exists" : "MISSING");
+        allOk = allOk && capOk;
+        nlohmann::json lj{{"level", id}, {"fruits", m.board.remaining()}, {"cars", m.vehicles.size()},
+                          {"capacityMatches", capOk}, {"blockerDepth", maxBlockerDepth(m.lot)},
+                          {"occupancy", m.lot.occupancy()}};
+
+        if (a.solve) {
+            Solver s(*world, SolveOptions{a.budget, a.maxResends});
+            const auto t0 = std::chrono::steady_clock::now();
+            const SolveResult r = s.solve(m);
+            const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            std::printf("solve: %s; %s; %lld nodes, %lld simulated ticks, %.1f s\n",
+                        r.solved ? "SOLVED" : "no solution found",
+                        r.solved ? (r.exhaustive ? "shortest PROVEN (the next tighter bound was searched completely)"
+                                                 : "best found, NOT proven shortest (node budget hit while tightening)")
+                                 : (r.exhaustive ? "search complete: unsolvable" : "stopped at the node budget"),
+                        r.nodes, r.simulatedTicks, secs);
+            if (r.solved) {
+                std::printf("shortest solution: %zu actions (%zu dispatches + %d re-sends)\n", r.path.size(),
+                            r.path.size() - static_cast<size_t>(r.resends), r.resends);
+                std::printf("average available actions: %.2f\n", r.avgLegalActions);
+                std::printf("peak quota used: %d / %d\n", r.peakQuota, m.slots.capacity());
+                std::printf("actions:");
+                for (const auto& st : r.path)
+                    std::printf(" %s%d", st.action.type == CommandType::TapStallCar ? "R" : "D", st.action.target);
+                std::printf("\n");
+                if (!a.replayOut.empty()) {  // a replay of the solution (acting at rest)
+                    GameModel rm = m;
+                    RuleEngine e(*world, rm);
+                    Replay rep{id, {}};
+                    for (const auto& st : r.path) {
+                        Command c = st.action;
+                        c.tick = rm.tick;
+                        rep.commands.push_back(c);
+                        e.submit(c);
+                        e.runUntilQuiet(60 * 60);
+                        if (rm.outcome == Outcome::Playing && !e.quiescent()) e.runUntilQuiet(60 * 60);
+                    }
+                    std::ofstream(a.replayOut + "/" + id + "_solution.json") << replayToJson(rep).dump(1);
+                }
+            }
+            lj["solve"] = {{"solved", r.solved},       {"exhaustive", r.exhaustive},  {"actions", r.path.size()},
+                           {"resends", r.resends},     {"avgLegalActions", r.avgLegalActions},
+                           {"peakQuota", r.peakQuota}, {"nodes", r.nodes},            {"seconds", secs}};
+            allOk = allOk && r.solved;
+        }
+        report.push_back(lj);
+    }
+    if (!a.json.empty()) std::ofstream(a.json) << report.dump(2);
+    return allOk ? 0 : 1;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    Args a;
+    for (int i = 1; i < argc; ++i) {
+        const std::string k = argv[i];
+        auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : std::string(); };
+        if (k == "--level") a.levels.push_back(next());
+        else if (k == "--all") a.levels = {"L1", "L2"};
+        else if (k == "--solve") a.solve = true;
+        else if (k == "--budget") a.budget = std::atoll(next().c_str());
+        else if (k == "--max-resends") a.maxResends = std::atoi(next().c_str());
+        else if (k == "--assets") a.assets = next();
+        else if (k == "--json") a.json = next();
+        else if (k == "--replay-out") a.replayOut = next();
+        else { std::fprintf(stderr, "unknown argument %s\n", k.c_str()); return 2; }
+    }
+    if (a.levels.empty()) {
+        std::fprintf(stderr, "usage: farm_sim --level L1 [--solve] [--budget N] | --all --solve\n");
+        return 2;
+    }
+    return run(a);
+}

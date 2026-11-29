@@ -4,6 +4,10 @@ add_executable(farm_tests
   test_track_path.cpp
   test_sprite_dir.cpp
   test_layout.cpp
+  test_routes.cpp
+  test_engine.cpp
+  test_snapshot.cpp
+  test_controller.cpp
 )
 target_link_libraries(farm_tests PRIVATE farm_core doctest::doctest farm2_warnings)
 # view/SpriteDir.h is header-only pure math; tests may include it without raylib.

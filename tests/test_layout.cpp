@@ -75,7 +75,7 @@ std::vector<Vec2f> carOutline(Vec2f c, Vec2f u, float length, float width) {
 }
 } // namespace
 
-TEST_CASE("Layout: one scale per car size; medium/large cars are ~80% of the road width on the track") {
+TEST_CASE("Layout: one scale per car size; medium/large cars are ~71% of the road width on the track") {
     Fixture f;
     const auto m = manifest();
     const float road = f.track.halfWidth() * 2.f;
@@ -90,6 +90,9 @@ TEST_CASE("Layout: one scale per car size; medium/large cars are ~80% of the roa
         CHECK(std::max(d.upH, d.sideW) * k >= foot * 0.8f);         // and fills most of it
         if (size != VehicleSize::Small)
             CHECK(d.upW * k / road == doctest::Approx(f.layout.trackCarWidthOfRoad).epsilon(f.layout.trackCarTolerance));
+        // layout.json "carSize" (used by core for spacing / collisions) matches the drawn sprite
+        CHECK(std::abs(f.layout.carSize[static_cast<int>(size)].x - d.upH * k) <= 2.f);
+        CHECK(std::abs(f.layout.carSize[static_cast<int>(size)].y - d.upW * k) <= 2.f);
     }
     // parking spans the screen width with ~4% margins
     const float margin = f.layout.parkingOriginX() / f.layout.screenW;

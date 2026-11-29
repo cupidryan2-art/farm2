@@ -1,0 +1,17 @@
+{
+  "comment": "Timing. 'logic' values change the rules' timeline (read by core, 60 ticks/s); 'view' values only change how things are shown.",
+  "logic": {
+    "trackSpeed": 9.0,
+    "offTrackSpeed": 9.0,
+    "reverseSpeed": 4.5,
+    "minGap": 14,
+    "refillMoveTicks": 18,
+    "refillWaveGapTicks": 6
+  },
+  "view": {
+    "fruitFlightSeconds": 0.3,
+    "bumpSeconds": 0.25,
+    "toastSeconds": 1.4,
+    "easing": "outCubic"
+  }
+}

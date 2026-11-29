@@ -23,6 +23,7 @@ target_compile_options(farm2_warnings INTERFACE
 set(FARM2_ASSET_DIR "${CMAKE_SOURCE_DIR}/assets")
 
 add_subdirectory(core)
+add_subdirectory(tools)
 if(FARM2_BUILD_VIEW)
   add_subdirectory(view)
   add_subdirectory(app)
@@ -32,6 +33,9 @@ if(FARM2_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
   # Rule 1 of CLAUDE.md: core must never include raylib / engine headers.
+  # Every shipped level must be solvable by the headless solver (small budget: finds a solution,
+  # does not try to prove it shortest).
+  add_test(NAME levels_are_solvable COMMAND farm_sim --all --solve --budget 60000 --max-resends 12)
   add_test(NAME core_has_no_engine_includes
            COMMAND ${CMAKE_SOURCE_DIR}/tools/check_core_deps.sh ${CMAKE_SOURCE_DIR}/core)
 endif()
