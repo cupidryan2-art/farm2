@@ -47,12 +47,14 @@ void FxView::drawFlights() {
                    flights_.end());
     for (const Flight& f : flights_) {
         const float t = clamp01(static_cast<float>((now - f.start) / (f.end - f.start)));
-        // parabola to the roof slot it lands on; the landing point follows the moving car
-        const Vec2f to = vehicles_.roofSlot(f.vehicle, f.slot);
+        // parabola into the car's cargo bed; the landing point follows the moving car
+        const Vec2f to = vehicles_.cargoPoint(f.vehicle);
         const Vec2f p = lerp(f.from, to, t) + Vec2f{0.f, -4.f * c_.timing.fruitFlightArc * t * (1.f - t)};
         const Texture2D& tex = c_.res.texture("fruits/fruit_" + c_.world.colors.fruits[static_cast<size_t>(f.color)] + ".png");
-        const float land = c_.timing.roofFruitSize / f.size;
-        const float size = f.size * (1.f + (land - 1.f) * t);
+        const float land = c_.timing.landFruitSize / f.size;
+        // shrinks on the way and sinks into the cargo bed over the last fifth of the flight
+        const float sink = t > 0.8f ? 1.f - 0.7f * (t - 0.8f) / 0.2f : 1.f;
+        const float size = f.size * (1.f + (land - 1.f) * t) * sink;
         DrawEllipse(static_cast<int>(lerp(f.from, to, t).x), static_cast<int>(lerp(f.from, to, t).y + 10), size * 0.35f,
                     size * 0.12f, {40, 30, 20, static_cast<unsigned char>(50 * (1.f - t))});
         drawSpriteScaled(tex, rv(p), size / static_cast<float>(std::max(tex.width, tex.height)));
@@ -96,9 +98,9 @@ void FxView::drawBursts() {
         const Color tint = fruitColor(c_.world.colors.keys[static_cast<size_t>(b.color)]);
         uint32_t seed = static_cast<uint32_t>(b.vehicle * 7919 + (b.slot + 2) * 104729);
         auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.f; };
-        if (b.slot >= 0) {  // a small pop of sparkles on the roof slot
+        if (b.slot >= 0) {  // a small pop of sparkles where the fruit dropped in
             const float t = static_cast<float>((now - b.start) / landLife);
-            const Vec2f c = vehicles_.roofSlot(v.id, b.slot);
+            const Vec2f c = vehicles_.cargoPoint(v.id);
             for (int i = 0; i < 7; ++i) {
                 const float a = rnd() * 6.2831853f, d = (18.f + rnd() * 22.f) * easeOutCubic(t);
                 const Vector2 q{c.x + std::cos(a) * d, c.y + std::sin(a) * d - 10.f * t};

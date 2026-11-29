@@ -20,8 +20,7 @@ struct ViewTiming {
     float snapDistance = 160.f;  // a pose jumping farther in one tick is not interpolated
     std::string refillEasing = "outCubic";
     float outerRingBrightness = 0.75f;  // D16: non-inner fruits are drawn darker
-    float roofFruitSize = 30.f, roofFruitSpacing = 24.f;
-    float roofOffsetY[8] = {-14, -9, -2, -9, -14, -9, -2, -9};  // per sprite direction (kDir8Keys)
+    float landFruitSize = 30.f;  // a flying fruit shrinks to this size as it drops into the car
     float clawSeconds = 0.8f, flipSeconds = 0.43f;
     float panelDelaySeconds = 0.75f, panelPopSeconds = 0.37f, maskFadeSeconds = 0.23f;
     int confettiCount = 140;
@@ -39,10 +38,7 @@ struct ViewTiming {
         snapDistance = v.value("snapDistance", snapDistance);
         refillEasing = v.value("refillEasing", refillEasing);
         outerRingBrightness = v.value("outerRingBrightness", outerRingBrightness);
-        roofFruitSize = v.value("roofFruitSize", roofFruitSize);
-        roofFruitSpacing = v.value("roofFruitSpacing", roofFruitSpacing);
-        if (v.contains("roofOffsetY"))
-            for (size_t i = 0; i < 8 && i < v["roofOffsetY"].size(); ++i) roofOffsetY[i] = v["roofOffsetY"][i].get<float>();
+        landFruitSize = v.value("landFruitSize", landFruitSize);
         clawSeconds = v.value("clawSeconds", clawSeconds);
         flipSeconds = v.value("flipSeconds", flipSeconds);
         panelDelaySeconds = v.value("panelDelaySeconds", panelDelaySeconds);

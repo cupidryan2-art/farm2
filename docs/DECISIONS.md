@@ -263,3 +263,10 @@
   - 测试 `Replay: the same input twice…` 里的简单"玩家"在新 L3 上 40 秒内一颗水果都收不到（停满 5 辆没用的车后死局），改为只测 L1、L2；新增 `Replay: every shipped solution played twice wins with the same state hash (L1, L2, L3)`，用整局解法回放验证确定性。
 - **提出者**：我提出"难度偏低"并确认目标值；AI 执行候选挑选并发现 L3 严格口径 100% 的现象。
 - **验证**：ctest 16/16（`levels_are_solvable`、`gamescene_plays_L2/L3`、`gamescene_fails_L2/L3` 均用新回放）；slow 套件 `Baked lots == regenerated lots` 通过；`farm_sim --all --solve --budget 600000 --random 1000`。
+
+## D29 删除车顶叠放水果，车上只显示剩余容量数字 ✅
+- **来源**：我试玩时发现车顶只放 2–4 个缩小的水果，既看不清，又破坏美观。
+- **决定**（我）：删除车顶叠放，车上只显示剩余容量数字（车尾圆牌）。
+- **AI 补充的细节**：收集的水果仍按抛物线飞向车辆，最后 1/5 的路程缩小并沉进车斗，落点处保留闪光；数字仍在水果落进车斗时才减少（2b 的做法）。`anim_config.json` 的 `roofFruitSize / roofFruitSpacing / roofOffsetY` 换成一个 `landFruitSize`。只改表现层。
+- **提出者**：我。
+- **验证**：ctest 全部通过（`gamescene_plays_L1` 等经点击路径通关）；截图 `docs/images/phase4_no_roof.png`（黄车车尾数字 2，一颗水果正沉进车斗）。

@@ -84,26 +84,7 @@ int VehicleView::landed(const Vehicle& v) const {
     return std::max(0, v.load - flying);
 }
 
-Vec2f VehicleView::roofSlot(VehicleId id, int n) const {
-    const Vehicle& v = c_.model.vehicles[static_cast<size_t>(id)];
-    const Pose p = pose(id);
-    const auto pick = pickSpriteDir(p.heading.x, p.heading.y);
-    const float spacing = c_.timing.roofFruitSpacing * p.scale;
-    const float first = (static_cast<float>(v.capacity) - 1.f) * 0.5f * spacing;  // centred on the roof
-    return p.pos + Vec2f{0.f, c_.timing.roofOffsetY[pick.index] * p.scale} + p.heading * (first - spacing * static_cast<float>(n));
-}
-
-void VehicleView::drawRoof(const Vehicle& v, const Pose& p) {
-    const int n = landed(v);
-    if (n <= 0) return;
-    const Texture2D& tex = c_.res.texture("fruits/fruit_" + c_.world.colors.fruits[static_cast<size_t>(v.color)] + ".png");
-    const float s = c_.timing.roofFruitSize * p.scale / static_cast<float>(std::max(tex.width, tex.height));
-    for (int i = n - 1; i >= 0; --i) {  // back to front
-        const Vec2f q = roofSlot(v.id, i);
-        DrawEllipse(static_cast<int>(q.x), static_cast<int>(q.y + 9 * p.scale), 11 * p.scale, 4 * p.scale, {40, 30, 20, 70});
-        drawSpriteScaled(tex, rv(q), s);
-    }
-}
+Vec2f VehicleView::cargoPoint(VehicleId id) const { return pose(id).pos; }
 
 float VehicleView::scaleFor(VehicleSize size, const std::string& key) {
     const auto k = std::make_pair(static_cast<int>(size), key);
@@ -127,7 +108,6 @@ void VehicleView::drawCar(const Vehicle& v, const Pose& p, ColorId color, float 
     DrawTexturePro(tex, {0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height)}, {p.pos.x, p.pos.y, w, h},
                    {w * 0.5f, h * 0.5f}, pick.residualDeg, WHITE);
     if (badge) {
-        drawRoof(v, p);
         drawBadge(p.pos, p.heading, v.size, v.capacity - landed(v), p.scale);
     }
 }

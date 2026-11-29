@@ -29,8 +29,8 @@ public:
     // Tappable car under p (lot cars, waiting cars, the stashed car), topmost first.
     VehicleId hit(Vec2f p) const;
     VehicleId hitAny(Vec2f p, bool (*accept)(const Vehicle&)) const;
-    // Where the n-th collected fruit sits on the car's roof (single file along the car).
-    Vec2f roofSlot(VehicleId id, int n) const;
+    // Where a collected fruit drops into the car (D29: no roof stack, the badge shows the count).
+    Vec2f cargoPoint(VehicleId id) const;
     void press(VehicleId id);  // tap feedback: a quick squash
 
 private:
@@ -59,7 +59,6 @@ private:
     };
     std::vector<Kick> kicks_;
     int landed(const Vehicle& v) const;
-    void drawRoof(const Vehicle& v, const Pose& p);
 };
 
 } // namespace farm::view
