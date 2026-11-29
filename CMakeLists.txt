@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.20)
+project(farm2 VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+option(FARM2_BUILD_VIEW  "Build the raylib view layer and the game app" ON)
+option(FARM2_BUILD_TESTS "Build doctest unit tests" ON)
+
+include(cmake/Dependencies.cmake)
+
+# Warnings for our own targets only (third-party code is built with its own flags).
+add_library(farm2_warnings INTERFACE)
+target_compile_options(farm2_warnings INTERFACE
+  $<$<CXX_COMPILER_ID:Clang,AppleClang,GNU>:-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion>
+  $<$<CXX_COMPILER_ID:MSVC>:/W4 /utf-8>)
+
+set(FARM2_ASSET_DIR "${CMAKE_SOURCE_DIR}/assets")
+
+add_subdirectory(core)
+if(FARM2_BUILD_VIEW)
+  add_subdirectory(view)
+  add_subdirectory(app)
+endif()
+
+if(FARM2_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+  # Rule 1 of CLAUDE.md: core must never include raylib / engine headers.
+  add_test(NAME core_has_no_engine_includes
+           COMMAND ${CMAKE_SOURCE_DIR}/tools/check_core_deps.sh ${CMAKE_SOURCE_DIR}/core)
+endif()

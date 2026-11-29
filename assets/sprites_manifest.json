@@ -1,0 +1,2522 @@
+{
+ "cars/car_l_down_blue.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_brown.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_cyan.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_green.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_left_blue.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_brown.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_cyan.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_green.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_orange.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_pink.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_purple.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_rainbow.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_red.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_left_yellow.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_orange.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_pink.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_purple.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_rainbow.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_red.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_down_right_blue.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_brown.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_cyan.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_green.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_orange.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_pink.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_purple.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_rainbow.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_red.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_right_yellow.png": {
+  "h": 180,
+  "opaque": [
+   0,
+   0,
+   184,
+   180
+  ],
+  "w": 184
+ },
+ "cars/car_l_down_yellow.png": {
+  "h": 196,
+  "opaque": [
+   0,
+   0,
+   86,
+   196
+  ],
+  "w": 86
+ },
+ "cars/car_l_left_blue.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_brown.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_cyan.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_green.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_orange.png": {
+  "h": 107,
+  "opaque": [
+   0,
+   0,
+   203,
+   107
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_pink.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_purple.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_rainbow.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_red.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_left_yellow.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_blue.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_brown.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_cyan.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_green.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_orange.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   202,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_pink.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_purple.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_rainbow.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_red.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_right_yellow.png": {
+  "h": 106,
+  "opaque": [
+   0,
+   0,
+   203,
+   106
+  ],
+  "w": 203
+ },
+ "cars/car_l_up_blue.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_brown.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_cyan.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_green.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_left_blue.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_brown.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_cyan.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_green.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_orange.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_pink.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_purple.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_rainbow.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_red.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_left_yellow.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_orange.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_pink.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_purple.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_rainbow.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_red.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_l_up_right_blue.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_brown.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_cyan.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_green.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_orange.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_pink.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_purple.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_rainbow.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_red.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_right_yellow.png": {
+  "h": 162,
+  "opaque": [
+   0,
+   0,
+   184,
+   162
+  ],
+  "w": 184
+ },
+ "cars/car_l_up_yellow.png": {
+  "h": 187,
+  "opaque": [
+   0,
+   0,
+   88,
+   187
+  ],
+  "w": 88
+ },
+ "cars/car_m_down_blue.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_brown.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_cyan.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_green.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_left_blue.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_brown.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_cyan.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_green.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_orange.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_pink.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_purple.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_rainbow.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_red.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_left_yellow.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_orange.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_pink.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_purple.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_rainbow.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   0,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_red.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_down_right_blue.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_brown.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_cyan.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_green.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_orange.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_pink.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_purple.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_rainbow.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_red.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_right_yellow.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   133,
+   135
+  ],
+  "w": 133
+ },
+ "cars/car_m_down_yellow.png": {
+  "h": 139,
+  "opaque": [
+   0,
+   1,
+   78,
+   139
+  ],
+  "w": 78
+ },
+ "cars/car_m_left_blue.png": {
+  "h": 90,
+  "opaque": [
+   1,
+   0,
+   151,
+   90
+  ],
+  "w": 151
+ },
+ "cars/car_m_left_brown.png": {
+  "h": 90,
+  "opaque": [
+   0,
+   0,
+   150,
+   90
+  ],
+  "w": 150
+ },
+ "cars/car_m_left_cyan.png": {
+  "h": 90,
+  "opaque": [
+   0,
+   0,
+   150,
+   90
+  ],
+  "w": 150
+ },
+ "cars/car_m_left_green.png": {
+  "h": 90,
+  "opaque": [
+   0,
+   0,
+   150,
+   90
+  ],
+  "w": 150
+ },
+ "cars/car_m_left_orange.png": {
+  "h": 91,
+  "opaque": [
+   1,
+   0,
+   152,
+   91
+  ],
+  "w": 152
+ },
+ "cars/car_m_left_pink.png": {
+  "h": 90,
+  "opaque": [
+   1,
+   0,
+   151,
+   90
+  ],
+  "w": 151
+ },
+ "cars/car_m_left_purple.png": {
+  "h": 90,
+  "opaque": [
+   0,
+   0,
+   150,
+   90
+  ],
+  "w": 150
+ },
+ "cars/car_m_left_rainbow.png": {
+  "h": 89,
+  "opaque": [
+   0,
+   0,
+   150,
+   89
+  ],
+  "w": 150
+ },
+ "cars/car_m_left_red.png": {
+  "h": 90,
+  "opaque": [
+   0,
+   0,
+   150,
+   90
+  ],
+  "w": 150
+ },
+ "cars/car_m_left_yellow.png": {
+  "h": 90,
+  "opaque": [
+   1,
+   0,
+   151,
+   90
+  ],
+  "w": 151
+ },
+ "cars/car_m_right_blue.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 152
+ },
+ "cars/car_m_right_brown.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 151
+ },
+ "cars/car_m_right_cyan.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 151
+ },
+ "cars/car_m_right_green.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 151
+ },
+ "cars/car_m_right_orange.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 152
+ },
+ "cars/car_m_right_pink.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 152
+ },
+ "cars/car_m_right_purple.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 151
+ },
+ "cars/car_m_right_rainbow.png": {
+  "h": 90,
+  "opaque": [
+   0,
+   0,
+   151,
+   90
+  ],
+  "w": 151
+ },
+ "cars/car_m_right_red.png": {
+  "h": 91,
+  "opaque": [
+   0,
+   0,
+   151,
+   91
+  ],
+  "w": 151
+ },
+ "cars/car_m_right_yellow.png": {
+  "h": 91,
+  "opaque": [
+   1,
+   0,
+   151,
+   90
+  ],
+  "w": 152
+ },
+ "cars/car_m_up_blue.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_brown.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_cyan.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_green.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_left_blue.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_brown.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_cyan.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_green.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_orange.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_pink.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_purple.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_rainbow.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_red.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_left_yellow.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_orange.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_pink.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_purple.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_rainbow.png": {
+  "h": 137,
+  "opaque": [
+   0,
+   0,
+   80,
+   137
+  ],
+  "w": 80
+ },
+ "cars/car_m_up_red.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_m_up_right_blue.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_brown.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_cyan.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_green.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_orange.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_pink.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_purple.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_rainbow.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_red.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_right_yellow.png": {
+  "h": 129,
+  "opaque": [
+   0,
+   0,
+   140,
+   129
+  ],
+  "w": 140
+ },
+ "cars/car_m_up_yellow.png": {
+  "h": 135,
+  "opaque": [
+   0,
+   0,
+   79,
+   135
+  ],
+  "w": 79
+ },
+ "cars/car_s_down_blue.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_brown.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_cyan.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_green.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_left_blue.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_brown.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_cyan.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_green.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_orange.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_pink.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_purple.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_rainbow.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_red.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_left_yellow.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_orange.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_pink.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_purple.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_rainbow.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_red.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_down_right_blue.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_brown.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_cyan.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_green.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_orange.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_pink.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_purple.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_rainbow.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_red.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_right_yellow.png": {
+  "h": 110,
+  "opaque": [
+   0,
+   0,
+   126,
+   110
+  ],
+  "w": 126
+ },
+ "cars/car_s_down_yellow.png": {
+  "h": 114,
+  "opaque": [
+   0,
+   0,
+   73,
+   114
+  ],
+  "w": 73
+ },
+ "cars/car_s_left_blue.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_brown.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_cyan.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_green.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_orange.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_left_pink.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_purple.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_rainbow.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_red.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_left_yellow.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   134,
+   77
+  ],
+  "w": 134
+ },
+ "cars/car_s_right_blue.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_brown.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_cyan.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_green.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_orange.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_pink.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_purple.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_rainbow.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_red.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_right_yellow.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   133,
+   77
+  ],
+  "w": 133
+ },
+ "cars/car_s_up_blue.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_brown.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_cyan.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_green.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_left_blue.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_brown.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_cyan.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_green.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_orange.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_pink.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_purple.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_rainbow.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_red.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_left_yellow.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_orange.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_pink.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_purple.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_rainbow.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_red.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "cars/car_s_up_right_blue.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_brown.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_cyan.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_green.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_orange.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_pink.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_purple.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_rainbow.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_red.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_right_yellow.png": {
+  "h": 115,
+  "opaque": [
+   0,
+   0,
+   127,
+   115
+  ],
+  "w": 127
+ },
+ "cars/car_s_up_yellow.png": {
+  "h": 117,
+  "opaque": [
+   0,
+   0,
+   72,
+   117
+  ],
+  "w": 72
+ },
+ "fonts/btn_prop_num.png": {
+  "h": 543,
+  "opaque": [
+   1,
+   0,
+   379,
+   507
+  ],
+  "w": 388
+ },
+ "fonts/fnt_bian.png": {
+  "h": 256,
+  "opaque": [
+   1,
+   0,
+   72,
+   232
+  ],
+  "w": 128
+ },
+ "fruits/fruit_blueberry.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   71,
+   77
+  ],
+  "w": 71
+ },
+ "fruits/fruit_dragonfruit.png": {
+  "h": 78,
+  "opaque": [
+   0,
+   0,
+   73,
+   78
+  ],
+  "w": 73
+ },
+ "fruits/fruit_green_apple.png": {
+  "h": 76,
+  "opaque": [
+   0,
+   0,
+   69,
+   76
+  ],
+  "w": 69
+ },
+ "fruits/fruit_lemon.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   67,
+   77
+  ],
+  "w": 67
+ },
+ "fruits/fruit_orange.png": {
+  "h": 78,
+  "opaque": [
+   0,
+   0,
+   69,
+   78
+  ],
+  "w": 69
+ },
+ "fruits/fruit_peach.png": {
+  "h": 77,
+  "opaque": [
+   0,
+   0,
+   72,
+   77
+  ],
+  "w": 72
+ },
+ "fruits/fruit_plum.png": {
+  "h": 78,
+  "opaque": [
+   0,
+   0,
+   71,
+   78
+  ],
+  "w": 71
+ },
+ "fruits/fruit_strawberry.png": {
+  "h": 78,
+  "opaque": [
+   0,
+   0,
+   69,
+   78
+  ],
+  "w": 69
+ },
+ "fruits/fruit_watermelon.png": {
+  "h": 78,
+  "opaque": [
+   0,
+   0,
+   72,
+   78
+  ],
+  "w": 72
+ },
+ "track/route.png": {
+  "h": 658,
+  "opaque": [
+   78,
+   1,
+   1310,
+   642
+  ],
+  "w": 1414
+ }
+}

@@ -1,0 +1,10 @@
+# farm_core: pure C++17 gameplay core. It must not see raylib (CLAUDE.md rule 1):
+# it links only nlohmann_json, so an accidental #include <raylib.h> fails to compile,
+# and tools/check_core_deps.sh (ctest) catches it textually as well.
+add_library(farm_core STATIC
+  common/Assert.cpp
+  common/Rng.cpp
+  board/TrackPath.cpp
+)
+target_include_directories(farm_core PUBLIC ${CMAKE_SOURCE_DIR})
+target_link_libraries(farm_core PUBLIC nlohmann_json::nlohmann_json PRIVATE farm2_warnings)
