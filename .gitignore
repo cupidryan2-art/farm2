@@ -1,0 +1,36 @@
+# Build output
+build/
+build-*/
+cmake-build-*/
+out/
+
+# Recording frames and videos (Phase 3 recording mode writes here)
+record/
+recordings/
+frames/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+
+# Raw inputs kept only locally (ref contains personal info; assets_raw is processed into assets/)
+ref/
+assets_raw/
+
+# Tool intermediates
+tools/_work/
+docs/review/
+
+# OS / editor / Python
+.DS_Store
+__MACOSX/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+
+# Local Claude settings
+.claude/settings.local.json
