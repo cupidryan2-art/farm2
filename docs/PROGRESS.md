@@ -1,6 +1,6 @@
 # 进度记录
 
-> 更新于 2026-11-29。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
+> 更新于 2026-11-29（Phase 2a）。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
 
 ## 1. 已完成
 
@@ -24,7 +24,7 @@
   - 空位只能是细缝；
   - 依赖深度和急需颜色的埋深都可以按关卡调节。
 - L1（每圈单色）和 L2（每圈 3 段），关卡数据在 `assets/levels/`。
-- 静态预览：`farm2 --preview L1|L2`，由真实规则引擎驱动；按 F1 显示路线调试图。
+- 静态预览（Phase 2a 已由可玩的 GameScene 取代）。
 
 ### 汇入点、分流点与场外路线（core 的 `RouteNetwork`）
 - 汇入点在左腿 x≈162（15%），分流点在右腿 x≈918（85%）。轨道在屏幕外延长了一段，满载车完全出屏后才算 Gone。
@@ -73,8 +73,50 @@
 - **求解器只在静止局面之间行动**：这是玩家实际能做的操作的子集，找到的解一定可行，但不代表真实游戏中的最优节奏。
 - **L3 还没做**：配色和停车场参数留到 Phase 3。暂定 3 圈 × 18 个、7 色，4 圈放不下。
 - **道具在 core 中已实现并测试**，表现层和 L3 中的平衡要到 Phase 2、3。
-- **测试耗时约 40 秒**，主要耗在 L1 停车场生成（约 500 次尝试），可以优化。
+- ~~测试耗时约 40 秒~~：Phase 2a 已通过缓存停车场解决（约 9 秒）。
 - **场外让行规则**：前方有车就等，互相等待时编号小的先走。已有单元测试覆盖，但还没在多车密集派出的真实画面里观察过（Phase 2 验证）。
+
+## 2.5 Phase 2a：先跑通（已完成，待用户试玩确认）
+
+### 做了什么
+- **停车场缓存**：L1、L2 的停车场烘焙成 `assets/levels/<id>.lot.json`，附带生成输入的指纹（生成参数 + 车辆请求）。
+  - 加载关卡时，指纹一致就直接用缓存；不一致会打印警告并重新生成，过期的缓存不会悄悄改变关卡。
+  - 重新烘焙：`farm_sim --bake-lot L1 --bake-lot L2`。
+  - 测试改为校验缓存本身（密度、细缝、无环、深度、埋深、每色容量）。"重新生成 == 缓存"放进 slow 套件：`cmake -DFARM2_SLOW_TESTS=ON`，然后 `ctest -L slow`。
+  - 全部测试耗时从约 40 s 降到约 9 s，其中 `farm_tests` 约 2 s。
+- **GameScene 替换静态预览**（`--preview` 和 `app/LayoutPreview.*` 已删除）：
+  - `view/` 下新增 `GameScene`、`BoardView`、`VehicleView`、`FxView`、`HudView`、`DrawUtil`、`Interp.h`（纯数学，有单元测试）；
+  - `app/FakeGameHost.h`：2a 里 "+" 直接批准。
+- **时钟与插值（没有改 core）**：GameScene 自己维护 tick 累加器。每个逻辑 tick 前，先把每辆车的当前位姿记为 prev，再调用 `GameController::stepOnce()`。
+  - 绘制时按 alpha 在 prev 和当前位姿之间插值：位置线性，朝向走最短弧；一个 tick 内跳得太远（`snapDistance`）就不插值。
+  - 所有动画都按 renderTick = (tick − 1) + alpha 计算，不读系统时间。
+- **完整流程**：
+  - 点击停车场或候车位的车（按车身朝向矩形判定，取最上层）；
+  - 行驶时的位置和朝向全部来自 core 的 `RuleEngine::position/heading`；
+  - 收集：水果在精确接触时刻起飞，沿直线 0.3 s 飞到车的当前位置；
+  - 补位：按 RefillPlan 在 [startTick, readyTick] 内从原格线性移动并缩放到目标格；
+  - 车位已满、被挡时显示文字提示；
+  - 胜利 / 失败面板：重试、下一关；按 R 重开。
+- **无界面确定性模式**（隐藏窗口，每帧一个 tick）：
+  - `--replay FILE --shot TICK:out.png`，可以重复；TICK 写成 `N`、`end` 或 `end+K`；
+  - `--via-taps`：把回放命令变成在车当前位置的点击，走点击判定和 GameController；
+  - `--expect win|fail`：结果不符时返回码为 1；
+  - Phase 3 的 `--record DIR` 作为同一个 tick 循环的另一种输出直接加上。
+- **ctest 新增 `gamescene_plays_L1`**：GameScene 通过点击路径回放 L1 的解，必须到达胜利（tick 8846，与直接提交命令时完全一致）。
+
+### 验证
+- ctest 4/4 通过：`levels_are_solvable`、`gamescene_plays_L1`、`core_has_no_engine_includes`、`farm_tests`（37 个用例）。
+- 截图：
+  - `docs/images/phase2a_multi_cars.png`：连续派出 5 辆车，名额 5/5，轨道上 4 辆；
+  - `docs/images/phase2a_stalls.png`：2 辆未装满的黄车停在候车位；
+  - `docs/images/phase2a_win.png`：胜利面板。
+- 回放文件：`tests/data/L1_solution.json`（farm_sim 求得的解）、`docs/replays/L1_rush.json`（手写的连续派车）。
+
+### 2a 未做（归 2b / Phase 3）
+- 车顶叠放水果、抛物线飞行、数字延迟减少、缓动、冲撞回弹、"+" 弹窗、空带装饰；
+- 道具、暂停、存读档、复活；
+- 真实鼠标点击的屏幕坐标换算没有自动化验证（离线模式直接在逻辑坐标里点击），等用户试玩确认；
+- 60 fps 还没有实测，F1 面板会显示 FPS。
 
 ## 3. 本次关键取舍：车辆比例 0.90
 - **问题**：大车（原比例长 213 px）从停车场朝上开出、拐进车道时，车身旋转至少需要约 232 px 高的空带；而候车位车尾到停车场顶部只有 117 px，车头会扫到候车位里停着的车。

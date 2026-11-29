@@ -1,16 +1,23 @@
-// Phase 0 bring-up scene: track + fruits + a car driving the extracted centerline,
-// Chinese UI font and BMFont digits. Replaced by GameScene in Phase 2.
+// farm2: the playable game (Phase 2).
 //
-//   farm2 [--assets DIR] [--screenshot out.png] [--time SECONDS] [--debug] [--preview L2]
+// Interactive:
+//   farm2 [--level L1] [--assets DIR] [--debug]
+//     mouse click: tap a car (parking lot / waiting stall), "+" on the sign, panel buttons
+//     F1 debug panel, R restart the level, Esc quit
 //
-// --preview <level> shows the static layout of a level (rings, track, waiting stalls, generated
-// parking, prop bar) from assets/layout.json, for the layout review before Phase 1.
-//
-// --screenshot renders the scene at the given simulated time on a hidden window, writes the
-// full-resolution 1080x1920 logical canvas and exits (used for acceptance screenshots).
+// Offline (hidden window, deterministic: one frame per logic tick, no wall clock):
+//   farm2 --level L1 [--replay FILE] --shot TICK:out.png [--shot TICK:out2.png ...]
+//   farm2 --level L1 [--replay FILE] --screenshot out.png [--at-tick TICK]    (one shot)
+//     FILE  replay JSON (farm_sim --replay-out, or a hand-written command list)
+//     TICK  N (after N logic ticks) | end (when the outcome is decided) | end+K (K ticks later)
+//   --via-taps      play TapLotCar / TapStallCar commands as clicks on the car's current
+//                   on-screen position (exercises hit testing + GameController like a player)
+//   --expect win|fail   exit code 1 unless the run reaches this outcome (ctest)
+//   The offline driver is a tick loop that hands every tick to a list of frame outputs;
+//   Phase 3 adds `--record DIR` (every tick -> DIR/frame_NNNNN.png, then ffmpeg) as one more
+//   output of the same loop.
 #include <raylib.h>
 
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -20,12 +27,11 @@
 
 #include <nlohmann/json.hpp>
 
-#include "core/board/TrackPath.h"
-#include "app/LayoutPreview.h"
-#include "core/common/Types.h"
+#include "app/FakeGameHost.h"
+#include "core/game/Snapshot.h"
+#include "view/DrawUtil.h"
+#include "view/GameScene.h"
 #include "view/ResourceManager.h"
-#include "view/SpriteDir.h"
-#include "view/TextUtil.h"
 #include "view/Viewport.h"
 
 using namespace farm;
@@ -33,16 +39,41 @@ using namespace farm::view;
 
 namespace {
 
-struct Args {
-    std::string assets;
-    std::string screenshot;
-    double time = 2.4;
-    bool debug = false;
-    std::string preview;  // level id: static layout preview
+struct TickSpec {
+    bool fromEnd = false;  // relative to the tick the outcome was decided
+    long long ticks = 0;
 };
 
-Args parseArgs(int argc, char** argv) {
-    Args a;
+struct Shot {
+    TickSpec at;
+    std::string path;
+    bool done = false;
+};
+
+struct Args {
+    std::string assets;
+    std::string level = "L1";
+    bool debug = false;
+    std::string replay;
+    std::vector<Shot> shots;
+    std::string screenshot, atTick = "0";
+    long long maxTicks = 60LL * 60 * 10;
+    bool viaTaps = false;
+    std::string expect;
+};
+
+bool parseTick(const std::string& s, TickSpec& out) {
+    if (s.rfind("end", 0) == 0) {
+        out.fromEnd = true;
+        out.ticks = s.size() > 3 ? std::atoll(s.c_str() + 4) : 0;
+        return s.size() == 3 || s[3] == '+';
+    }
+    char* endp = nullptr;
+    out.ticks = std::strtoll(s.c_str(), &endp, 10);
+    return endp && *endp == '\0' && !s.empty();
+}
+
+bool parseArgs(int argc, char** argv, Args& a) {
 #ifdef FARM2_ASSET_DIR
     a.assets = FARM2_ASSET_DIR;
 #endif
@@ -51,209 +82,175 @@ Args parseArgs(int argc, char** argv) {
         const std::string k = argv[i];
         auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : std::string(); };
         if (k == "--assets") a.assets = next();
-        else if (k == "--screenshot") a.screenshot = next();
-        else if (k == "--time") a.time = std::atof(next().c_str());
+        else if (k == "--level") a.level = next();
         else if (k == "--debug") a.debug = true;
-        else if (k == "--preview") a.preview = next();
+        else if (k == "--replay") a.replay = next();
+        else if (k == "--screenshot") a.screenshot = next();
+        else if (k == "--at-tick") a.atTick = next();
+        else if (k == "--max-ticks") a.maxTicks = std::atoll(next().c_str());
+        else if (k == "--via-taps") a.viaTaps = true;
+        else if (k == "--expect") a.expect = next();
+        else if (k == "--shot") {
+            const std::string v = next();
+            const auto colon = v.find(':');
+            Shot s;
+            if (colon == std::string::npos || !parseTick(v.substr(0, colon), s.at)) {
+                std::fprintf(stderr, "bad --shot %s (expected TICK:path.png)\n", v.c_str());
+                return false;
+            }
+            s.path = v.substr(colon + 1);
+            a.shots.push_back(s);
+        } else {
+            std::fprintf(stderr, "unknown argument %s\n", k.c_str());
+            return false;
+        }
     }
-    return a;
-}
-
-nlohmann::json loadJson(const std::string& path) {
-    std::ifstream in(path);
-    return nlohmann::json::parse(in, nullptr, false);
-}
-
-Color hexColor(const std::string& hex) {
-    const unsigned v = static_cast<unsigned>(std::strtoul(hex.c_str() + 1, nullptr, 16));
-    return {static_cast<unsigned char>(v >> 16), static_cast<unsigned char>(v >> 8),
-            static_cast<unsigned char>(v), 255};
-}
-
-// Phase 0 placement of route.png in the logical canvas (revisited with the full layout in Phase 2).
-constexpr float kTrackScale = 0.75f;
-const Vector2 kTrackOffset{(kLogicalW - 1414 * kTrackScale) * 0.5f, 420.f};
-constexpr float kCarScale = 0.62f;
-constexpr float kCarSpeed = 320.f;  // logical px per second
-
-void drawSprite(const Texture2D& tex, Vector2 center, float scale, float rotationDeg,
-                Color tint = WHITE) {
-    const float w = static_cast<float>(tex.width) * scale, h = static_cast<float>(tex.height) * scale;
-    DrawTexturePro(tex, {0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height)},
-                   {center.x, center.y, w, h}, {w * 0.5f, h * 0.5f}, rotationDeg, tint);
-}
-
-struct Scene {
-    ResourceManager& res;
-    const TrackPath& track;
-    nlohmann::json colors;   // color_table.json "colors"
-    nlohmann::json strings;  // strings_zh.json
-    bool debug = false;
-
-    void draw(double timeSec) {
-        // background: warm gradient for the board, sand for the parking area
-        DrawRectangleGradientV(0, 0, kLogicalW, 1040, {250, 243, 226, 255}, {240, 226, 196, 255});
-        DrawRectangleGradientV(0, 1040, kLogicalW, kLogicalH - 1040, {231, 212, 176, 255},
-                               {219, 197, 157, 255});
-
-        const Font& zh = res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64);
-        const Font& digits = res.bmFont("fonts/fnt_bian.fnt");
-        const Font& hud = res.bmFont("fonts/btn_prop_num.fnt");
-
-        drawTextCentered(zh, strings["title"].get<std::string>().c_str(), {540, 90}, 72, 4,
-                         {120, 72, 32, 255});
-        drawTextCentered(zh, strings["demo_caption"].get<std::string>().c_str(), {540, 170}, 40,
-                         2, {150, 110, 70, 255});
-
-        // track
-        const Texture2D& route = res.texture("track/route.png");
-        DrawTextureEx(route, kTrackOffset, 0.f, kTrackScale, WHITE);
-
-        // innermost fruit ring sample: 7 enabled colors just outside the road's outer edge
-        const auto& loop = track.loop();
-        const float fruitSize = 58.f;
-        const float ringR = loop.outerEdgeRadius + fruitSize * 0.5f + 4.f;
-        for (size_t i = 0; i < colors.size(); ++i) {
-            const float deg = 160.f - 140.f * static_cast<float>(i) / static_cast<float>(colors.size() - 1);
-            const float rad = deg * DEG2RAD;
-            const Vector2 p{loop.center.x + std::cos(rad) * ringR, loop.center.y - std::sin(rad) * ringR};
-            const Texture2D& t = res.texture("fruits/fruit_" + colors[i]["fruit"].get<std::string>() + ".png");
-            drawSprite(t, p, fruitSize / static_cast<float>(t.height), 0.f);
+    if (!a.screenshot.empty()) {
+        Shot s;
+        if (!parseTick(a.atTick, s.at)) {
+            std::fprintf(stderr, "bad --at-tick %s\n", a.atTick.c_str());
+            return false;
         }
-        // one larger outer-ring fruit to show the size progression
-        {
-            const float deg = 90.f * DEG2RAD;
-            const float r2 = ringR + 70.f;
-            const Texture2D& t = res.texture("fruits/fruit_strawberry.png");
-            drawSprite(t, {loop.center.x + std::cos(deg) * r2, loop.center.y - std::sin(deg) * r2},
-                       72.f / static_cast<float>(t.height), 0.f);
-        }
-
-        // "2/5 +" sign inside the loop
-        const Vector2 sign{loop.center.x, loop.center.y + 10.f};
-        DrawRectangleRounded({sign.x - 95, sign.y - 42, 190, 84}, 0.35f, 8, {52, 64, 128, 255});
-        DrawRectangleRounded({sign.x - 89, sign.y - 36, 178, 72}, 0.35f, 8, {72, 92, 170, 255});
-        drawTextCentered(hud, "2/5", {sign.x - 22, sign.y}, 54, 1, WHITE);
-        DrawRectangleRounded({sign.x + 34, sign.y - 24, 48, 48}, 0.3f, 6, {88, 196, 72, 255});
-        drawTextCentered(hud, "+", {sign.x + 58, sign.y}, 50, 0, WHITE);
-
-        // car driving the centerline (wraps around)
-        const float s = std::fmod(static_cast<float>(timeSec) * kCarSpeed, track.length());
-        const Vector2 pos{track.positionAt(s).x, track.positionAt(s).y};
-        const Vec2f tan = track.tangentAt(s);
-        const SpriteDirPick pick = pickSpriteDir(tan.x, tan.y);
-        const Texture2D& car = res.texture(std::string("cars/car_m_") + kDir8Keys[pick.index] + "_green.png");
-        drawSprite(car, pos, kCarScale, pick.residualDeg);
-        drawTextCentered(digits, "8", {pos.x, pos.y - 4}, 56, 0, WHITE);
-
-        // asset strip: 7 car colors (small, up) and the three sizes
-        DrawRectangleRounded({40, 1180, 1000, 560}, 0.06f, 8, {255, 250, 238, 200});
-        for (size_t i = 0; i < colors.size(); ++i) {
-            const float x = 120.f + static_cast<float>(i) * 140.f;
-            const std::string key = colors[i]["car"].get<std::string>();
-            drawSprite(res.texture("cars/car_s_up_" + key + ".png"), {x, 1290}, 0.9f, 0.f);
-            const Texture2D& f = res.texture("fruits/fruit_" + colors[i]["fruit"].get<std::string>() + ".png");
-            drawSprite(f, {x, 1420}, 0.9f, 0.f);
-            DrawCircleV({x, 1490}, 12, hexColor(colors[i]["hex"].get<std::string>()));
-        }
-        const char* sizes[3] = {"s", "m", "l"};
-        const int caps[3] = {4, 8, 12};
-        for (int i = 0; i < 3; ++i) {
-            const Vector2 p{300.f + static_cast<float>(i) * 240.f, 1620};
-            drawSprite(res.texture(std::string("cars/car_") + sizes[i] + "_right_purple.png"), p, 1.0f, 0.f);
-            drawTextCentered(digits, std::to_string(caps[i]).c_str(), {p.x, p.y - 6}, 56, 0, WHITE);
-        }
-
-        if (debug) drawDebug();
+        s.path = a.screenshot;
+        a.shots.push_back(s);
     }
+    return true;
+}
 
-    void drawDebug() {  // F1 only: centerline, loop fit, sample points
-        const auto& pts = track.points();
-        for (size_t i = 1; i < pts.size(); ++i) {
-            DrawLineEx({pts[i - 1].x, pts[i - 1].y}, {pts[i].x, pts[i].y}, 3.f, RED);
+void renderFrame(Viewport& vp, GameScene& scene) {
+    vp.beginLogical();
+    scene.draw();
+    vp.endLogical();
+    BeginDrawing();
+    vp.present({40, 32, 24, 255});
+    EndDrawing();
+}
+
+// Deterministic offline run: replay commands at their recorded ticks, one frame per tick.
+int runOffline(const Args& a, Viewport& vp, GameScene& scene) {
+    std::vector<Command> commands;
+    if (!a.replay.empty()) {
+        std::ifstream in(a.replay);
+        const auto j = nlohmann::json::parse(in, nullptr, false);
+        std::string err = "invalid json";
+        auto rep = j.is_discarded() ? std::nullopt : replayFromJson(j, &err);
+        if (!rep) {
+            std::fprintf(stderr, "%s: %s\n", a.replay.c_str(), err.c_str());
+            return 1;
         }
-        const auto& loop = track.loop();
-        DrawCircleLinesV({loop.center.x, loop.center.y}, loop.radius, GREEN);
-        DrawCircleLinesV({loop.center.x, loop.center.y}, loop.outerEdgeRadius, BLUE);
+        if (rep->level != scene.levelId())
+            std::fprintf(stderr, "warning: replay is for %s, playing it on %s\n", rep->level.c_str(), scene.levelId().c_str());
+        commands = rep->commands;
     }
-};
+    size_t nextCmd = 0;
+    int missedTaps = 0;
+    long long outcomeTick = -1;
+    std::vector<Shot> shots = a.shots;
+    scene.setAlpha(1.f);
+    for (long long t = 0;; ++t) {
+        // frame outputs for the state after t ticks
+        for (Shot& s : shots) {
+            if (s.done) continue;
+            const long long target = s.at.fromEnd ? (outcomeTick < 0 ? -1 : outcomeTick + s.at.ticks) : s.at.ticks;
+            if (target != t) continue;
+            renderFrame(vp, scene);
+            renderFrame(vp, scene);  // the first frame of a hidden window may not be complete
+            const bool ok = vp.exportPng(s.path.c_str());
+            std::printf("%s %s (tick %lld, quota %d/%d, fruits left %d)\n", ok ? "saved" : "FAILED to save", s.path.c_str(), t,
+                        scene.model().slots.used(), scene.model().slots.capacity(), scene.model().board.remaining());
+            s.done = true;
+        }
+        bool left = false;
+        for (const Shot& s : shots) left = left || !s.done;
+        if (!left) break;
+        if (t >= a.maxTicks) {
+            std::fprintf(stderr, "stopped at --max-ticks %lld with shots pending (outcome %s)\n", a.maxTicks,
+                         outcomeTick < 0 ? "undecided" : "decided");
+            return 1;
+        }
+        while (nextCmd < commands.size() && commands[nextCmd].tick <= scene.model().tick) {
+            const Command& c = commands[nextCmd++];
+            const bool tap = c.type == CommandType::TapLotCar || c.type == CommandType::TapStallCar;
+            if (a.viaTaps && tap) missedTaps += scene.tapVehicleOnScreen(c.target) ? 0 : 1;
+            else scene.submit(c);
+        }
+        scene.tick();
+        scene.setAlpha(1.f);
+        if (outcomeTick < 0 && scene.model().outcome != Outcome::Playing) {
+            outcomeTick = t + 1;
+            std::printf("outcome %s at tick %lld\n", scene.model().outcome == Outcome::Win ? "WIN" : "FAIL", outcomeTick);
+        }
+    }
+    if (missedTaps > 0) {
+        std::fprintf(stderr, "%d replayed clicks did not land on their car\n", missedTaps);
+        if (!a.expect.empty()) return 1;
+    }
+    if (!a.expect.empty()) {
+        const Outcome want = a.expect == "win" ? Outcome::Win : Outcome::Fail;
+        if (scene.model().outcome != want) {
+            std::fprintf(stderr, "expected outcome %s, got %s\n", a.expect.c_str(),
+                         scene.model().outcome == Outcome::Playing ? "none" : (scene.model().outcome == Outcome::Win ? "win" : "fail"));
+            return 1;
+        }
+    }
+    return 0;
+}
 
 } // namespace
 
 int main(int argc, char** argv) {
-    const Args args = parseArgs(argc, argv);
-    const bool capture = !args.screenshot.empty();
+    Args args;
+    if (!parseArgs(argc, argv, args)) return 2;
+    const bool offline = !args.shots.empty();
 
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
-                   (capture ? FLAG_WINDOW_HIDDEN : 0));
+                   (offline ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
     SetTargetFPS(60);
+    SetExitKey(KEY_ESCAPE);
 
     ResourceManager res(args.assets);
-    for (const char* required : {"fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", "fonts/fnt_bian.fnt",
-                                 "fonts/btn_prop_num.fnt", "track/route.png"}) {
-        if (!FileExists(res.path(required).c_str())) {
-            std::fprintf(stderr, "missing asset %s (run tools/process_assets.py and tools/subset_font.py)\n",
-                         res.path(required).c_str());
-            CloseWindow();
-            return 1;
+    Viewport viewport;
+    viewport.init();
+
+    std::unique_ptr<app::FakeGameHost> host;
+    std::unique_ptr<GameScene> scene;
+    auto load = [&](const std::string& level) {
+        host = std::make_unique<app::FakeGameHost>();
+        std::string err;
+        auto s = GameScene::create(res, level, *host, &err);
+        if (!s) {
+            std::fprintf(stderr, "cannot start %s: %s\n", level.c_str(), err.c_str());
+            return false;
         }
-    }
-    std::string err;
-    const auto track = TrackPath::loadCenterline(res.path("route_centerline.json"), kTrackScale,
-                                                 {kTrackOffset.x, kTrackOffset.y}, &err);
-    const auto colorTable = loadJson(res.path("color_table.json"));
-    const auto strings = loadJson(res.path("i18n/strings_zh.json"));
-    if (!track || colorTable.is_discarded() || strings.is_discarded()) {
-        std::fprintf(stderr, "failed to load assets from %s: %s\n", args.assets.c_str(), err.c_str());
+        const bool debug = scene ? scene->debug : args.debug;
+        scene = std::move(s);
+        scene->debug = debug;
+        return true;
+    };
+    if (!load(args.level)) {
         CloseWindow();
         return 1;
     }
 
-    Viewport viewport;
-    viewport.init();
-    Scene scene{res, *track, colorTable["colors"], strings, args.debug};
-    std::unique_ptr<farm::app::LayoutPreview> preview;
-    if (!args.preview.empty()) {
-        preview = farm::app::LayoutPreview::create(res, args.preview);
-        if (!preview) {
-            CloseWindow();
-            return 1;
-        }
-    }
-
-    // Fixed 60 Hz logic clock decoupled from rendering; the view interpolates within a tick.
-    Tick tick = 0;
-    double accumulator = 0.0;
-    const double dt = 1.0 / kTicksPerSecond;
-    if (capture) tick = static_cast<Tick>(std::llround(args.time * kTicksPerSecond));
-
-    int frames = 0;
-    while (!WindowShouldClose()) {
-        if (!capture) {
-            accumulator += GetFrameTime();
-            while (accumulator >= dt) { ++tick; accumulator -= dt; }
-            if (IsKeyPressed(KEY_F1)) scene.debug = !scene.debug;
-        }
-        const double alpha = capture ? 0.0 : accumulator / dt;
-
-        viewport.beginLogical();
-        if (preview) preview->draw(scene.debug);
-        else scene.draw((static_cast<double>(tick) + alpha) * dt);
-        viewport.endLogical();
-
-        BeginDrawing();
-        viewport.present({40, 32, 24, 255});
-        EndDrawing();
-
-        if (capture && ++frames >= 2) {
-            const bool ok = viewport.exportPng(args.screenshot.c_str());
-            std::printf("%s %s (tick %lld)\n", ok ? "saved" : "FAILED to save", args.screenshot.c_str(),
-                        static_cast<long long>(tick));
-            break;
+    int rc = 0;
+    if (offline) {
+        rc = runOffline(args, viewport, *scene);
+    } else {
+        while (!WindowShouldClose()) {
+            if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
+            if (IsKeyPressed(KEY_R)) load(scene->levelId());
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) scene->tap(fv(viewport.screenToLogical(GetMousePosition())));
+            switch (scene->takeRequest()) {
+                case SceneRequest::Retry: load(scene->levelId()); break;
+                case SceneRequest::NextLevel: load(scene->nextLevelId()); break;
+                case SceneRequest::None: break;
+            }
+            scene->update(GetFrameTime());
+            renderFrame(viewport, *scene);
         }
     }
     CloseWindow();
-    return 0;
+    return rc;
 }

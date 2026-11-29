@@ -1,0 +1,11 @@
+{
+ "level": "L1",
+ "comment": "Hand-written: five cars sent in quick succession (several cars on the track at once; the yellow/orange ones park in the waiting stalls because the inner ring is green).",
+ "commands": [
+  {"tick": 0, "type": "TapLotCar", "target": 1},
+  {"tick": 40, "type": "TapLotCar", "target": 9},
+  {"tick": 80, "type": "TapLotCar", "target": 12},
+  {"tick": 120, "type": "TapLotCar", "target": 4},
+  {"tick": 160, "type": "TapLotCar", "target": 13}
+ ]
+}

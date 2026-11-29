@@ -36,6 +36,13 @@ if(FARM2_BUILD_TESTS)
   # Every shipped level must be solvable by the headless solver (small budget: finds a solution,
   # does not try to prove it shortest).
   add_test(NAME levels_are_solvable COMMAND farm_sim --all --solve --budget 60000 --max-resends 12)
+  if(FARM2_BUILD_VIEW)
+    # The playable scene (hidden window) plays the L1 solution through the click path
+    # (hit testing + GameController) and must reach the win screen.
+    add_test(NAME gamescene_plays_L1
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json --via-taps
+                     --expect win --shot end+60:${CMAKE_BINARY_DIR}/gamescene_L1_win.png)
+  endif()
   add_test(NAME core_has_no_engine_includes
            COMMAND ${CMAKE_SOURCE_DIR}/tools/check_core_deps.sh ${CMAKE_SOURCE_DIR}/core)
 endif()

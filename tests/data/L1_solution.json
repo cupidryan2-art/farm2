@@ -1,0 +1,125 @@
+{
+ "commands": [
+  {
+   "target": 1,
+   "tick": 0,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 9,
+   "tick": 415,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 12,
+   "tick": 834,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 4,
+   "tick": 1145,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 13,
+   "tick": 1476,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 2,
+   "tick": 1841,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 3,
+   "tick": 2266,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 11,
+   "tick": 2799,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 5,
+   "tick": 3205,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 14,
+   "tick": 3625,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 15,
+   "tick": 4060,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 8,
+   "tick": 4494,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 17,
+   "tick": 4938,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 18,
+   "tick": 5250,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 19,
+   "tick": 5704,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 6,
+   "tick": 5964,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 0,
+   "tick": 6266,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 7,
+   "tick": 6602,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 16,
+   "tick": 6899,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 20,
+   "tick": 7230,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 21,
+   "tick": 7581,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 10,
+   "tick": 7913,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 3,
+   "tick": 8259,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 9,
+   "tick": 8599,
+   "type": "TapStallCar"
+  }
+ ],
+ "level": "L1"
+}

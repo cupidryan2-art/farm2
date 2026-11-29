@@ -1,0 +1,51 @@
+#pragma once
+// One playable game: World + GameModel + GameController + the views.
+//
+// Time: the scene owns the fixed-step clock. For every logic tick it first records each
+// car's current pose as the "previous" pose, then calls GameController::stepOnce() (rules +
+// EventBus), so the frame can interpolate between the last two ticks. The rules never see
+// the view: events only start animations, and every animation is a function of renderTick.
+//
+//   real time : update(frameSeconds)  -> as many 1/60 s ticks as have elapsed (max 8)
+//   offline   : tick()                -> exactly one tick (replays, screenshots, recording)
+#include <memory>
+#include <string>
+
+#include "core/controller/GameController.h"
+#include "view/HudView.h"
+#include "view/ResourceManager.h"
+
+namespace farm::view {
+
+class GameScene {
+public:
+    static std::unique_ptr<GameScene> create(ResourceManager& res, const std::string& levelId, IGameHost& host,
+                                             std::string* error = nullptr);
+    ~GameScene();
+
+    void update(double frameSeconds);
+    void tick();
+    // Offline playback: queue a recorded command (applied at the start of tick max(c.tick, now)).
+    void submit(const Command& c);
+    // Interpolation factor within the current tick for the next draw (offline: 1 = latest tick).
+    void setAlpha(float alpha);
+    void draw();
+
+    void tap(Vec2f logical);              // a click / touch in logical coordinates
+    // Offline playback through the input path: click the middle of car v where it is drawn now.
+    // Returns false if the click would not land on v (another car on top, or not tappable).
+    bool tapVehicleOnScreen(VehicleId v);
+    SceneRequest takeRequest();           // Retry / NextLevel chosen on the result panel
+
+    bool debug = false;
+    const GameModel& model() const;
+    const std::string& levelId() const;
+    std::string nextLevelId() const;     // "" if there is none
+
+private:
+    GameScene();
+    struct Impl;
+    std::unique_ptr<Impl> d_;
+};
+
+} // namespace farm::view

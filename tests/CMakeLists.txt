@@ -3,6 +3,7 @@ add_executable(farm_tests
   test_common.cpp
   test_track_path.cpp
   test_sprite_dir.cpp
+  test_interp.cpp
   test_layout.cpp
   test_routes.cpp
   test_engine.cpp
