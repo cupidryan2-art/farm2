@@ -22,6 +22,9 @@ public:
     void tapPlus();                       // "+": ask the host for an extra slot
     bool useProp(PropType p, VehicleId target = kInvalidId);
     void requestRevive();
+    // Playback of a recorded command: recorded again and queued for the next tick, so a replayed
+    // (or loaded and continued) game's recording is still the full input.
+    void replay(const Command& c) { submit(c); }
 
     // time
     void update(double dtSeconds);        // runs as many 1/60 s ticks as have elapsed
@@ -38,6 +41,8 @@ public:
     const RuleEngine& rules() const { return rules_; }
     RuleEngine& rules() { return rules_; }
     const Replay& recording() const { return recording_; }
+    // After a load: the input that led to the saved state, so the recording stays a full replay.
+    void setRecording(Replay r) { recording_ = std::move(r); }
     const IPropHandler& prop(PropType p) const { return *props_[static_cast<size_t>(p)]; }
 
 private:

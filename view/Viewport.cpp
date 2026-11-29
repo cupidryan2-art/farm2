@@ -37,9 +37,11 @@ Vector2 Viewport::screenToLogical(Vector2 screen) const {
     return {(screen.x - d.x) * kLogicalW / d.width, (screen.y - d.y) * kLogicalH / d.height};
 }
 
-bool Viewport::exportPng(const char* path) const {
+bool Viewport::exportPng(const char* path, float scale) const {
     Image img = LoadImageFromTexture(canvas_.texture);
     ImageFlipVertical(&img);
+    if (scale > 0.f && scale < 1.f)
+        ImageResize(&img, static_cast<int>(static_cast<float>(img.width) * scale), static_cast<int>(static_cast<float>(img.height) * scale));
     const bool ok = ExportImage(img, path);
     UnloadImage(img);
     return ok;

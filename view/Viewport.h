@@ -21,7 +21,7 @@ public:
     void present(Color letterbox);     // draws the canvas scaled into the window (inside BeginDrawing)
 
     Vector2 screenToLogical(Vector2 screen) const;
-    bool exportPng(const char* path) const;   // full-resolution logical canvas
+    bool exportPng(const char* path, float scale = 1.f) const;  // logical canvas; scale < 1 shrinks (recording)
     const RenderTexture2D& canvas() const { return canvas_; }
 
 private:

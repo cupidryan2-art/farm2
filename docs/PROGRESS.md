@@ -193,3 +193,9 @@
    - 点击 "+" 走 `FakeGameHost` 的模拟弹窗。
 6. 弱化候车位与停车场之间的大片米色空带，只用地面装饰，不改布局。
 7. 验收：L1 从头玩到胜利；按第 3 节的视觉规范逐条自查；用录屏截取 5 张关键帧（过弯、飞行、补位、回弹、候车位）。
+
+## Phase 3（进行中）
+- ✅ 录制模式 `--record DIR [--record-until T] [--record-scale S]`（ctest `record_mode_writes_frames`）。本机没有 ffmpeg，需要安装后才能合成视频。
+- ✅ 暂停与恢复：P 键 / 左上角按钮，暂停菜单（继续、重试、选择关卡、存档、读档），关卡选择面板（ctest `pause_freezes_game`）。
+- ✅ 存读档：S / L 键或暂停菜单；离线 `--save-state TICK:path`、`--load-state path`（ctest `save_state_L1` 等 3 项）。D25。
+- 待做：F1 调试面板补全、L3、粒子与 L1 新手引导。

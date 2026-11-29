@@ -8,6 +8,10 @@
 //
 //   real time : update(frameSeconds)  -> as many 1/60 s ticks as have elapsed (max 8)
 //   offline   : tick()                -> exactly one tick (replays, screenshots, recording)
+//
+// Pause (Phase 3): while a menu is open (pause / level select) the logic clock stops; update()
+// and tick() only advance the UI clock that animates the menu. Every game animation is a
+// function of renderTick, so it freezes with the game.
 #include <functional>
 #include <memory>
 #include <string>
@@ -41,7 +45,16 @@ public:
     // Offline playback through the input path: click the middle of car v where it is drawn now.
     // Returns false if the click would not land on v (another car on top, or not tappable).
     bool tapVehicleOnScreen(VehicleId v);
-    SceneRequest takeRequest();           // Retry / NextLevel chosen on the result panel
+    SceneRequest takeRequest();           // Retry / NextLevel / GoLevel / Save / Load for the app
+    std::string requestedLevel() const;   // GoLevel: the chosen level
+    void setPaused(bool paused);          // opens / closes the pause menu
+    bool paused() const;
+    void toast(const std::string& key);   // a short message (strings_zh.json key)
+
+    // Save / load the whole game (snapshot + input so far + prop count shown on the win panel).
+    // loadState() resets the views (cars snap to the loaded poses) and closes the menu.
+    nlohmann::json saveState() const;
+    bool loadState(const nlohmann::json& j, std::string* error = nullptr);
 
     // Every command this game received (GameController recording): a replay of the game.
     const Replay& recording() const;

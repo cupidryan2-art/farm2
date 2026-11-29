@@ -18,6 +18,7 @@ public:
     // A committed refill: each moved fruit is shown travelling from its old cell to its new
     // one during [startTick, readyTick] (the core already placed it in the new cell).
     void onRefill(const RefillPlan& plan);
+    void clearMoves() { moving_.clear(); }  // after a load: fruits are shown in their cells
 
     void drawGround();   // background, parking floor, lane, stall lines
     void drawTrack();    // route.png + faint direction chevrons

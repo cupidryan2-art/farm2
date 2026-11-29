@@ -49,6 +49,31 @@ if(FARM2_BUILD_TESTS)
              COMMAND farm2 --level L1 --replay ${CMAKE_BINARY_DIR}/gamescene_L1_recorded.json --expect win
                      --shot end:${CMAKE_BINARY_DIR}/recorded_L1_end.png)
     set_tests_properties(recorded_replay_reproduces_L1 PROPERTIES FIXTURES_REQUIRED recorded_L1)
+    # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
+    add_test(NAME record_mode_writes_frames
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json
+                     --record ${CMAKE_BINARY_DIR}/record_test --record-until 59 --record-scale 0.25)
+    set_tests_properties(record_mode_writes_frames PROPERTIES PASS_REGULAR_EXPRESSION "recorded 60 frames")
+    # Pause: the pause button (tap at its centre) stops the game clock; 300 frames later the
+    # game is still at tick 600.
+    add_test(NAME pause_freezes_game
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json
+                     --tap 600:64,42 --shot 900:${CMAKE_BINARY_DIR}/pause_L1.png)
+    set_tests_properties(pause_freezes_game PROPERTIES PASS_REGULAR_EXPRESSION "frame 900, tick 600,")
+    # Save / load: save mid-game, start a new run from the save, continue the same input -> the
+    # same win; the continued run's recording is the full input again (replayed by the 3rd test).
+    add_test(NAME save_state_L1
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json
+                     --save-state 900:${CMAKE_BINARY_DIR}/quick_L1.json --expect win)
+    set_tests_properties(save_state_L1 PROPERTIES FIXTURES_SETUP saved_L1)
+    add_test(NAME load_state_continues_L1
+             COMMAND farm2 --load-state ${CMAKE_BINARY_DIR}/quick_L1.json
+                     --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json --expect win
+                     --save-replay ${CMAKE_BINARY_DIR}/after_load_L1.json)
+    set_tests_properties(load_state_continues_L1 PROPERTIES FIXTURES_REQUIRED saved_L1 FIXTURES_SETUP loaded_L1)
+    add_test(NAME loaded_game_recording_replays_L1
+             COMMAND farm2 --level L1 --replay ${CMAKE_BINARY_DIR}/after_load_L1.json --expect win)
+    set_tests_properties(loaded_game_recording_replays_L1 PROPERTIES FIXTURES_REQUIRED loaded_L1)
   endif()
   add_test(NAME core_has_no_engine_includes
            COMMAND ${CMAKE_SOURCE_DIR}/tools/check_core_deps.sh ${CMAKE_SOURCE_DIR}/core)

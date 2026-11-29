@@ -1,8 +1,10 @@
-// farm2: the playable game (Phase 2).
+// farm2: the playable game.
 //
 // Interactive:
 //   farm2 [--level L1] [--assets DIR] [--debug]
 //     mouse click: tap a car (parking lot / waiting stall), "+" on the sign, panel buttons
+//     P / pause button: pause menu (resume, retry, level select, save, load)
+//     S save, L load (saves/quick.json next to the assets directory: the complete game state)
 //     F1 debug panel, R restart the level, Esc quit
 //
 // Offline (hidden window, deterministic: one frame per logic tick, no wall clock):
@@ -15,13 +17,19 @@
 //   --expect win|fail   exit code 1 unless the run reaches this outcome (ctest)
 //   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
+//   --save-state TICK:path   save the game after TICK ticks (same format as the S key)
+//   --load-state path        start from a save (the level comes from the save); replay commands
+//                            before the saved tick are skipped (they are in the save already)
 //
 // Every game's input is saved as a replay (D19): interactive runs write replays/last.json next to
 // the assets directory after every accepted input (the previous game moves to replays/prev.json
 // when a new one starts); --save-replay PATH overrides the path, also for offline runs.
-//   The offline driver is a tick loop that hands every tick to a list of frame outputs;
-//   Phase 3 adds `--record DIR` (every tick -> DIR/frame_NNNNN.png, then ffmpeg) as one more
-//   output of the same loop.
+//   The offline driver is a tick loop that hands every tick to a list of frame outputs:
+//   --record DIR        every tick from 0 is one video frame: DIR/frame_00000.png ... (60 fps,
+//                       no wall clock, so the video is perfectly smooth), then
+//                       ffmpeg -framerate 60 -i DIR/frame_%05d.png -c:v libx264 -pix_fmt yuv420p -crf 18 out.mp4
+//   --record-until T    last recorded tick (default end+120: two seconds after the outcome)
+//   --record-scale S    frame scale (default 1 = 1080x1920; 0.5 for quick previews)
 #include <raylib.h>
 
 #include <algorithm>
@@ -76,6 +84,11 @@ struct Args {
     long long bench = 0;
     bool logEvents = false;  // --bench N: render every one of N ticks and report frame times
     std::string expect;
+    std::string recordDir;
+    std::vector<std::pair<long long, std::string>> saveStates;  // --save-state TICK:path
+    std::string loadState;
+    TickSpec recordUntil{true, 120};
+    float recordScale = 1.f;
 };
 
 bool parseTick(const std::string& s, TickSpec& out) {
@@ -85,6 +98,7 @@ bool parseTick(const std::string& s, TickSpec& out) {
         return s.size() == 3 || s[3] == '+';
     }
     char* endp = nullptr;
+    out.fromEnd = false;
     out.ticks = std::strtoll(s.c_str(), &endp, 10);
     return endp && *endp == '\0' && !s.empty();
 }
@@ -118,6 +132,24 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.taps.push_back({t, {x, y}});
         }
         else if (k == "--expect") a.expect = next();
+        else if (k == "--record") a.recordDir = next();
+        else if (k == "--load-state") a.loadState = next();
+        else if (k == "--save-state") {
+            const std::string v = next();
+            const auto colon = v.find(':');
+            if (colon == std::string::npos) {
+                std::fprintf(stderr, "bad --save-state %s (expected TICK:path)\n", v.c_str());
+                return false;
+            }
+            a.saveStates.push_back({std::atoll(v.substr(0, colon).c_str()), v.substr(colon + 1)});
+        }
+        else if (k == "--record-until") {
+            const std::string v = next();
+            if (!parseTick(v, a.recordUntil)) {
+                std::fprintf(stderr, "bad --record-until %s\n", v.c_str());
+                return false;
+            }
+        } else if (k == "--record-scale") a.recordScale = static_cast<float>(std::atof(next().c_str()));
         else if (k == "--save-replay") a.saveReplay = next();
         else if (k == "--shot") {
             const std::string v = next();
@@ -156,6 +188,18 @@ struct ReplaySaver {
         std::ofstream(path) << replayToJson(scene.recording()).dump(1) << "\n";
     }
 };
+
+nlohmann::json readJsonFile(const std::string& path) {
+    std::ifstream in(path);
+    if (!in) return nlohmann::json();
+    return nlohmann::json::parse(in, nullptr, false);
+}
+
+bool writeJsonFile(const std::string& path, const nlohmann::json& j) {
+    std::ofstream out(path);
+    out << j.dump(1) << "\n";
+    return static_cast<bool>(out);
+}
 
 // The simulated "+" ad dialog of the FakeGameHost (app side: the game only sees the answer).
 struct AdDialog {
@@ -228,12 +272,39 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
                             e.vehicle, e.a);
         });
     size_t nextCmd = 0;
+    while (nextCmd < commands.size() && commands[nextCmd].tick < scene.model().tick) ++nextCmd;  // --load-state
     int missedTaps = 0;
     std::vector<double> frameMs;
     long long outcomeTick = -1;
     std::vector<Shot> shots = a.shots;
+    const bool recording = !a.recordDir.empty();
+    bool recordDone = !recording;
+    long long frames = 0;
+    if (recording && !DirectoryExists(a.recordDir.c_str()) && MakeDirectory(a.recordDir.c_str()) != 0) {
+        std::fprintf(stderr, "cannot create %s\n", a.recordDir.c_str());
+        return 1;
+    }
     scene.setAlpha(1.f);
     for (long long t = 0;; ++t) {
+        if (!recordDone) {  // one video frame per logic tick
+            renderFrame(vp, scene);
+            if (t == 0) renderFrame(vp, scene);  // the first frame of a hidden window may not be complete
+            char name[64];
+            std::snprintf(name, sizeof name, "/frame_%05lld.png", t);
+            if (!vp.exportPng((a.recordDir + name).c_str(), a.recordScale)) {
+                std::fprintf(stderr, "cannot write %s%s\n", a.recordDir.c_str(), name);
+                return 1;
+            }
+            ++frames;
+            const long long until = a.recordUntil.fromEnd ? (outcomeTick < 0 ? -1 : outcomeTick + a.recordUntil.ticks)
+                                                          : a.recordUntil.ticks;
+            if (until >= 0 && t >= until) {
+                recordDone = true;
+                std::printf("recorded %lld frames (%.1f s at 60 fps) to %s\n"
+                            "  ffmpeg -framerate 60 -i %s/frame_%%05d.png -c:v libx264 -pix_fmt yuv420p -crf 18 out.mp4\n",
+                            frames, static_cast<double>(frames) / 60.0, a.recordDir.c_str(), a.recordDir.c_str());
+            }
+        }
         // frame outputs for the state after t ticks
         for (Shot& s : shots) {
             if (s.done) continue;
@@ -242,7 +313,8 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
             renderFrame(vp, scene);
             renderFrame(vp, scene);  // the first frame of a hidden window may not be complete
             const bool ok = vp.exportPng(s.path.c_str());
-            std::printf("%s %s (tick %lld, quota %d/%d, fruits left %d)\n", ok ? "saved" : "FAILED to save", s.path.c_str(), t,
+            std::printf("%s %s (frame %lld, tick %lld, quota %d/%d, fruits left %d)\n", ok ? "saved" : "FAILED to save",
+                        s.path.c_str(), t, static_cast<long long>(scene.model().tick),
                         scene.model().slots.used(), scene.model().slots.capacity(), scene.model().board.remaining());
             s.done = true;
         }
@@ -252,7 +324,8 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
             renderFrame(vp, scene);
             frameMs.push_back((GetTime() - t0) * 1000.0);
         }
-        bool left = a.bench > 0;
+        bool left = a.bench > 0 || !recordDone || (!a.expect.empty() && outcomeTick < 0);
+        for (const auto& st : a.saveStates) left = left || st.first > t;
         for (const Shot& s : shots) left = left || !s.done;
         if (!left) break;
         if (t >= a.maxTicks) {
@@ -260,6 +333,12 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
                          outcomeTick < 0 ? "undecided" : "decided");
             return 1;
         }
+        for (const auto& [tt, path] : a.saveStates)
+            if (tt == t) {
+                const bool ok = writeJsonFile(path, scene.saveState());
+                std::printf("%s %s (tick %lld)\n", ok ? "saved state" : "FAILED to save state", path.c_str(),
+                            static_cast<long long>(scene.model().tick));
+            }
         for (const auto& [tt, at] : a.taps)
             if (tt == t) scene.tap(at);
         while (nextCmd < commands.size() && commands[nextCmd].tick <= scene.model().tick) {
@@ -272,7 +351,8 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
         scene.setAlpha(1.f);
         if (outcomeTick < 0 && scene.model().outcome != Outcome::Playing) {
             outcomeTick = t + 1;
-            std::printf("outcome %s at tick %lld\n", scene.model().outcome == Outcome::Win ? "WIN" : "FAIL", outcomeTick);
+            std::printf("outcome %s at tick %lld\n", scene.model().outcome == Outcome::Win ? "WIN" : "FAIL",
+                        static_cast<long long>(scene.model().tick));
         }
     }
     if (!frameMs.empty()) {
@@ -304,7 +384,17 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
 int main(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) return 2;
-    const bool offline = !args.shots.empty() || args.bench > 0;
+    const bool offline = !args.shots.empty() || args.bench > 0 || !args.recordDir.empty() || !args.saveStates.empty() ||
+                         !args.expect.empty();
+    nlohmann::json startState;
+    if (!args.loadState.empty()) {  // the level comes from the save
+        startState = readJsonFile(args.loadState);
+        if (!startState.is_object()) {
+            std::fprintf(stderr, "cannot read %s\n", args.loadState.c_str());
+            return 2;
+        }
+        args.level = startState.value("level", args.level);
+    }
 
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
                    (offline ? FLAG_WINDOW_HIDDEN : 0));
@@ -358,6 +448,35 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    if (!startState.is_null()) {
+        std::string err;
+        if (!scene->loadState(startState, &err)) {
+            std::fprintf(stderr, "%s: %s\n", args.loadState.c_str(), err.c_str());
+            CloseWindow();
+            return 1;
+        }
+        std::printf("loaded %s (%s, tick %lld)\n", args.loadState.c_str(), scene->levelId().c_str(),
+                    static_cast<long long>(scene->model().tick));
+    }
+    const std::string saveDir = args.assets + "/../saves", savePath = saveDir + "/quick.json";
+    auto saveGame = [&] {
+        if (!DirectoryExists(saveDir.c_str())) MakeDirectory(saveDir.c_str());
+        scene->toast(writeJsonFile(savePath, scene->saveState()) ? "saved" : "save_failed");
+    };
+    auto loadGame = [&] {
+        const nlohmann::json j = readJsonFile(savePath);
+        if (!j.is_object()) return scene->toast("no_save");
+        const std::string level = j.value("level", std::string());
+        if (level != scene->levelId() && !load(level)) return scene->toast("no_save");
+        std::string err;
+        if (!scene->loadState(j, &err)) {
+            std::fprintf(stderr, "load: %s\n", err.c_str());
+            return scene->toast("no_save");
+        }
+        saver.save(*scene, true);  // replays/last.json = the loaded game's input so far
+        scene->toast("loaded");
+    };
+
     int rc = 0;
     if (offline) {
         rc = runOffline(args, viewport, *scene, saver);
@@ -365,6 +484,9 @@ int main(int argc, char** argv) {
         while (!WindowShouldClose()) {
             if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
             if (IsKeyPressed(KEY_R)) load(scene->levelId());
+            if (IsKeyPressed(KEY_P)) scene->setPaused(!scene->paused());
+            if (IsKeyPressed(KEY_S)) saveGame();
+            if (IsKeyPressed(KEY_L)) loadGame();
             const Vec2f mouse = fv(viewport.screenToLogical(GetMousePosition()));
             const bool down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
             if (host->dialogOpen()) {  // modal: the game keeps running underneath
@@ -385,6 +507,9 @@ int main(int argc, char** argv) {
             switch (scene->takeRequest()) {
                 case SceneRequest::Retry: load(scene->levelId()); break;
                 case SceneRequest::NextLevel: load(scene->nextLevelId()); break;
+                case SceneRequest::GoLevel: load(scene->requestedLevel()); break;
+                case SceneRequest::Save: saveGame(); break;
+                case SceneRequest::Load: loadGame(); break;
                 default: break;
             }
             scene->update(GetFrameTime());

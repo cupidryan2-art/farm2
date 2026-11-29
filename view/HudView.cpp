@@ -3,6 +3,7 @@
 #include <rlgl.h>
 
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 
 #include "view/DrawUtil.h"
@@ -26,7 +27,12 @@ void drawMixed(const Font& latin, const std::string& a, const Font& cjk, const s
 }
 } // namespace
 
-void HudView::drawTopBar() {
+Rectangle HudView::pauseRect() const {
+    const float y = c_.layout().topBarY, h = c_.layout().topBarH;
+    return {30, y - 4, h + 4, h + 4};
+}
+
+void HudView::drawTopBar(bool pausePressed) {
     const float y = c_.layout().topBarY, h = c_.layout().topBarH;
     // level pill: "LEVEL 1" (stylized) + level name
     const Rectangle pill{300, y, 480, h};
@@ -35,8 +41,7 @@ void HudView::drawTopBar() {
     DrawRectangleRoundedLinesEx(pill, 0.9f, 12, 3.f, {226, 196, 150, 255});
     drawMixed(c_.poetsen(), "LEVEL " + std::to_string(levelNumber_), c_.zh(), c_.world.level.name, {540, y + h / 2}, 44, 36,
               {255, 196, 60, 255}, kOutline);
-    // pause button (wired in Phase 3)
-    const Rectangle face = drawButton3D({30, y - 4, h + 4, h + 4}, 22, kBtnCream);
+    const Rectangle face = drawButton3D(pauseRect(), 22, kBtnCream, pausePressed ? 1.f : 0.f);
     DrawRectangleRounded({face.x + face.width * 0.32f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
     DrawRectangleRounded({face.x + face.width * 0.56f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
 }
@@ -121,19 +126,19 @@ std::vector<PanelButton> HudView::resultButtons() const {
     if (c_.model.outcome == Outcome::Win) {
         const float y = 1050, w = 300, h = 108;
         if (hasNext_) {
-            b.push_back({{540 - w - 16, y, w, h}, c_.str("retry"), SceneRequest::Retry, 1});
-            b.push_back({{556, y, w, h}, c_.str("next"), SceneRequest::NextLevel, 0});
+            b.push_back({{540 - w - 16, y, w, h}, c_.str("retry"), SceneRequest::Retry, 1, {}});
+            b.push_back({{556, y, w, h}, c_.str("next"), SceneRequest::NextLevel, 0, {}});
         } else {
-            b.push_back({{540 - w / 2, y, w, h}, c_.str("retry"), SceneRequest::Retry, 0});
+            b.push_back({{540 - w / 2, y, w, h}, c_.str("retry"), SceneRequest::Retry, 0, {}});
         }
     } else {
         float y = 1040;
         if (!c_.model.reviveUsed && c_.model.slots.capacity() < c_.model.slots.maxCapacity()) {
-            b.push_back({{200, y, 680, 112}, c_.str("revive_btn"), SceneRequest::Revive, 0});
+            b.push_back({{200, y, 680, 112}, c_.str("revive_btn"), SceneRequest::Revive, 0, {}});
             y += 140;
         }
-        b.push_back({{200, y, 330, 104}, c_.str("use_props"), SceneRequest::UseProps, 2});
-        b.push_back({{550, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1});
+        b.push_back({{200, y, 330, 104}, c_.str("use_props"), SceneRequest::UseProps, 2, {}});
+        b.push_back({{550, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}});
     }
     return b;
 }
@@ -178,16 +183,8 @@ void HudView::drawResult(int pressedButton) {
     rlTranslatef(-540.f, -900.f, 0.f);
 
     const float top = 620.f, bottom = win ? 1200.f : 1340.f;
-    const Rectangle panel{150, top, 780, bottom - top};
-    DrawRectangleRounded({panel.x, panel.y + 14, panel.width, panel.height}, 0.12f, 16, {40, 24, 10, 90});  // shadow
-    DrawRectangleRounded({panel.x - 8, panel.y - 8, panel.width + 16, panel.height + 16}, 0.13f, 16, {226, 186, 120, 255});
-    DrawRectangleRounded(panel, 0.12f, 16, {255, 248, 232, 255});
-    // title ribbon
-    const Rectangle rib{230, top - 52, 620, 112};
-    const ButtonStyle& rs = win ? kBtnGreen : kBtnOrange;
-    drawButton3D(rib, 40, rs);
-    drawTextOutlined(c_.zh(), c_.str(win ? "win_title" : "fail_title").c_str(), {540, top + 2}, 64, 6, WHITE,
-                     win ? Color{40, 110, 30, 255} : Color{150, 60, 20, 255}, 4.f);
+    drawPanelFrame(top, bottom, c_.str(win ? "win_title" : "fail_title"), win ? kBtnGreen : kBtnOrange,
+                   win ? Color{40, 110, 30, 255} : Color{150, 60, 20, 255});
 
     if (win) {
         drawTextCentered(c_.zh(), c_.str("win_desc").c_str(), {540, 730}, 42, 2, kInk);
@@ -207,7 +204,20 @@ void HudView::drawResult(int pressedButton) {
                      {255, 140, 70, 255});
         drawTextCentered(c_.zh(), c_.str("fail_props_hint").c_str(), {540, 1004}, 36, 2, {150, 110, 70, 255});
     }
-    const auto buttons = resultButtons();
+    drawButtons(resultButtons(), pressedButton);
+    rlPopMatrix();
+}
+
+void HudView::drawPanelFrame(float top, float bottom, const std::string& title, const ButtonStyle& ribbon, Color titleEdge) {
+    const Rectangle panel{150, top, 780, bottom - top};
+    DrawRectangleRounded({panel.x, panel.y + 14, panel.width, panel.height}, 0.12f, 16, {40, 24, 10, 90});  // shadow
+    DrawRectangleRounded({panel.x - 8, panel.y - 8, panel.width + 16, panel.height + 16}, 0.13f, 16, {226, 186, 120, 255});
+    DrawRectangleRounded(panel, 0.12f, 16, {255, 248, 232, 255});
+    drawButton3D({230, top - 52, 620, 112}, 40, ribbon);  // title ribbon
+    drawTextOutlined(c_.zh(), title.c_str(), {540, top + 2}, 64, 6, WHITE, titleEdge, 4.f);
+}
+
+void HudView::drawButtons(const std::vector<PanelButton>& buttons, int pressedButton) {
     for (size_t i = 0; i < buttons.size(); ++i) {
         const PanelButton& b = buttons[i];
         const Rectangle f = drawButton3D(b.rect, 34, styleOf(b.style), pressedButton == static_cast<int>(i) ? 1.f : 0.f);
@@ -219,6 +229,50 @@ void HudView::drawResult(int pressedButton) {
         else
             drawTextCentered(c_.zh(), b.label.c_str(), {f.x + f.width / 2, f.y + f.height / 2}, size, 3, kInk);
     }
+}
+
+// Pause menu: resume / retry / levels / save / load. Level select: one button per level (the
+// current one green), then back.
+std::vector<PanelButton> HudView::overlayButtons(Overlay o) const {
+    std::vector<PanelButton> b;
+    if (o == Overlay::Pause) {
+        b.push_back({{200, 730, 680, 112}, c_.str("resume"), SceneRequest::Resume, 0, {}});
+        b.push_back({{200, 870, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}});
+        b.push_back({{550, 870, 330, 104}, c_.str("select_level"), SceneRequest::Levels, 2, {}});
+        b.push_back({{200, 1000, 330, 104}, c_.str("save_game"), SceneRequest::Save, 1, {}});
+        b.push_back({{550, 1000, 330, 104}, c_.str("load_game"), SceneRequest::Load, 1, {}});
+    } else if (o == Overlay::Levels) {
+        float y = 730;
+        for (const LevelEntry& l : levels_) {
+            const bool current = l.id == c_.world.level.id;
+            const int n = std::atoi(l.id.c_str() + 1);
+            std::string label = c_.str("level");
+            if (const auto k = label.find("{n}"); k != std::string::npos) label.replace(k, 3, std::to_string(n));
+            b.push_back({{200, y, 680, 108}, label + " · " + l.name, SceneRequest::GoLevel, current ? 0 : 2, l.id});
+            y += 132;
+        }
+        b.push_back({{200, y + 8, 680, 100}, c_.str("home"), SceneRequest::Back, 1, {}});
+    }
+    return b;
+}
+
+void HudView::drawOverlay(Overlay o, float seconds, int pressedButton) {
+    if (o == Overlay::None) return;
+    DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * clamp01(seconds / 0.2f)));
+    const float s = 0.6f + 0.4f * easeOutBack(clamp01(seconds / 0.25f));
+    rlPushMatrix();
+    rlTranslatef(540.f, 900.f, 0.f);
+    rlScalef(s, s, 1.f);
+    rlTranslatef(-540.f, -900.f, 0.f);
+    const auto buttons = overlayButtons(o);
+    const float bottom = buttons.empty() ? 1100.f : buttons.back().rect.y + buttons.back().rect.height + 50.f;
+    if (o == Overlay::Pause) {
+        drawPanelFrame(600, bottom, c_.str("pause"), kBtnBlue, {40, 80, 150, 255});
+        drawTextCentered(c_.zh(), c_.str("paused").c_str(), {540, 690}, 38, 2, kInk);
+    } else {
+        drawPanelFrame(620, bottom, c_.str("select_level"), kBtnBlue, {40, 80, 150, 255});
+    }
+    drawButtons(buttons, pressedButton);
     rlPopMatrix();
 }
 

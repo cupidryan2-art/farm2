@@ -6,18 +6,25 @@
 #include <vector>
 
 #include "core/controller/IGameHost.h"
+#include "view/DrawUtil.h"
 #include "view/SceneContext.h"
 
 namespace farm::view {
 
-enum class SceneRequest : uint8_t { None, Retry, NextLevel, Revive, UseProps };
+enum class SceneRequest : uint8_t { None, Retry, NextLevel, Revive, UseProps, Resume, Levels, Back, GoLevel, Save, Load };
+// Menus drawn over a paused game (Phase 3).
+enum class Overlay : uint8_t { None, Pause, Levels };
+struct LevelEntry {
+    std::string id, name;
+};
 enum class PropUi : uint8_t { Normal, Disabled, Active };
 
 struct PanelButton {
     Rectangle rect;
     std::string label;
     SceneRequest action;
-    int style;  // 0 green, 1 cream, 2 blue
+    int style;          // 0 green, 1 cream, 2 blue
+    std::string level;  // GoLevel: the level id
 };
 
 class HudView {
@@ -25,7 +32,12 @@ public:
     HudView(SceneContext& ctx, const IGameHost& host, int levelNumber, bool hasNextLevel)
         : c_(ctx), host_(host), levelNumber_(levelNumber), hasNext_(hasNextLevel) {}
 
-    void drawTopBar();
+    void drawTopBar(bool pausePressed = false);
+    Rectangle pauseRect() const;
+    void setLevels(std::vector<LevelEntry> levels) { levels_ = std::move(levels); }
+    // Pause / level-select menu; `seconds` = wall time since it opened (the game clock is frozen).
+    void drawOverlay(Overlay o, float seconds, int pressedButton);
+    std::vector<PanelButton> overlayButtons(Overlay o) const;
     Rectangle propRect(int i) const;
     // pressed: index of the prop button under a held pointer (-1 none); press in [0, 1]
     void drawProps(const std::array<PropUi, 3>& states, int pressed);
@@ -43,6 +55,8 @@ private:
     float popScale() const;
     void drawPropIcon(int which, Vector2 c, float alpha);
     void drawConfetti(float t);
+    void drawButtons(const std::vector<PanelButton>& buttons, int pressedButton);
+    void drawPanelFrame(float top, float bottom, const std::string& title, const ButtonStyle& ribbon, Color titleEdge);
     void drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent);
 
     SceneContext& c_;
@@ -51,6 +65,7 @@ private:
     bool hasNext_;
     bool hidden_ = false;
     int propsUsed_ = 0;
+    std::vector<LevelEntry> levels_;
 };
 
 } // namespace farm::view

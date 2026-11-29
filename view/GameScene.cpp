@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <fstream>
 #include <optional>
+#include <utility>
 
 #include "view/BoardView.h"
 #include "view/DrawUtil.h"
@@ -29,8 +30,20 @@ struct GameScene::Impl {
     SceneRequest request = SceneRequest::None;
     int select = -1;        // prop waiting for its target (PropType index), -1 none
     int propsUsed = 0;
-    int pressedPanel = -1, pressedProp = -1;
+    int pressedPanel = -1, pressedProp = -1, pressedOverlay = -1;
+    bool pressedPause = false;
     bool wasDown = false;
+    Overlay overlay = Overlay::None;
+    double uiClock = 0.0, overlayOpened = 0.0;  // wall seconds (menus animate while the game is frozen)
+    std::string requestedLevel;
+
+    void openOverlay(Overlay o) {
+        overlay = o;
+        overlayOpened = uiClock;
+        pressedOverlay = -1;
+        if (o != Overlay::None) select = -1;
+    }
+    bool canPause() const { return hud->resultButtons().empty(); }
 
     bool propTarget(int prop, VehicleId v) const { return ctl->prop(static_cast<PropType>(prop)).canUse(ctl->rules(), v); }
     bool anyTarget(int prop) const {
@@ -75,8 +88,15 @@ struct GameScene::Impl {
         switch (r) {
             case SceneRequest::Revive: ctl->requestRevive(); break;
             case SceneRequest::UseProps: hud->setHidden(true); break;
+            case SceneRequest::Resume: openOverlay(Overlay::None); break;
+            case SceneRequest::Levels: openOverlay(Overlay::Levels); break;
+            case SceneRequest::Back: openOverlay(Overlay::Pause); break;
             default: request = r; break;
         }
+    }
+    void onButton(const PanelButton& b) {
+        if (b.action == SceneRequest::GoLevel) requestedLevel = b.level;
+        onRequest(b.action);
     }
     std::string nextLevel;
 
@@ -188,12 +208,21 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
     const std::string next = "L" + std::to_string(n + 1);
     if (FileExists(res.path("levels/" + next + ".json").c_str())) d.nextLevel = next;
     d.hud = std::make_unique<HudView>(*d.ctx, host, n, !d.nextLevel.empty());
+    std::vector<LevelEntry> levels;  // L1, L2, ... as long as the files exist
+    for (int i = 1; FileExists(res.path("levels/L" + std::to_string(i) + ".json").c_str()); ++i) {
+        std::ifstream lin(res.path("levels/L" + std::to_string(i) + ".json"));
+        const auto lj = nlohmann::json::parse(lin, nullptr, false);
+        levels.push_back({"L" + std::to_string(i), lj.is_discarded() ? std::string() : lj.value("name", std::string())});
+    }
+    d.hud->setLevels(std::move(levels));
     return s;
 }
 
 void GameScene::update(double frameSeconds) {
     Impl& d = *d_;
     constexpr double kTick = 1.0 / kTicksPerSecond;
+    d.uiClock += frameSeconds;
+    if (d.overlay != Overlay::None) return;  // paused: the logic clock (and every game animation) stops
     d.accumulator += frameSeconds;
     int steps = 0;
     while (d.accumulator >= kTick && steps < 8) {  // at most 8 ticks per frame (no spiral of death)
@@ -205,10 +234,13 @@ void GameScene::update(double frameSeconds) {
     setAlpha(static_cast<float>(d.accumulator / kTick));
 }
 
-void GameScene::tick() { d_->tick(); }
+void GameScene::tick() {
+    d_->uiClock += 1.0 / kTicksPerSecond;
+    if (d_->overlay == Overlay::None) d_->tick();
+}
 void GameScene::onEvent(std::function<void(const GameEvent&)> f) { d_->ctl->bus().subscribe(std::move(f)); }
 
-void GameScene::submit(const Command& c) { d_->ctl->rules().submit(c); }
+void GameScene::submit(const Command& c) { d_->ctl->replay(c); }
 
 void GameScene::setAlpha(float alpha) {
     d_->ctx->alpha = alpha;
@@ -235,17 +267,24 @@ void GameScene::draw() {
         d.hud->drawBanner(d.ctx->str("use_props_banner"), 0.f);
     }
     d.fx->drawToasts();
-    d.hud->drawTopBar();
+    d.hud->drawTopBar(d.pressedPause);
     d.hud->drawProps(d.propStates(), d.pressedProp);
     d.hud->drawResult(d.pressedPanel);
+    d.hud->drawOverlay(d.overlay, static_cast<float>(d.uiClock - d.overlayOpened), d.pressedOverlay);
     if (debug) d.drawDebug();
 }
 
 void GameScene::tap(Vec2f p) {
     Impl& d = *d_;
+    if (d.overlay != Overlay::None) {  // menus are modal
+        for (const PanelButton& b : d.hud->overlayButtons(d.overlay))
+            if (CheckCollisionPointRec(rv(p), b.rect)) return d.onButton(b);
+        return;
+    }
+    if (d.canPause() && CheckCollisionPointRec(rv(p), d.hud->pauseRect())) return d.openOverlay(Overlay::Pause);
     const auto buttons = d.hud->resultButtons();
     for (const PanelButton& b : buttons)
-        if (CheckCollisionPointRec(rv(p), b.rect)) return d.onRequest(b.action);
+        if (CheckCollisionPointRec(rv(p), b.rect)) return d.onButton(b);
     if (!buttons.empty()) return;  // the panel is modal
     for (int i = 0; i < 3; ++i)
         if (CheckCollisionPointRec(rv(p), d.hud->propRect(i))) return d.onPropTap(i);
@@ -277,6 +316,28 @@ void GameScene::pointer(Vec2f p, bool down) {
     Impl& d = *d_;
     const bool pressed = down && !d.wasDown, released = !down && d.wasDown;
     d.wasDown = down;
+    if (pressed && d.overlay != Overlay::None) {
+        const auto ob = d.hud->overlayButtons(d.overlay);
+        for (size_t i = 0; i < ob.size(); ++i)
+            if (CheckCollisionPointRec(rv(p), ob[i].rect)) d.pressedOverlay = static_cast<int>(i);
+        return;
+    }
+    if (released && d.overlay != Overlay::None) {
+        const auto ob = d.hud->overlayButtons(d.overlay);
+        const int i = std::exchange(d.pressedOverlay, -1);
+        if (i >= 0 && i < static_cast<int>(ob.size()) && CheckCollisionPointRec(rv(p), ob[static_cast<size_t>(i)].rect))
+            d.onButton(ob[static_cast<size_t>(i)]);
+        return;
+    }
+    if (pressed && d.canPause() && CheckCollisionPointRec(rv(p), d.hud->pauseRect())) {
+        d.pressedPause = true;
+        return;
+    }
+    if (released && d.pressedPause) {
+        d.pressedPause = false;
+        if (CheckCollisionPointRec(rv(p), d.hud->pauseRect())) d.openOverlay(Overlay::Pause);
+        return;
+    }
     if (pressed) {
         const auto buttons = d.hud->resultButtons();
         for (size_t i = 0; i < buttons.size(); ++i)
@@ -289,7 +350,7 @@ void GameScene::pointer(Vec2f p, bool down) {
         const auto buttons = d.hud->resultButtons();
         if (d.pressedPanel >= 0 && d.pressedPanel < static_cast<int>(buttons.size()) &&
             CheckCollisionPointRec(rv(p), buttons[static_cast<size_t>(d.pressedPanel)].rect))
-            d.onRequest(buttons[static_cast<size_t>(d.pressedPanel)].action);
+            d.onButton(buttons[static_cast<size_t>(d.pressedPanel)]);
         if (d.pressedProp >= 0 && CheckCollisionPointRec(rv(p), d.hud->propRect(d.pressedProp))) d.onPropTap(d.pressedProp);
         d.pressedPanel = d.pressedProp = -1;
     }
@@ -307,6 +368,49 @@ bool GameScene::tapVehicleOnScreen(VehicleId v) {
 }
 
 SceneRequest GameScene::takeRequest() { return std::exchange(d_->request, SceneRequest::None); }
+std::string GameScene::requestedLevel() const { return d_->requestedLevel; }
+void GameScene::setPaused(bool p) {
+    if (p == paused()) return;
+    if (p && !d_->canPause()) return;
+    d_->openOverlay(p ? Overlay::Pause : Overlay::None);
+}
+bool GameScene::paused() const { return d_->overlay != Overlay::None; }
+void GameScene::toast(const std::string& key) { d_->toast(key.c_str()); }
+
+nlohmann::json GameScene::saveState() const {
+    const Impl& d = *d_;
+    return {{"format", "farm2-save"},       {"version", 1},
+            {"level", d.world.level.id},   {"snapshot", d.ctl->save()},
+            {"recording", replayToJson(d.ctl->recording())}, {"propsUsed", d.propsUsed}};
+}
+
+bool GameScene::loadState(const nlohmann::json& j, std::string* error) {
+    Impl& d = *d_;
+    auto fail = [&](const std::string& m) {
+        if (error) *error = m;
+        return false;
+    };
+    if (!j.is_object() || j.value("format", "") != "farm2-save") return fail("not a farm2 save");
+    if (j.value("level", "") != d.world.level.id) return fail("the save is for level " + j.value("level", std::string("?")));
+    std::string err;
+    auto rec = j.contains("recording") ? replayFromJson(j["recording"], &err) : std::nullopt;
+    if (!rec) return fail("recording: " + err);
+    if (!j.contains("snapshot") || !d.ctl->load(j["snapshot"], &err)) return fail("snapshot: " + err);
+    d.ctl->setRecording(std::move(*rec));
+    d.propsUsed = j.value("propsUsed", 0);
+    // views: drop every running animation; cars snap to the loaded poses
+    d.fx.reset();
+    d.vehicles = std::make_unique<VehicleView>(*d.ctx);
+    d.fx = std::make_unique<FxView>(*d.ctx, *d.vehicles);
+    d.board->clearMoves();
+    d.select = -1;
+    d.hud->setHidden(false);
+    d.ctx->outcomeTick = d.model.outcome != Outcome::Playing ? static_cast<double>(d.model.tick) : -1.0;
+    d.accumulator = 0.0;
+    d.openOverlay(Overlay::None);
+    setAlpha(1.f);
+    return true;
+}
 const Replay& GameScene::recording() const { return d_->ctl->recording(); }
 const GameModel& GameScene::model() const { return d_->model; }
 const std::string& GameScene::levelId() const { return d_->world.level.id; }

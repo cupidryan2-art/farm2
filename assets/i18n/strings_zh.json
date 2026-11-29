@@ -59,5 +59,8 @@
   "time_used": "用时",
   "props_used": "使用道具",
   "times": "次",
-  "fruits_left": "剩余水果"
+  "fruits_left": "剩余水果",
+  "save_game": "存档",
+  "load_game": "读档",
+  "save_failed": "存档失败"
 }
