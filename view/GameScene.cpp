@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <deque>
 #include <optional>
 #include <utility>
 
@@ -36,6 +37,7 @@ struct GameScene::Impl {
     Overlay overlay = Overlay::None;
     double uiClock = 0.0, overlayOpened = 0.0;  // wall seconds (menus animate while the game is frozen)
     std::string requestedLevel;
+    std::deque<GameEvent> recent;  // F1: the latest contact / traffic events
 
     void openOverlay(Overlay o) {
         overlay = o;
@@ -145,24 +147,45 @@ struct GameScene::Impl {
             if (const Route* r = ctl->rules().route(v.id)) drawRoute(*r, {0, 160, 60, 220});
         DrawCircleV(rv(net.mergePoint()), 10, BLACK);
         DrawCircleV(rv(net.divergePoint()), 10, BLACK);
-        // unready fruits
+        // fruits not ready yet (refill in flight): filled, with the ticks left
         for (const auto& cell : world.rings.cells()) {
             const Fruit& f = model.board.at(cell.ring, cell.index);
-            if (f.valid() && f.readyTick > model.tick) DrawCircleLinesV(rv(cell.center), world.rings.fruitSize(cell.ring) * 0.5f, MAGENTA);
+            if (!f.valid() || f.readyTick <= model.tick) continue;
+            DrawCircleV(rv(cell.center), world.rings.fruitSize(cell.ring) * 0.45f, {255, 0, 255, 90});
+            DrawText(TextFormat("%lld", static_cast<long long>(f.readyTick - model.tick)), static_cast<int>(cell.center.x - 12),
+                     static_cast<int>(cell.center.y - 10), 20, WHITE);
         }
-        char line[160];
-        std::snprintf(line, sizeof line, "%d fps  tick %lld  quota %d/%d  fruits %d", GetFPS(),
-                      static_cast<long long>(model.tick), model.slots.used(), model.slots.capacity(), model.board.remaining());
-        DrawRectangle(0, 110, 1080, 40, {0, 0, 0, 140});
-        DrawText(line, 20, 118, 26, WHITE);
-        int y = 156;
+        // text panel over the parking lot (the rings and the track stay visible): clock, quota, cars, latest events
+        std::vector<std::string> lines;
+        char line[200];
+        std::snprintf(line, sizeof line, "%d fps  tick %lld  quota %d/%d (max %d)  fruits %d  %s", GetFPS(),
+                      static_cast<long long>(model.tick), model.slots.used(), model.slots.capacity(), model.slots.maxCapacity(),
+                      model.board.remaining(), model.outcome == Outcome::Playing ? "playing" : model.outcome == Outcome::Win ? "WIN" : "FAIL");
+        lines.push_back(line);
         for (const auto& v : model.vehicles) {
             if (v.state == VehicleState::InParking || v.state == VehicleState::Gone) continue;
-            std::snprintf(line, sizeof line, "#%d %s load %d/%d stall %d s %.0f%s", v.id, nameOf(v.state), v.load, v.capacity,
-                          v.stall, static_cast<double>(v.s), v.waiting ? " (waiting)" : "");
-            DrawText(line, 20, y, 22, {255, 255, 255, 230});
-            y += 26;
+            std::snprintf(line, sizeof line, "#%d %s %s load %d/%d stall %d s %.0f%s", v.id, world.colors.keys[static_cast<size_t>(v.color)].c_str(),
+                          nameOf(v.state), v.load, v.capacity, v.stall, static_cast<double>(v.s), v.waiting ? " (waiting)" : "");
+            lines.push_back(line);
         }
+        lines.push_back("-- latest events --");
+        for (const GameEvent& e : recent) {
+            switch (e.type) {
+                case EventType::FruitCollected:
+                    std::snprintf(line, sizeof line, "%lld contact #%d column %d %s at t=%.3f", static_cast<long long>(e.tick), e.vehicle, e.b,
+                                  world.colors.keys[static_cast<size_t>(e.c)].c_str(), e.t);
+                    break;
+                case EventType::Bumped: std::snprintf(line, sizeof line, "%lld bump #%d by #%d", static_cast<long long>(e.tick), e.vehicle, e.a); break;
+                case EventType::Merged: std::snprintf(line, sizeof line, "%lld merge #%d", static_cast<long long>(e.tick), e.vehicle); break;
+                case EventType::Gone: std::snprintf(line, sizeof line, "%lld gone #%d (quota released)", static_cast<long long>(e.tick), e.vehicle); break;
+                default: std::snprintf(line, sizeof line, "%lld refill committed (%d moves)", static_cast<long long>(e.tick), e.a); break;
+            }
+            lines.push_back(line);
+        }
+        const int top = static_cast<int>(world.layout.parkingOriginY) - 10;
+        DrawRectangle(0, top, 700, 12 + 26 * static_cast<int>(lines.size()), {0, 0, 0, 150});
+        for (size_t i = 0; i < lines.size(); ++i)
+            DrawText(lines[i].c_str(), 14, top + 6 + 26 * static_cast<int>(i), 22, i == 0 ? YELLOW : Color{255, 255, 255, 235});
     }
 };
 
@@ -202,6 +225,11 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
     d.ctl->bus().subscribe([&d](const GameEvent& e) {
         d.fx->onEvent(e);
         d.vehicles->onEvent(e);
+        if (e.type == EventType::FruitCollected || e.type == EventType::Bumped || e.type == EventType::Merged ||
+            e.type == EventType::Gone || e.type == EventType::RefillCommitted) {
+            d.recent.push_front(e);
+            if (d.recent.size() > 8) d.recent.pop_back();
+        }
     });
 
     const int n = levelId.size() > 1 ? std::atoi(levelId.c_str() + 1) : 1;

@@ -198,4 +198,5 @@
 - ✅ 录制模式 `--record DIR [--record-until T] [--record-scale S]`（ctest `record_mode_writes_frames`）。本机没有 ffmpeg，需要安装后才能合成视频。
 - ✅ 暂停与恢复：P 键 / 左上角按钮，暂停菜单（继续、重试、选择关卡、存档、读档），关卡选择面板（ctest `pause_freezes_game`）。
 - ✅ 存读档：S / L 键或暂停菜单；离线 `--save-state TICK:path`、`--load-state path`（ctest `save_state_L1` 等 3 项）。D25。
-- 待做：F1 调试面板补全、L3、粒子与 L1 新手引导。
+- ✅ F1 调试面板：中心线、接触点、汇入/分流点、各车路线、冲突区（持有者）、未就绪格子（粉色 + 剩余 tick）、时钟/名额/各车状态、最近 8 条接触与交通事件（含精确接触时刻）。截图 `docs/images/phase3_debug.png`；菜单截图 `phase3_menus.png`。
+- 待做：L3、粒子与 L1 新手引导。
