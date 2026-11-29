@@ -17,6 +17,10 @@
 //   --expect win|fail   exit code 1 unless the run reaches this outcome (ctest)
 //   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
+//   --monkey SECONDS    soak test: SECONDS of game time (60 ticks each, one rendered frame per
+//                       tick) of random play through the click path: cars, "+", props with targets,
+//                       revive / retry / next level, pause, save + load. Levels cycle L1 -> L2 -> L3.
+//                       Fails on a lock-up (a moving car that has not moved for 20 s).
 //   --save-state TICK:path   save the game after TICK ticks (same format as the S key)
 //   --load-state path        start from a save (the level comes from the save); replay commands
 //                            before the saved tick are skipped (they are in the save already)
@@ -43,6 +47,7 @@
 #include <nlohmann/json.hpp>
 
 #include "app/FakeGameHost.h"
+#include "core/common/Rng.h"
 #include "core/game/Snapshot.h"
 #include <rlgl.h>
 
@@ -87,6 +92,7 @@ struct Args {
     std::string recordDir;
     std::vector<std::pair<long long, std::string>> saveStates;  // --save-state TICK:path
     std::string loadState;
+    long long monkey = 0;  // --monkey SECONDS
     TickSpec recordUntil{true, 120};
     float recordScale = 1.f;
 };
@@ -134,6 +140,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--expect") a.expect = next();
         else if (k == "--record") a.recordDir = next();
         else if (k == "--load-state") a.loadState = next();
+        else if (k == "--monkey") a.monkey = std::atoll(next().c_str());
         else if (k == "--save-state") {
             const std::string v = next();
             const auto colon = v.find(':');
@@ -385,7 +392,7 @@ int main(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) return 2;
     const bool offline = !args.shots.empty() || args.bench > 0 || !args.recordDir.empty() || !args.saveStates.empty() ||
-                         !args.expect.empty();
+                         !args.expect.empty() || args.monkey > 0;
     nlohmann::json startState;
     if (!args.loadState.empty()) {  // the level comes from the save
         startState = readJsonFile(args.loadState);
@@ -400,7 +407,7 @@ int main(int argc, char** argv) {
                    (offline ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
-    SetTargetFPS(args.bench > 0 ? 0 : 60);
+    SetTargetFPS(offline ? 0 : 60);  // offline: as fast as possible (one frame per tick, no wall clock)
     SetExitKey(KEY_ESCAPE);
 
     ResourceManager res(args.assets);
@@ -478,7 +485,98 @@ int main(int argc, char** argv) {
     };
 
     int rc = 0;
-    if (offline) {
+    if (args.monkey > 0) {
+        // soak test (Phase 3 acceptance "15 minutes without a crash or a lock-up")
+        Rng rng(0x5EEDull);
+        const long long total = args.monkey * kTicksPerSecond;
+        int games = 0, wins = 0, fails = 0, revives = 0, props = 0, saves = 0, pauses = 0;
+        double worstMs = 0;
+        std::vector<std::pair<VehicleState, float>> last;
+        std::vector<long long> still;
+        long long pauseLeft = 0, next = 20, endAt = -1;
+        nlohmann::json quick;
+        const Vec2f propAt[3] = {{270, 1832}, {540, 1832}, {810, 1832}};
+        for (long long t = 0; t < total; ++t) {
+            const double t0 = GetTime();
+            const GameModel& m = scene->model();
+            if (m.outcome != Outcome::Playing) {  // a short look at the panel, then revive / next game
+                if (endAt < 0) endAt = t;
+                if (t - endAt > 90) {
+                    ++games;
+                    if (m.outcome == Outcome::Fail && !m.reviveUsed && rng.below(2) == 0) {
+                        scene->tap({540, 1096});  // revive button
+                        ++revives;
+                    } else {
+                        (m.outcome == Outcome::Win ? wins : fails)++;
+                        const std::string lv = scene->levelId() == "L1" ? "L2" : scene->levelId() == "L2" ? "L3" : "L1";
+                        if (!load(lv)) { rc = 1; break; }
+                        last.clear();
+                    }
+                    endAt = -1;
+                }
+            } else if (pauseLeft > 0) {
+                if (--pauseLeft == 0) scene->setPaused(false);
+            } else if (t >= next) {
+                next = t + 20 + rng.below(40);
+                const uint32_t r = rng.below(100);
+                if (r < 70) {  // tap a car that can be tapped (lot, stall, stash)
+                    std::vector<VehicleId> cand;
+                    for (const auto& v : m.vehicles)
+                        if (v.state == VehicleState::InParking || v.state == VehicleState::Parked || v.state == VehicleState::Stashed)
+                            cand.push_back(v.id);
+                    if (!cand.empty()) scene->tapVehicleOnScreen(cand[rng.below(static_cast<uint32_t>(cand.size()))]);
+                } else if (r < 82) {  // a prop, then (if it needs one) a target
+                    scene->tap(propAt[rng.below(3)]);
+                    std::vector<VehicleId> cand;
+                    for (const auto& v : m.vehicles)
+                        if (v.state == VehicleState::InParking || v.state == VehicleState::Parked) cand.push_back(v.id);
+                    if (!cand.empty()) scene->tapVehicleOnScreen(cand[rng.below(static_cast<uint32_t>(cand.size()))]);
+                    ++props;
+                } else if (r < 87) {
+                    scene->tap({607, 667});  // "+" (auto-granted offline)
+                } else if (r < 92) {
+                    scene->setPaused(true);
+                    pauseLeft = 30 + rng.below(60);
+                    ++pauses;
+                } else if (r < 96) {
+                    quick = scene->saveState();
+                    ++saves;
+                } else if (quick.is_object() && quick.value("level", "") == scene->levelId()) {
+                    std::string err;
+                    if (!scene->loadState(quick, &err)) { std::fprintf(stderr, "monkey load: %s\n", err.c_str()); rc = 1; break; }
+                    last.clear();
+                }
+            }
+            scene->tick();
+            scene->setAlpha(1.f);
+            renderFrame(viewport, *scene);
+            worstMs = std::max(worstMs, (GetTime() - t0) * 1000.0);
+            // lock-up: a car in a moving state whose route position has not changed for 20 s
+            const GameModel& mm = scene->model();
+            if (!scene->paused()) {
+                last.resize(mm.vehicles.size(), {VehicleState::Gone, -1.f});
+                still.resize(mm.vehicles.size(), 0);
+                for (size_t i = 0; i < mm.vehicles.size(); ++i) {
+                    const Vehicle& v = mm.vehicles[i];
+                    const bool same = last[i].first == v.state && last[i].second == v.s;
+                    still[i] = v.moving() && same ? still[i] + 1 : 0;
+                    last[i] = {v.state, v.s};
+                    if (still[i] > 20 * kTicksPerSecond) {
+                        std::fprintf(stderr, "LOCK-UP: %s tick %lld car %zu (%s) has not moved for 20 s\n", scene->levelId().c_str(),
+                                     static_cast<long long>(mm.tick), i, nameOf(v.state));
+                        rc = 1;
+                    }
+                }
+            }
+            if (rc != 0) break;
+            if (t % (60 * kTicksPerSecond) == 0)
+                std::printf("monkey %lld s: %s tick %lld, games %d\n", t / kTicksPerSecond, scene->levelId().c_str(),
+                            static_cast<long long>(scene->model().tick), games);
+        }
+        std::printf("monkey: %lld s of play, %d games finished (%d wins, %d fails), %d revives, %d prop taps, %d pauses, %d saves; "
+                    "worst frame %.1f ms; %s\n",
+                    args.monkey, games, wins, fails, revives, props, pauses, saves, worstMs, rc == 0 ? "no crash, no lock-up" : "FAILED");
+    } else if (offline) {
         rc = runOffline(args, viewport, *scene, saver);
     } else {
         while (!WindowShouldClose()) {

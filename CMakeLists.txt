@@ -49,11 +49,19 @@ if(FARM2_BUILD_TESTS)
              COMMAND farm2 --level L1 --replay ${CMAKE_BINARY_DIR}/gamescene_L1_recorded.json --expect win
                      --shot end:${CMAKE_BINARY_DIR}/recorded_L1_end.png)
     set_tests_properties(recorded_replay_reproduces_L1 PROPERTIES FIXTURES_REQUIRED recorded_L1)
-    # L3 (Phase 3): the solution wins through the click path; a heuristic-policy game fails.
+    # L2 / L3: the solution wins through the click path; a recorded losing game fails.
+    add_test(NAME gamescene_plays_L2
+             COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/tests/data/L2_solution.json --via-taps --expect win)
+    add_test(NAME gamescene_fails_L2
+             COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L2_fail.json --expect fail)
     add_test(NAME gamescene_plays_L3
              COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/tests/data/L3_solution.json --via-taps --expect win)
     add_test(NAME gamescene_fails_L3
              COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --expect fail)
+    # Soak test: 2 minutes of random play through the click path (props, pause, save / load,
+    # level changes), rendering every frame; the 15-minute run is `farm2 --monkey 900`.
+    add_test(NAME monkey_soak_2min COMMAND farm2 --monkey 120)
+    set_tests_properties(monkey_soak_2min PROPERTIES PASS_REGULAR_EXPRESSION "no crash, no lock-up")
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json
