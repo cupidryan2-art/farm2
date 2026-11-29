@@ -11,9 +11,10 @@
 
 namespace farm::view {
 
-enum class SceneRequest : uint8_t { None, Retry, NextLevel, Revive, UseProps, Resume, Levels, Back, GoLevel, Save, Load };
-// Menus drawn over a paused game (Phase 3).
-enum class Overlay : uint8_t { None, Pause, Levels };
+enum class SceneRequest : uint8_t { None, Retry, NextLevel, Revive, UseProps, Resume, Levels, Back, GoLevel, Save, Load,
+                                    PropAd, PropUse };
+// Menus drawn over a paused game (Phase 3); PropInfo = the prop explanation panel (D31).
+enum class Overlay : uint8_t { None, Pause, Levels, PropInfo };
 struct LevelEntry {
     std::string id, name;
 };
@@ -42,6 +43,8 @@ public:
     Vec2f shake() const;      // screen shake offset after a lost heart (view only)
     Rectangle pauseRect() const;
     void setLevels(std::vector<LevelEntry> levels) { levels_ = std::move(levels); }
+    void setPropInfo(int which) { propInfo_ = which; }
+    int propInfo() const { return propInfo_; }
     // Pause / level-select menu; `seconds` = wall time since it opened (the game clock is frozen).
     void drawOverlay(Overlay o, float seconds, int pressedButton);
     std::vector<PanelButton> overlayButtons(Overlay o) const;
@@ -63,6 +66,9 @@ private:
     bool resultVisible() const;
     float popScale() const;
     void drawPropIcon(int which, Vector2 c, float alpha);
+    void drawPropDemo(int which, Rectangle box, float seconds);  // looping usage sketch (D31)
+    void drawMiniCar(const char* colorKey, Vector2 c, float height, float rotationDeg = 0.f, float squashX = 1.f,
+                     Color tint = WHITE);
     void drawHearts();
     Vector2 heartCenter(int i) const;
     void drawConfetti(float t);
@@ -77,6 +83,7 @@ private:
     bool hidden_ = false;
     int propsUsed_ = 0;
     std::vector<LevelEntry> levels_;
+    int propInfo_ = 0;
     struct LostHeart {
         double start;  // tick
         int index;

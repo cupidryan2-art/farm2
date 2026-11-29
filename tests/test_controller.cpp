@@ -23,6 +23,12 @@ struct TestHost final : IGameHost {
     }
     void requestExtraSlot(std::function<void(bool)> done) override { done(grant); }
     void requestRevive(std::function<void(bool)> done) override { done(grant); }
+    int propAds = 0;
+    void requestPropAd(PropType t, std::function<void(bool)> done) override {
+        ++propAds;
+        if (grant) ++stock[t];
+        done(grant);
+    }
     void onOutcome(Outcome o) override { outcomes.push_back(o); }
     void track(const std::string&, const std::map<std::string, std::string>&) override {}
 };
@@ -188,4 +194,32 @@ TEST_CASE("Props rescue a failed game: after a fail a prop puts the game back in
     f.ctl->stepOnce();
     CHECK(m.outcome == Outcome::Playing);
     CHECK(m.stash == parked);
+}
+
+TEST_CASE("Props via ads (D31): a watched ad adds one to the host's stock, a declined one nothing") {
+    Fixture f("L2");
+    f.host.stock = {{PropType::Ufo, 0}, {PropType::Claw, 0}, {PropType::Shuffle, 0}};
+    VehicleId car = kInvalidId;
+    for (const auto& pc : f.model.lot.cars())
+        if (!f.model.lot.canExit(pc.id)) car = pc.id;  // a blocked car: only the UFO gets it out
+    REQUIRE(car != kInvalidId);
+    CHECK_FALSE(f.ctl->useProp(PropType::Ufo, car));  // none owned
+
+    f.host.grant = false;
+    bool answered = false, granted = true;
+    f.ctl->requestPropAd(PropType::Ufo, [&](bool g) { answered = true; granted = g; });
+    CHECK(answered);
+    CHECK_FALSE(granted);
+    CHECK(f.host.stock[PropType::Ufo] == 0);
+
+    f.host.grant = true;
+    f.ctl->requestPropAd(PropType::Ufo, [&](bool g) { granted = g; });
+    CHECK(granted);
+    CHECK(f.host.stock[PropType::Ufo] == 1);
+    CHECK(f.host.propAds == 2);
+    REQUIRE(f.ctl->useProp(PropType::Ufo, car));  // the watched ad pays for exactly one use
+    CHECK(f.host.stock[PropType::Ufo] == 0);
+    f.ctl->stepOnce();
+    CHECK(f.model.vehicles[static_cast<size_t>(car)].state == VehicleState::ToEntrance);
+    CHECK_FALSE(f.ctl->useProp(PropType::Ufo, car));
 }

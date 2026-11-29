@@ -33,6 +33,8 @@ struct GameScene::Impl {
     int select = -1;        // prop waiting for its target (PropType index), -1 none
     int propsUsed = 0;
     int pressedPanel = -1, pressedProp = -1, pressedOverlay = -1;
+    double pressedPropAt = 0.0;  // uiClock when the prop button went down (long press: explanation)
+    bool longPressed = false;
     bool pressedPause = false;
     bool wasDown = false;
     Overlay overlay = Overlay::None;
@@ -74,25 +76,38 @@ struct GameScene::Impl {
     std::array<PropUi, 3> propStates() const {
         std::array<PropUi, 3> st{};
         for (int i = 0; i < 3; ++i) {
-            const bool ok = propsLive() && host.propCount(static_cast<PropType>(i)) > 0 && anyTarget(i);
+            const bool ok = propsLive() && anyTarget(i);  // none owned: still tappable (ad, D31)
             st[static_cast<size_t>(i)] = select == i ? PropUi::Active : ok ? PropUi::Normal : PropUi::Disabled;
         }
         return st;
     }
     void toast(const char* key) { fx->toast(ctx->str(key), ctx->renderTick); }
 
-    // A prop button was tapped: enter target selection (or use the shuffle at once); a prop
-    // that cannot be used says why instead of doing nothing.
+    // A prop button was tapped (D31): a prop that cannot be used now says why; with none owned,
+    // or the first time one is owned, the explanation panel opens (watch an ad / use); after
+    // that a tap goes straight to using it (target selection, or the shuffle at once).
+    static std::string seenKey(int i) { return std::string("prop_info_seen_") + nameOf(static_cast<PropType>(i)); }
     void onPropTap(int i) {
         if (select == i) { select = -1; return; }
         const PropType t = static_cast<PropType>(i);
         if (!propsLive()) return;
-        if (host.propCount(t) <= 0) return toast("prop_empty");
         if (!anyTarget(i)) {
             if (t == PropType::Ufo) return toast(model.slots.hasFree() ? "prop_no_target_ufo" : "slots_full");
             if (t == PropType::Claw) return toast(model.stash != kInvalidId ? "prop_stash_full" : "prop_no_target_claw");
             return toast("prop_shuffle_none");
         }
+        if (host.propCount(t) <= 0 || !host.flag(seenKey(i))) return openPropInfo(i);
+        usePropNow(i);
+    }
+    void openPropInfo(int i) {
+        if (host.propCount(static_cast<PropType>(i)) > 0) host.setFlag(seenKey(i));  // explained once it is owned
+        select = -1;
+        hud->setPropInfo(i);
+        openOverlay(Overlay::PropInfo);
+    }
+    void usePropNow(int i) {
+        const PropType t = static_cast<PropType>(i);
+        if (!propsLive() || !anyTarget(i) || host.propCount(t) <= 0) return;
         if (!ctl->prop(t).needsTarget()) {
             if (ctl->useProp(t)) ++propsUsed;
             select = -1;
@@ -108,6 +123,22 @@ struct GameScene::Impl {
             case SceneRequest::Resume: openOverlay(Overlay::None); break;
             case SceneRequest::Levels: openOverlay(Overlay::Levels); break;
             case SceneRequest::Back: openOverlay(Overlay::Pause); break;
+            case SceneRequest::PropUse: {
+                const int i = hud->propInfo();
+                openOverlay(Overlay::None);
+                usePropNow(i);
+                break;
+            }
+            case SceneRequest::PropAd: {  // the host's ad; once watched, straight into using it
+                const int i = hud->propInfo();
+                openOverlay(Overlay::None);
+                ctl->requestPropAd(static_cast<PropType>(i), [this, i](bool granted) {
+                    if (!granted) return;
+                    host.setFlag(seenKey(i));
+                    usePropNow(i);
+                });
+                break;
+            }
             default: request = r; break;
         }
     }
@@ -424,8 +455,17 @@ void GameScene::pointer(Vec2f p, bool down) {
             if (CheckCollisionPointRec(rv(p), buttons[i].rect)) { d.pressedPanel = static_cast<int>(i); return; }
         if (buttons.empty())
             for (int i = 0; i < 3; ++i)
-                if (CheckCollisionPointRec(rv(p), d.hud->propRect(i))) { d.pressedProp = i; return; }
+                if (CheckCollisionPointRec(rv(p), d.hud->propRect(i))) {
+                    d.pressedProp = i;
+                    d.pressedPropAt = d.uiClock;
+                    d.longPressed = false;
+                    return;
+                }
         tap(p);  // cars, "+", targets: react on press
+    } else if (down && d.pressedProp >= 0 && !d.longPressed && d.uiClock - d.pressedPropAt >= 0.45) {
+        d.longPressed = true;  // long press: the explanation again (D31)
+        const int i = std::exchange(d.pressedProp, -1);
+        if (d.propsLive()) d.openPropInfo(i);
     } else if (released) {
         const auto buttons = d.hud->resultButtons();
         if (d.pressedPanel >= 0 && d.pressedPanel < static_cast<int>(buttons.size()) &&
@@ -455,6 +495,12 @@ void GameScene::setPaused(bool p) {
     d_->openOverlay(p ? Overlay::Pause : Overlay::None);
 }
 bool GameScene::paused() const { return d_->overlay != Overlay::None; }
+Vec2f GameScene::propInfoAction() const {
+    if (d_->overlay != Overlay::PropInfo) return {-1.f, -1.f};
+    const Rectangle r = d_->hud->overlayButtons(Overlay::PropInfo).back().rect;
+    return {r.x + r.width / 2, r.y + r.height / 2};
+}
+void GameScene::openPropInfo(int prop) { d_->openPropInfo(prop); }
 void GameScene::toast(const std::string& key) { d_->toast(key.c_str()); }
 
 nlohmann::json GameScene::saveState() const {

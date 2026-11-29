@@ -22,6 +22,8 @@ public:
     void tapPlus();                       // "+": ask the host for an extra slot
     bool useProp(PropType p, VehicleId target = kInvalidId);
     void requestRevive();
+    // D31: watch an ad for one prop of type p (the host adds it); `done(granted)` afterwards.
+    void requestPropAd(PropType p, std::function<void(bool granted)> done);
     // Playback of a recorded command: recorded again and queued for the next tick, so a replayed
     // (or loaded and continued) game's recording is still the full input.
     void replay(const Command& c) { submit(c); }

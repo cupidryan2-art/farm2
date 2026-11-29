@@ -50,6 +50,10 @@ public:
     void setPaused(bool paused);          // opens / closes the pause menu
     bool paused() const;
     void toast(const std::string& key);   // a short message (strings_zh.json key)
+    // D31 prop explanation panel: the centre of its action button ("use" / "watch an ad"), or
+    // (-1, -1) while it is closed (offline playback, monkey); openPropInfo() opens it (screenshots).
+    Vec2f propInfoAction() const;
+    void openPropInfo(int prop);
 
     // Save / load the whole game (snapshot + input so far + prop count shown on the win panel).
     // loadState() resets the views (cars snap to the loaded poses) and closes the menu.

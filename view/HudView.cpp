@@ -143,6 +143,87 @@ void HudView::drawHeartPops() {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// prop explanation: a small looping sketch of what the prop does (D31), driven by wall seconds
+// since the panel opened (the game is paused under it)
+
+void HudView::drawMiniCar(const char* colorKey, Vector2 c, float height, float rotationDeg, float squashX, Color tint) {
+    const Texture2D& t = c_.res.texture(std::string("cars/car_m_up_") + colorKey + ".png");
+    const float s = height / static_cast<float>(t.height);
+    const float w = static_cast<float>(t.width) * s * squashX, h = static_cast<float>(t.height) * s;
+    DrawTexturePro(t, {0, 0, static_cast<float>(t.width), static_cast<float>(t.height)}, {c.x, c.y, w, h}, {w / 2, h / 2},
+                   rotationDeg, tint);
+}
+
+void HudView::drawPropDemo(int which, Rectangle box, float seconds) {
+    const float period = 3.2f, k = std::fmod(seconds, period) / period;
+    auto seg = [&](float a, float b) { return clamp01((k - a) / (b - a)); };
+    const float cx = box.x + box.width / 2;
+    BeginScissorMode(static_cast<int>(box.x), static_cast<int>(box.y), static_cast<int>(box.width), static_cast<int>(box.height));
+    if (which == 0) {  // UFO: a blocked car is lifted over the car in front and set down on the road
+        const Rectangle road{box.x + 120, box.y + 52, box.width - 150, 40};
+        DrawRectangleRounded(road, 0.5f, 8, {120, 130, 150, 255});
+        for (int i = 0; i < 4; ++i) drawTextCentered(c_.zh(), ">", {road.x + 60 + 110 * static_cast<float>(i), road.y + road.height / 2}, 30, 0, {230, 235, 245, 200});
+        const char* cols[2][4] = {{"yellow", "orange", "blue", "green"}, {"orange", "red", "yellow", "orange"}};
+        const Vector2 target{cx + 50, box.y + 250};
+        for (int r = 0; r < 2; ++r)
+            for (int c = 0; c < 4; ++c) {
+                const Vector2 at{cx - 150 + 100 * static_cast<float>(c), box.y + 160 + 90 * static_cast<float>(r)};
+                if (r == 1 && c == 2) continue;  // the lifted one is drawn below
+                drawMiniCar(cols[r][c], at, 86);
+            }
+        const float lift = seg(0.3f, 0.75f), e = easeOutCubic(lift);
+        const Vector2 to{road.x + road.width - 120, road.y + road.height / 2};
+        Vector2 p{target.x + (to.x - target.x) * e, target.y + (to.y - target.y) * e - std::sin(lift * kPi) * 12.f};
+        const float rot = 90.f * seg(0.55f, 0.75f);
+        if (k < 0.3f) DrawRing(target, 52, 58, 0, 360, 32, withAlpha({255, 200, 60, 255}, 0.5f + 0.5f * std::sin(seconds * 9.f)));
+        drawMiniCar(cols[1][2], p, 86 * (1.f + 0.15f * std::sin(lift * kPi)), rot);
+        const float in = seg(0.1f, 0.3f), out = seg(0.8f, 0.95f);
+        const Vector2 u{p.x, p.y - 70 - (1.f - in) * 160.f - out * 180.f};
+        if (in > 0 && out < 1) {
+            DrawTriangle({u.x - 20, u.y + 8}, {p.x - 46, p.y + 30}, {p.x + 46, p.y + 30}, {150, 230, 255, 90});
+            DrawTriangle({u.x - 20, u.y + 8}, {p.x + 46, p.y + 30}, {u.x + 20, u.y + 8}, {150, 230, 255, 90});
+            drawPropIcon(0, {u.x, u.y - 4}, 1.f);
+        }
+    } else if (which == 1) {  // claw: a waiting car goes to the stash, the quota sign drops by one
+        const char* cols[3] = {"purple", "green", "blue"};
+        const Rectangle stash{box.x + box.width - 150, box.y + 150, 120, 120};
+        DrawRectangleRounded(stash, 0.3f, 8, {250, 240, 220, 255});
+        DrawRectangleRoundedLinesEx(stash, 0.3f, 8, 3.f, {200, 170, 120, 255});
+        drawTextCentered(c_.zh(), c_.str("stash").c_str(), {stash.x + 60, stash.y + 104}, 26, 1, {150, 110, 70, 255});
+        const bool moved = k >= 0.75f;
+        const std::string sign = std::string(moved ? "2" : "3") + "/5";
+        DrawRectangleRounded({box.x + 140, box.y + 24, 120, 56}, 0.3f, 8, {40, 60, 110, 255});
+        drawTextOutlined(c_.passion(), sign.c_str(), {box.x + 200, box.y + 52}, 44, 0, WHITE, {20, 30, 60, 255}, 2.f, false);
+        for (int i = 0; i < 3; ++i) {
+            if (i == 1) continue;
+            drawMiniCar(cols[i], {box.x + 110 + 120 * static_cast<float>(i), box.y + 210}, 96, -8.f);
+        }
+        const Vector2 from{box.x + 230, box.y + 210}, to{stash.x + 60, stash.y + 50};
+        const float carry = seg(0.4f, 0.72f), e = easeOutCubic(carry);
+        Vector2 car{from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - std::sin(carry * kPi) * 70.f};
+        const float sc = 1.f - 0.4f * seg(0.62f, 0.75f);
+        drawMiniCar(cols[1], car, 96 * sc, -8.f * (1.f - e));
+        const float down = seg(0.08f, 0.32f), up = seg(0.8f, 0.95f);
+        const Vector2 clawAt{k < 0.4f ? from.x : car.x, (k < 0.4f ? from.y - 60 - (1.f - down) * 150.f : car.y - 60) - up * 200.f};
+        DrawLineEx({clawAt.x, box.y}, {clawAt.x, clawAt.y - 20}, 5, {150, 150, 160, 255});
+        drawPropIcon(1, {clawAt.x, clawAt.y + 14}, 1.f);
+    } else {  // shuffle: lot cars of the same size swap colors
+        const char* a[6] = {"red", "blue", "green", "yellow", "purple", "orange"};
+        const char* b[6] = {"green", "yellow", "purple", "red", "orange", "blue"};
+        auto flip = [&](float t0) { return seg(t0, t0 + 0.12f); };
+        const float f1 = flip(0.25f), f2 = flip(0.72f);
+        const bool showB = (f1 >= 0.5f && f2 < 0.5f);
+        const float f = f1 > 0.f && f1 < 1.f ? f1 : f2;
+        const float squash = (f > 0.f && f < 1.f) ? std::abs(std::cos(f * kPi)) : 1.f;
+        for (int i = 0; i < 6; ++i) {
+            const Vector2 at{cx - 200 + 80 * static_cast<float>(i), box.y + 180 + (i % 2 ? 18.f : -18.f)};
+            drawMiniCar(showB ? b[i] : a[i], at, 96, 0.f, squash);
+        }
+    }
+    EndScissorMode();
+}
+
 Rectangle HudView::propRect(int i) const {
     const LayoutConfig& L = c_.layout();
     const float cx = 540.f + L.propsPitch * static_cast<float>(i - 1);
@@ -161,13 +242,19 @@ void HudView::drawProps(const std::array<PropUi, 3>& states, int pressed) {
         drawPropIcon(i, {f.x + f.width / 2 - 8, f.y + f.height / 2 - 14}, alpha);
         const std::string label = c_.strings["props"][names[i]].get<std::string>();
         drawTextCentered(c_.zh(), label.c_str(), {f.x + f.width / 2 - 8, f.y + f.height - 22}, 30, 1, withAlpha(kInk, alpha));
-        // count badge
+        // badge (D31): the count while some are owned, an ad mark at 0 (tap: watch an ad for one)
         const int n = host_.propCount(static_cast<PropType>(i));
         const Vector2 b{f.x + f.width - 16, f.y + 14};
         DrawCircleV({b.x, b.y + 3}, 25, {120, 30, 20, 120});
-        DrawCircleV(b, 24, n > 0 ? Color{236, 78, 60, 255} : Color{150, 140, 130, 255});
-        DrawCircleLinesV(b, 24, WHITE);
-        drawTextOutlined(c_.passion(), std::to_string(n).c_str(), b, 38, 0, WHITE, {120, 30, 20, 255}, 2.f, false);
+        if (n > 0) {
+            DrawCircleV(b, 24, Color{236, 78, 60, 255});
+            DrawCircleLinesV(b, 24, WHITE);
+            drawTextOutlined(c_.passion(), std::to_string(n).c_str(), b, 38, 0, WHITE, {120, 30, 20, 255}, 2.f, false);
+        } else {
+            DrawCircleV(b, 26, WHITE);
+            const Texture2D& ad = c_.res.texture("ui/icon_ad.png");
+            drawSpriteScaled(ad, b, 40.f / static_cast<float>(std::max(ad.width, ad.height)), 0.f, withAlpha(WHITE, std::max(alpha, 0.7f)));
+        }
     }
 }
 
@@ -376,6 +463,12 @@ std::vector<PanelButton> HudView::overlayButtons(Overlay o) const {
         b.push_back({{550, 870, 330, 104}, c_.str("select_level"), SceneRequest::Levels, 2, {}});
         b.push_back({{200, 1000, 330, 104}, c_.str("save_game"), SceneRequest::Save, 1, {}});
         b.push_back({{550, 1000, 330, 104}, c_.str("load_game"), SceneRequest::Load, 1, {}});
+    } else if (o == Overlay::PropInfo) {
+        // D31: owned -> "use"; none left -> watch an ad for one (then straight into using it)
+        const bool owned = host_.propCount(static_cast<PropType>(propInfo_)) > 0;
+        b.push_back({{200, 1150, 330, 104}, c_.str("cancel"), SceneRequest::Resume, 1, {}});
+        b.push_back({{550, 1150, 330, 104}, c_.str(owned ? "prop_use" : "prop_get_ad"), owned ? SceneRequest::PropUse : SceneRequest::PropAd,
+                     0, {}});
     } else if (o == Overlay::Levels) {
         float y = 730;
         for (const LevelEntry& l : levels_) {
@@ -404,6 +497,32 @@ void HudView::drawOverlay(Overlay o, float seconds, int pressedButton) {
     if (o == Overlay::Pause) {
         drawPanelFrame(600, bottom, c_.str("pause"), kBtnBlue, {40, 80, 150, 255});
         drawTextCentered(c_.zh(), c_.str("paused").c_str(), {540, 690}, 38, 2, kInk);
+    } else if (o == Overlay::PropInfo) {
+        const char* keys[3] = {"ufo", "claw", "shuffle"};
+        const char* key = keys[propInfo_];
+        drawPanelFrame(560, bottom, c_.strings["props"][key].get<std::string>(), kBtnOrange, {150, 60, 20, 255});
+        const Rectangle box{230, 640, 620, 300};
+        DrawRectangleRounded(box, 0.12f, 12, {244, 230, 204, 255});
+        DrawRectangleRoundedLinesEx(box, 0.12f, 12, 3.f, {226, 200, 160, 255});
+        drawPropDemo(propInfo_, box, seconds);
+        drawPropIcon(propInfo_, {box.x + 62, box.y + 62}, 1.f);  // the prop button's icon, top left
+        const auto& lines = c_.strings["prop_desc"][key];
+        float y = 985;
+        for (const auto& l : lines) {
+            drawTextCentered(c_.zh(), l.get<std::string>().c_str(), {540, y}, 38, 2, kInk);
+            y += 50;
+        }
+        std::string owned = c_.str("prop_owned");
+        if (const auto k = owned.find("{n}"); k != std::string::npos)
+            owned.replace(k, 3, std::to_string(host_.propCount(static_cast<PropType>(propInfo_))));
+        drawTextCentered(c_.zh(), owned.c_str(), {540, y + 8}, 32, 2, {150, 110, 70, 255});
+        const auto buttons2 = overlayButtons(o);
+        // the ad mark on "watch an ad"
+        if (host_.propCount(static_cast<PropType>(propInfo_)) == 0) {
+            const Texture2D& ad = c_.res.texture("ui/icon_ad.png");
+            const Rectangle r = buttons2.back().rect;
+            drawSpriteScaled(ad, {r.x + r.width - 8, r.y + 4}, 54.f / static_cast<float>(std::max(ad.width, ad.height)));
+        }
     } else {
         drawPanelFrame(620, bottom, c_.str("select_level"), kBtnBlue, {40, 80, 150, 255});
     }

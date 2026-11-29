@@ -17,6 +17,7 @@
 //   --expect win|fail|fail-hearts|fail-deadlock
 //                       exit code 1 unless the run reaches this outcome (and fail cause) (ctest)
 //   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
+//   --prop-info TICK:N  open the explanation panel of prop N (0 ufo, 1 claw, 2 shuffle) (screenshots)
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
 //   --monkey SECONDS    soak test: SECONDS of game time (60 ticks each, one rendered frame per
 //                       tick) of random play through the click path: cars, "+", props with targets,
@@ -86,6 +87,7 @@ struct Args {
     long long maxTicks = 60LL * 60 * 10;
     bool viaTaps = false;
     std::vector<std::pair<long long, Vec2f>> taps;  // --tap TICK:x,y (logical px)
+    std::vector<std::pair<long long, int>> propInfos;  // --prop-info TICK:N
     std::string saveReplay;
     long long bench = 0;
     bool logEvents = false;  // --bench N: render every one of N ticks and report frame times
@@ -128,6 +130,16 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--via-taps") a.viaTaps = true;
         else if (k == "--bench") a.bench = std::atoll(next().c_str());
         else if (k == "--log-events") a.logEvents = true;
+        else if (k == "--prop-info") {
+            const std::string v = next();
+            long long t = 0;
+            int n = 0;
+            if (std::sscanf(v.c_str(), "%lld:%d", &t, &n) != 2 || n < 0 || n > 2) {
+                std::fprintf(stderr, "bad --prop-info %s (expected TICK:0..2)\n", v.c_str());
+                return false;
+            }
+            a.propInfos.push_back({t, n});
+        }
         else if (k == "--tap") {
             const std::string v = next();
             long long t = 0;
@@ -215,9 +227,10 @@ struct AdDialog {
     double openedAt = -1;
     int pressed = -1;  // 0 confirm, 1 cancel
     static Rectangle button(int i) { return {i == 0 ? 556.f : 204.f, 1050.f, 320.f, 108.f}; }
-    void draw(ResourceManager& res, const nlohmann::json& strings, double now, bool revive) {
-        const char* title = revive ? "revive_ad_title" : "extra_slot_title";
-        const char* desc = revive ? "revive_ad_desc" : "extra_slot_desc";
+    void draw(ResourceManager& res, const nlohmann::json& strings, double now, app::FakeGameHost::Ad kind) {
+        using Ad = app::FakeGameHost::Ad;
+        const char* title = kind == Ad::Revive ? "revive_ad_title" : kind == Ad::Prop ? "prop_ad_title" : "extra_slot_title";
+        const char* desc = kind == Ad::Revive ? "revive_ad_desc" : kind == Ad::Prop ? "prop_ad_desc" : "extra_slot_desc";
         if (openedAt < 0) openedAt = now;
         const float t = static_cast<float>(std::min(1.0, (now - openedAt) / 0.3));
         const Font& zh = res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64);
@@ -352,6 +365,8 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
             }
         for (const auto& [tt, at] : a.taps)
             if (tt == t) scene.tap(at);
+        for (const auto& [tt, n] : a.propInfos)
+            if (tt == t) scene.openPropInfo(n);
         while (nextCmd < commands.size() && commands[nextCmd].tick <= scene.model().tick) {
             const Command& c = commands[nextCmd++];
             const bool tap = c.type == CommandType::TapLotCar || c.type == CommandType::TapStallCar;
@@ -430,7 +445,9 @@ int main(int argc, char** argv) {
         saver.path = dir + "/last.json";
     }
 
-    std::unique_ptr<app::FakeGameHost> host;
+    // one host for the whole run: the player's prop stock and preferences survive level changes
+    auto host = std::make_unique<app::FakeGameHost>();
+    host->setAutoGrant(offline);
     std::unique_ptr<GameScene> scene;
     const nlohmann::json strings = [&] {
         std::ifstream in(res.path("i18n/strings_zh.json"));
@@ -439,10 +456,8 @@ int main(int argc, char** argv) {
     AdDialog dialog;
     bool wasDown = false;
     auto load = [&](const std::string& level) {
-        auto h = std::make_unique<app::FakeGameHost>();
-        h->setAutoGrant(offline);
         std::string err;
-        auto s = GameScene::create(res, level, *h, &err);
+        auto s = GameScene::create(res, level, *host, &err);
         if (!s) {
             std::fprintf(stderr, "cannot start %s: %s\n", level.c_str(), err.c_str());
             return false;
@@ -452,8 +467,8 @@ int main(int argc, char** argv) {
             std::rename(saver.path.c_str(), (saver.path.substr(0, saver.path.size() - 9) + "prev.json").c_str());
         }
         const bool debug = scene ? scene->debug : args.debug;
-        scene = std::move(s);  // the old scene goes before its host
-        host = std::move(h);
+        host->cancelDialog();  // an unanswered ad of the old game
+        scene = std::move(s);
         scene->debug = debug;
         saver.written = 0;
         return true;
@@ -539,6 +554,7 @@ int main(int argc, char** argv) {
                     if (!cand.empty()) scene->tapVehicleOnScreen(cand[rng.below(static_cast<uint32_t>(cand.size()))]);
                 } else if (r < 82) {  // a prop, then (if it needs one) a target
                     scene->tap(propAt[rng.below(3)]);
+                    if (const Vec2f a = scene->propInfoAction(); a.x >= 0) scene->tap(a);  // "use" / "watch an ad"
                     std::vector<VehicleId> cand;
                     for (const auto& v : m.vehicles)
                         if (v.state == VehicleState::InParking || v.state == VehicleState::Parked) cand.push_back(v.id);
@@ -626,7 +642,7 @@ int main(int argc, char** argv) {
             saver.save(*scene);
             renderFrame(viewport, *scene, [&] {
                 if (host->dialogOpen())
-                    dialog.draw(res, strings, GetTime(), host->dialogKind() == app::FakeGameHost::Ad::Revive);
+                    dialog.draw(res, strings, GetTime(), host->dialogKind());
             });
         }
         saver.save(*scene, !scene->recording().commands.empty());

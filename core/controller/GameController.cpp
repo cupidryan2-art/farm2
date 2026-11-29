@@ -77,6 +77,13 @@ void GameController::requestRevive() {
     });
 }
 
+void GameController::requestPropAd(PropType p, std::function<void(bool)> done) {
+    host_.requestPropAd(p, [this, p, done = std::move(done)](bool granted) {
+        if (granted) host_.track("prop_ad", {{"prop", nameOf(p)}});
+        if (done) done(granted);
+    });
+}
+
 void GameController::publishEvents() {
     for (const auto& e : rules_.drainEvents()) bus_.publish(e);
     if (model_.outcome != reported_) {

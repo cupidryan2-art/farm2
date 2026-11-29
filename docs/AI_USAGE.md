@@ -54,5 +54,5 @@
 | `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光 |
 
 - **用户用 AI 生图工具生成的图标**（13 张，`assets_raw/icons/`，生成工具和提示词由用户提供，按上表清单命名）：
-  - 已接入：`icon_heart.png`（Phase 4 第 0 步）。原图本身带真实透明通道，`tools/process_icons.py` 按 alpha > 8 的可见范围裁边、留 4 px、在预乘 alpha 下缩到长边 256 px（避免软边出现黑边或白边），输出 `assets/ui/icon_heart.png`。顶栏的碎裂动画用这张图左右两半绘制。
+  - 已接入：`icon_heart.png`（Phase 4 第 0 步）；`icon_ad.png`（D31：道具按钮库存为 0 时的角标、道具说明面板里的看广告按钮）。原图本身带真实透明通道，`tools/process_icons.py` 按 alpha > 8 的可见范围裁边、留 4 px、在预乘 alpha 下缩到长边 256 px（避免软边出现黑边或白边），输出 `assets/ui/icon_heart.png`。顶栏的碎裂动画用这张图左右两半绘制。
   - 其余 12 张在 Phase 4 第 2 步接入（其中 6 张的棋盘格背景画进了 RGB，需要去底）。

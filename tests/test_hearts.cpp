@@ -23,6 +23,7 @@ struct Host final : IGameHost {
         ++reviveAsks;
         done(grant);
     }
+    void requestPropAd(PropType, std::function<void(bool)> done) override { done(false); }
     void onOutcome(Outcome) override {}
     void track(const std::string&, const std::map<std::string, std::string>&) override {}
 };
