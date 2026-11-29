@@ -190,7 +190,7 @@ def main():
     if a.skin:
         skin = process_skin(Path(a.skin_raw), out / "skin")
         if a.check:
-            contact_sheet(skin, out / "skin", Path(a.check).with_name(Path(a.check).stem + "_skin.png"))
+            contact_sheet(skin, out / "skin", Path(a.check) if a.only == ["none"] else Path(a.check).with_name(Path(a.check).stem + "_skin.png"))
     if a.check and done:
         contact_sheet(done, out, Path(a.check))
 
