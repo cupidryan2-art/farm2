@@ -19,7 +19,6 @@ struct ViewTiming {
     float toastSeconds = 1.4f;
     float snapDistance = 160.f;  // a pose jumping farther in one tick is not interpolated
     std::string refillEasing = "outCubic";
-    float outerRingBrightness = 0.75f;  // D16: non-inner fruits are drawn darker
     float landFruitSize = 30.f;  // a flying fruit shrinks to this size as it drops into the car
     float clawSeconds = 0.8f, flipSeconds = 0.43f;
     float panelDelaySeconds = 0.75f, panelPopSeconds = 0.37f, maskFadeSeconds = 0.23f;
@@ -37,7 +36,6 @@ struct ViewTiming {
         toastSeconds = v.value("toastSeconds", toastSeconds);
         snapDistance = v.value("snapDistance", snapDistance);
         refillEasing = v.value("refillEasing", refillEasing);
-        outerRingBrightness = v.value("outerRingBrightness", outerRingBrightness);
         landFruitSize = v.value("landFruitSize", landFruitSize);
         clawSeconds = v.value("clawSeconds", clawSeconds);
         flipSeconds = v.value("flipSeconds", flipSeconds);

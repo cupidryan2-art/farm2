@@ -21,7 +21,6 @@
     "toastSeconds": 1.4,
     "snapDistance": 160,
     "refillEasing": "outCubic",
-    "outerRingBrightness": 0.75,
     "landFruitSize": 30,
     "clawSeconds": 0.8,
     "flipSeconds": 0.43,
