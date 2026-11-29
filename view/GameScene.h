@@ -37,6 +37,9 @@ public:
     bool tapVehicleOnScreen(VehicleId v);
     SceneRequest takeRequest();           // Retry / NextLevel chosen on the result panel
 
+    // Every command this game received (GameController recording): a replay of the game.
+    const Replay& recording() const;
+
     bool debug = false;
     const GameModel& model() const;
     const std::string& levelId() const;

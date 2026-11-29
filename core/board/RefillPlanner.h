@@ -5,10 +5,10 @@
 //   commitRefill() validates the whole plan first, then applies it to a copy and swaps it in:
 //                 either every move lands or nothing changes.
 //
-// Mapping (RULES.md): inner rings first. For each empty cell of ring k, take the fruit on the
-// same radial index of the next outer ring; if that cell is empty, the nearest index (by angle)
-// on that ring; if the ring is exhausted, continue on the next ring further out. A cell vacated
-// by a move becomes an empty cell of its own ring and is filled when that ring is processed.
+// Mapping (RULES.md, DECISIONS.md D14): inner rings first. For each empty cell (k, j), take the
+// nearest fruit further out on the SAME radial index j (ring k+1, else k+2, ...). Fruits never
+// change radial: a cell stays empty only when its whole radial is empty. A cell vacated by a
+// move becomes an empty cell of its own ring and is filled when that ring is processed.
 //
 // Playback order follows dependencies: a move into a cell that another move vacates may only
 // start after that move started (the target is emptied first). order = dependency depth;

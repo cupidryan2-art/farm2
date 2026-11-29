@@ -152,8 +152,8 @@ TEST_CASE("Refill: plan is pure, cascades outward, commit is atomic, playback fo
     const RefillPlan plan = planRefill(b, 100, timing);
     CHECK(b.hash() == before);  // planning never touches the board
     REQUIRE(validateRefill(b, plan));
-    // (0,1) <- (1,1) same index; (0,2) <- ring 1 has no fruit at 2 -> nearest is index 3
-    // then ring 1 holes at 1, 2, 3 are filled from ring 2 (same index each): a cascade.
+    // D14, same radial only: (0,1) <- (1,1); (0,2) <- ring 1 has no fruit at 2 -> ring 2 at 2
+    // (skips the empty cell); then ring 1 hole at 1 is filled from (2,1): a cascade.
     auto find = [&](int r, int j) {
         for (const auto& m : plan.moves)
             if (m.to == CellRef{r, j}) return m;
@@ -161,10 +161,9 @@ TEST_CASE("Refill: plan is pure, cascades outward, commit is atomic, playback fo
         return RefillMove{};
     };
     CHECK(find(0, 1).from == CellRef{1, 1});
-    CHECK(find(0, 2).from == CellRef{1, 3});
+    CHECK(find(0, 2).from == CellRef{2, 2});
     CHECK(find(1, 1).from == CellRef{2, 1});
-    CHECK(find(1, 2).from == CellRef{2, 2});
-    CHECK(find(1, 3).from == CellRef{2, 3});
+    CHECK(plan.moves.size() == 3);  // (1,2) stays empty: its radial has nothing left
     // dependencies: the move into (1,1) waits for the move out of (1,1)
     for (const auto& m : plan.moves) {
         if (m.dependsOn < 0) {
@@ -176,11 +175,12 @@ TEST_CASE("Refill: plan is pure, cascades outward, commit is atomic, playback fo
         CHECK(m.startTick >= d.startTick + timing.waveGapTicks);
         CHECK(m.readyTick == m.startTick + timing.moveTicks);
     }
-    CHECK(find(1, 2).dependsOn == -1);  // (1,2) was already empty: no wait
+    CHECK(find(0, 2).dependsOn == -1);  // (0,2) was already empty: no wait
+    CHECK(find(1, 1).dependsOn >= 0);   // (1,1) waits until its fruit has left
 
     // atomic commit: a tampered plan is rejected and nothing changes
     RefillPlan bad = plan;
-    bad.moves.back().to = CellRef{0, 0};  // occupied target
+    bad.moves.back().to = CellRef{0, 0};  // occupied target (and another radial)
     std::string why;
     CHECK_FALSE(commitRefill(b, bad, &why));
     CHECK(b.hash() == before);

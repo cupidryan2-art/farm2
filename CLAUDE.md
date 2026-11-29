@@ -43,6 +43,15 @@
 - 每个 Phase 结束：跑全部测试 → 按 `FARM2_PLAN.md` 的验收清单逐条自检 → 停下来向用户汇报（做了什么、命令输出或截图、发现的问题）→ 用户确认后提交并推送到 GitHub 私有仓库 `farm2`。
 - 原始资料 `ref/`、`assets_raw/` 不进仓库；`assets/` 由 `tools/process_assets.py` 生成并提交。
 
+## 决策记录（docs/DECISIONS.md，长期要求）
+- 出现以下任一情况，就在 `docs/DECISIONS.md` 追加一条，格式与现有条目一致（来源、问题、备选、决定、理由、提出者、状态）：
+  - 用户试玩或评审时提出问题；
+  - 发现约束、需要用户在方案之间做选择；
+  - 规则、布局、架构有任何改动。
+- "提出者"如实区分"我"（用户）和"AI"，不得把 AI 的提议写成用户的，也不得反过来。
+- 实现并验证后，把状态从 ⏳ 改为 ✅，并写上对应的测试名或提交号。
+- 最终交付时，DECISIONS.md 要被 ARCHITECTURE.md 的"关键设计决策"一节、SELF_REVIEW.md、AI_USAGE.md 的"人工复核方式"引用。
+
 ## 常用命令
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

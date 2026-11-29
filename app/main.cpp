@@ -13,6 +13,10 @@
 //   --via-taps      play TapLotCar / TapStallCar commands as clicks on the car's current
 //                   on-screen position (exercises hit testing + GameController like a player)
 //   --expect win|fail   exit code 1 unless the run reaches this outcome (ctest)
+//
+// Every game's input is saved as a replay (D19): interactive runs write replays/last.json next to
+// the assets directory after every accepted input (the previous game moves to replays/prev.json
+// when a new one starts); --save-replay PATH overrides the path, also for offline runs.
 //   The offline driver is a tick loop that hands every tick to a list of frame outputs;
 //   Phase 3 adds `--record DIR` (every tick -> DIR/frame_NNNNN.png, then ffmpeg) as one more
 //   output of the same loop.
@@ -59,6 +63,7 @@ struct Args {
     std::string screenshot, atTick = "0";
     long long maxTicks = 60LL * 60 * 10;
     bool viaTaps = false;
+    std::string saveReplay;
     std::string expect;
 };
 
@@ -90,6 +95,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--max-ticks") a.maxTicks = std::atoll(next().c_str());
         else if (k == "--via-taps") a.viaTaps = true;
         else if (k == "--expect") a.expect = next();
+        else if (k == "--save-replay") a.saveReplay = next();
         else if (k == "--shot") {
             const std::string v = next();
             const auto colon = v.find(':');
@@ -117,6 +123,17 @@ bool parseArgs(int argc, char** argv, Args& a) {
     return true;
 }
 
+// Writes the scene's input recording (only when it changed since the last call).
+struct ReplaySaver {
+    std::string path;
+    size_t written = 0;
+    void save(const GameScene& scene, bool force = false) {
+        if (path.empty() || (!force && scene.recording().commands.size() == written)) return;
+        written = scene.recording().commands.size();
+        std::ofstream(path) << replayToJson(scene.recording()).dump(1) << "\n";
+    }
+};
+
 void renderFrame(Viewport& vp, GameScene& scene) {
     vp.beginLogical();
     scene.draw();
@@ -127,7 +144,7 @@ void renderFrame(Viewport& vp, GameScene& scene) {
 }
 
 // Deterministic offline run: replay commands at their recorded ticks, one frame per tick.
-int runOffline(const Args& a, Viewport& vp, GameScene& scene) {
+int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver) {
     std::vector<Command> commands;
     if (!a.replay.empty()) {
         std::ifstream in(a.replay);
@@ -181,6 +198,7 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene) {
             std::printf("outcome %s at tick %lld\n", scene.model().outcome == Outcome::Win ? "WIN" : "FAIL", outcomeTick);
         }
     }
+    saver.save(scene, true);
     if (missedTaps > 0) {
         std::fprintf(stderr, "%d replayed clicks did not land on their car\n", missedTaps);
         if (!a.expect.empty()) return 1;
@@ -214,19 +232,33 @@ int main(int argc, char** argv) {
     Viewport viewport;
     viewport.init();
 
+    ReplaySaver saver;
+    saver.path = args.saveReplay;
+    if (saver.path.empty() && !offline) {
+        const std::string dir = args.assets + "/../replays";
+        if (!DirectoryExists(dir.c_str())) MakeDirectory(dir.c_str());
+        saver.path = dir + "/last.json";
+    }
+
     std::unique_ptr<app::FakeGameHost> host;
     std::unique_ptr<GameScene> scene;
     auto load = [&](const std::string& level) {
-        host = std::make_unique<app::FakeGameHost>();
+        auto h = std::make_unique<app::FakeGameHost>();
         std::string err;
-        auto s = GameScene::create(res, level, *host, &err);
+        auto s = GameScene::create(res, level, *h, &err);
         if (!s) {
             std::fprintf(stderr, "cannot start %s: %s\n", level.c_str(), err.c_str());
             return false;
         }
+        if (scene && !scene->recording().commands.empty() && !offline && args.saveReplay.empty()) {
+            saver.save(*scene, true);  // keep the finished game as replays/prev.json
+            std::rename(saver.path.c_str(), (saver.path.substr(0, saver.path.size() - 9) + "prev.json").c_str());
+        }
         const bool debug = scene ? scene->debug : args.debug;
-        scene = std::move(s);
+        scene = std::move(s);  // the old scene goes before its host
+        host = std::move(h);
         scene->debug = debug;
+        saver.written = 0;
         return true;
     };
     if (!load(args.level)) {
@@ -236,7 +268,7 @@ int main(int argc, char** argv) {
 
     int rc = 0;
     if (offline) {
-        rc = runOffline(args, viewport, *scene);
+        rc = runOffline(args, viewport, *scene, saver);
     } else {
         while (!WindowShouldClose()) {
             if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
@@ -248,8 +280,10 @@ int main(int argc, char** argv) {
                 case SceneRequest::None: break;
             }
             scene->update(GetFrameTime());
+            saver.save(*scene);
             renderFrame(viewport, *scene);
         }
+        saver.save(*scene, !scene->recording().commands.empty());
     }
     CloseWindow();
     return rc;

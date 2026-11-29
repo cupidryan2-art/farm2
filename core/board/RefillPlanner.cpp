@@ -1,7 +1,6 @@
 #include "core/board/RefillPlanner.h"
 
 #include <algorithm>
-#include <cstdlib>
 
 #include "core/common/Assert.h"
 
@@ -27,19 +26,13 @@ RefillPlan planRefill(const BoardModel& board, Tick now, const RefillTiming& tim
     for (int k = 0; k + 1 < R; ++k) {
         for (int j = 0; j < N; ++j) {
             if (at(k, j) != kInvalidId) continue;
-            // find the source: same index on the nearest non-exhausted outer ring, else the
-            // nearest index on that ring (ties: lower index)
-            int srcRing = -1, srcIdx = -1;
-            for (int m = k + 1; m < R && srcRing < 0; ++m) {
-                int best = -1, bestDist = 1 << 30;
-                for (int jj = 0; jj < N; ++jj) {
-                    if (at(m, jj) == kInvalidId) continue;
-                    const int d = std::abs(jj - j);
-                    if (d < bestDist) { bestDist = d; best = jj; }
-                }
-                if (best >= 0) { srcRing = m; srcIdx = best; }
-            }
-            if (srcRing < 0) continue;  // nothing left further out
+            // D14: the source is the nearest fruit further out on the SAME radial (index j);
+            // fruits never change radial, so a move is a straight line away from the road.
+            int srcRing = -1;
+            for (int m = k + 1; m < R && srcRing < 0; ++m)
+                if (at(m, j) != kInvalidId) srcRing = m;
+            if (srcRing < 0) continue;  // this radial is exhausted: the cell stays empty
+            const int srcIdx = j;
             RefillMove mv;
             mv.fruit = at(srcRing, srcIdx);
             mv.from = {srcRing, srcIdx};
@@ -73,6 +66,7 @@ bool validateRefill(const BoardModel& board, const RefillPlan& plan, std::string
             m.from.index >= N || m.to.index < 0 || m.to.index >= N)
             return fail("move out of range");
         if (m.to.ring >= m.from.ring) return fail("refill must move inward");
+        if (m.to.index != m.from.index) return fail("refill must stay on its radial (D14)");
         if (std::find(movedFruits.begin(), movedFruits.end(), m.fruit) != movedFruits.end())
             return fail("fruit moved twice");
         auto& src = occ[static_cast<size_t>(m.from.ring * N + m.from.index)];

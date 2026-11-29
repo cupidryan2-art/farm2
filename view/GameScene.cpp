@@ -187,6 +187,7 @@ bool GameScene::tapVehicleOnScreen(VehicleId v) {
 }
 
 SceneRequest GameScene::takeRequest() { return std::exchange(d_->request, SceneRequest::None); }
+const Replay& GameScene::recording() const { return d_->ctl->recording(); }
 const GameModel& GameScene::model() const { return d_->model; }
 const std::string& GameScene::levelId() const { return d_->world.level.id; }
 std::string GameScene::nextLevelId() const { return d_->nextLevel; }

@@ -34,3 +34,6 @@ compile_commands.json
 
 # Local Claude settings
 .claude/settings.local.json
+
+# Auto-saved replays of local play sessions (D19)
+replays/

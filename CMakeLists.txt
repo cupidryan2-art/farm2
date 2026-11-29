@@ -41,7 +41,14 @@ if(FARM2_BUILD_TESTS)
     # (hit testing + GameController) and must reach the win screen.
     add_test(NAME gamescene_plays_L1
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json --via-taps
-                     --expect win --shot end+60:${CMAKE_BINARY_DIR}/gamescene_L1_win.png)
+                     --expect win --shot end+60:${CMAKE_BINARY_DIR}/gamescene_L1_win.png
+                     --save-replay ${CMAKE_BINARY_DIR}/gamescene_L1_recorded.json)
+    set_tests_properties(gamescene_plays_L1 PROPERTIES FIXTURES_SETUP recorded_L1)
+    # D19: the input recorded while playing (above) replays to the same win.
+    add_test(NAME recorded_replay_reproduces_L1
+             COMMAND farm2 --level L1 --replay ${CMAKE_BINARY_DIR}/gamescene_L1_recorded.json --expect win
+                     --shot end:${CMAKE_BINARY_DIR}/recorded_L1_end.png)
+    set_tests_properties(recorded_replay_reproduces_L1 PROPERTIES FIXTURES_REQUIRED recorded_L1)
   endif()
   add_test(NAME core_has_no_engine_includes
            COMMAND ${CMAKE_SOURCE_DIR}/tools/check_core_deps.sh ${CMAKE_SOURCE_DIR}/core)
