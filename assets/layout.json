@@ -65,12 +65,12 @@
     "pitch": 270
   },
   "stalls": {
-    "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). Stall i is centred at (firstX + i*pitch, rowY), between the two corridors. Each stall is marked by two faint ground-colored lines; a parked car stands between them. Cars drive in nose first from the lane with a tight turn (turnRadius) and reverse out; headingDeg -110 = nose up, tilted 20 deg toward the left leg. count = default quota, max = after expansion.",
+    "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). Stall i is centred at (firstX + i*pitch, rowY), between the two corridors. Each stall is marked by two faint ground-colored lines; a parked car stands between them. Cars drive in nose first from the lane with a tight turn (turnRadius) and reverse out; headingDeg -98 = nose up, tilted 8 deg toward the left leg (D17: was 20 deg; the row moved down 3 px to keep the road clearance). count = default quota, max = after expansion.",
     "count": 5,
     "max": 7,
-    "rowY": 1042,
+    "rowY": 1045,
     "pitch": 105,
-    "headingDeg": -110,
+    "headingDeg": -98,
     "line": {
       "length": 190,
       "width": 6,
