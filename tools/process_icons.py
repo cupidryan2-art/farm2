@@ -106,8 +106,17 @@ def contact_sheet(names, out_dir: Path, path: Path):
     print(f"contact sheet -> {path}")
 
 
-def trim_and_scale(img: Image.Image, size: int) -> Image.Image:
+def clear_haze(img: Image.Image) -> Image.Image:
+    """Alpha <= ALPHA_MIN becomes 0: some generated images carry an invisible alpha-1 haze
+    around the art, which would otherwise be stretched across nine-patches."""
     img = img.convert("RGBA")
+    a = np.asarray(img).copy()
+    a[a[..., 3] <= ALPHA_MIN] = 0
+    return Image.fromarray(a, "RGBA")
+
+
+def trim_and_scale(img: Image.Image, size: int) -> Image.Image:
+    img = clear_haze(img)
     mask = img.getchannel("A").point(lambda v: 255 if v > ALPHA_MIN else 0)
     x0, y0, x1, y1 = mask.getbbox()
     x0, y0 = max(0, x0 - PAD), max(0, y0 - PAD)
@@ -148,6 +157,7 @@ def process_skin(raw: Path, out: Path) -> list:
         scale = height / img.height
         w = max(1, round(img.width * scale))
         img = img.convert("RGBa").resize((w, height), Image.LANCZOS).convert("RGBA")
+        img = clear_haze(img)
         img.save(out / f"{name}.png", optimize=True)
         if kind == "nine":
             inset = round(225 * scale)  # the whole rounded corner (measured on the 1205 x 990 source)
@@ -183,7 +193,7 @@ def main():
             img = remove_checker(img)
         elif "A" not in img.getbands():
             raise SystemExit(f"{src}: expected a real alpha channel")
-        res = trim_and_scale(img, SIZES.get(name, a.size))
+        res = clear_haze(trim_and_scale(img, SIZES.get(name, a.size)))
         res.save(out / f"{name}.png", optimize=True)
         done.append(name)
         print(f"{name}: {img.size} -> {res.size}")

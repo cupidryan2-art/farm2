@@ -62,4 +62,4 @@
   - 处理：`python3 tools/process_icons.py --skin`。ui_btn_green、ui_btn_blue、ui_btn_orange 的棋盘格画进了 RGB，用与图标相同的方法去底；其余为真透明，只裁边缩放。
   - 切片（`assets/ui/skin/skin.json`）：ui_panel 按整个圆角（源图约 225 px）做九宫格，四角不拉伸，另导出两个小尺寸（ui_panel_s 用于道具按钮，ui_panel_xs 用于顶栏胶囊和暂停按钮）；按钮和横幅做三段（两端圆头 / 飘带不拉伸，中间拉伸）。
   - 代码叠加：按钮下方同色系深色底座（按钮高度的 12%）和两层柔和投影，按下沉到底座、松开带回弹；面板投影、关闭按钮投影。
-  - 检查：`docs/images/phase4_skin.png`（三种底色上的切片结果）。
+  - 检查：逐张统计四角 alpha、边缘 3 px 内的棋盘格色像素和孤立碎点，并看总览 `docs/images/phase4_skin.png`（三种底色）和边缘放大图 `docs/images/phase4_skin_edges.png`（4 倍）。原图四周 alpha ≤ 8 的薄雾（gray 按钮、引导手指等）在处理时清零，避免九宫格拉伸时把薄雾一起拉开。

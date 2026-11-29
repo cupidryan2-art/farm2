@@ -326,4 +326,5 @@
   - 新增离线截图参数 `--ad-preview slot|revive|prop`（广告弹窗只在交互窗口出现）。
 - **提出者**：我提供皮肤并提出全部视觉要求；AI 发现小尺寸切片和橙色按钮去底的约束，设计 Skin 模块、布局规则和淡出实现。
 - **验证**：截图 `docs/images/phase4_skin.png`（切片结果）、`phase4_skin_panels.png`（道具说明〔库存 0〕、暂停、胜利、死局失败、爱心失败）、`phase4_skin_propbar.png`（道具栏：库存 0 的广告角标 / 选择状态的数量角标）、`phase4_skin_ad.png`（获得道具、复活两种广告弹窗）、`phase4_skin_close.png`（暂停菜单关闭：打开 → 关闭中 → 已关闭，tick 20 → 25 → 35 游戏已恢复）；ctest 16/16；`farm2 --monkey 120` 无崩溃、无卡死；`--bench 600` 平均 2.08 ms/帧，p99 5.69 ms。
+- **补充检查**（我要求逐张检查 8 张皮肤的透明度）：`ui_btn_orange` 与 green、blue 一样走去底（`tools/process_icons.py` 的 SKIN 表）。逐张统计：四角 alpha、透明区外 3 px 内的浅色无彩色像素（棋盘格颜色）、孤立小块。结果：除 `ui_badge`（白色外圈是原图设计）外，所有切片的边缘浅色像素都是 0，都只有一个连通块、没有碎点；`ui_btn_gray` 原图四周带一层 alpha = 1 的几乎看不见的薄雾，九宫格拉伸时会被一起拉开，因此 `process_icons.py` 新增 `clear_haze`：alpha ≤ 8 一律清零（图标同样处理，`hand_point` 也有这层薄雾）。截图 `docs/images/phase4_skin.png`（三种底色总览）、`phase4_skin_edges.png`（四个按钮的圆头、面板圆角、横幅飘带、关闭按钮、角标边缘在品红 / 深色底上放大 4 倍）。
 - **未验证**：按钮"松开回弹"的弹簧动画只在交互窗口里出现（离线点击没有"按住"的过程），没有截图。
