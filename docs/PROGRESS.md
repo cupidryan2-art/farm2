@@ -126,7 +126,7 @@
   - 测试：`Refill (D14): …` 两个用例。RULES.md 补位映射一栏已写明理由。
 - **A3 自动保存回放（D19）✅**：交互运行时，每次输入后写 `replays/last.json`；新的一局开始时，上一局移到 `replays/prev.json`。
   - ctest `recorded_replay_reproduces_L1` 证明保存的回放能在同一 tick 胜利。
-- **决策记录流程**已写入 CLAUDE.md（`AGENTS.md` 是用户的 Codex 版规则文件，没有同步改动）。
+- **决策记录流程**已写入 CLAUDE.md（`AGENTS.md` 已在 D24 删除）。
 - 解回放 `tests/data/L1_solution.json`、`L2_solution.json` 已按新补位规则重新生成。
 
 - **A2 交叉区域预约（D15、D22）✅**：
@@ -161,7 +161,9 @@
 - 离线工具：`--tap TICK:x,y`、`--log-events`、`--bench N`；`farm_sim --random N --replay-out DIR` 会保存一局随机失败的回放（`docs/replays/L2_fail.json`）。
 
 ### 待用户确认 / 未完成
-- D16 外圈压暗与收短：改动范围待确认，见 DECISIONS.md D16。
+- D16 外圈压暗（亮度 0.75，补位入内圈时恢复）+ 跨度收到 216°：已完成，见 DECISIONS.md D16。
+- D18 启发式策略：L1 0.0%，L2 82.6%（不用"+"）/ 27.0%（卡住时点一次"+"）；口径待确认，L2 不调。
+- D24 删除 AGENTS.md。
 - D18 调难 L2：先确定用哪种策略衡量目标值。
 - 道具图标：目前是代码画的，需要的 AI 图标清单见 AI_USAGE.md。
 - 交互窗口里的 "+" 弹窗和按钮按压只在代码路径上验证过（离线模式自动批准），还没有截图。

@@ -138,12 +138,15 @@ void BoardView::drawFruits() {
     for (auto it = moving_.begin(); it != moving_.end();)
         it = static_cast<double>(it->second.readyTick) <= now - 1.0 ? moving_.erase(it) : std::next(it);
 
-    struct Item { Vec2f pos; float size; ColorId color; int ring; };
+    // D16: only the inner ring can be collected; the others are dimmed (outerRingBrightness)
+    // and brighten while a refill carries them into the inner ring.
+    const float dim = c_.timing.outerRingBrightness;
+    struct Item { Vec2f pos; float size; ColorId color; int ring; float bright; };
     std::vector<Item> items;
     for (const auto& cell : rings.cells()) {
         const Fruit& f = c_.model.board.at(cell.ring, cell.index);
         if (!f.valid()) continue;
-        Item it{cell.center, rings.fruitSize(cell.ring), f.color, cell.ring};
+        Item it{cell.center, rings.fruitSize(cell.ring), f.color, cell.ring, cell.ring == 0 ? 1.f : dim};
         if (auto m = moving_.find(f.id); m != moving_.end() && m->second.to == CellRef{cell.ring, cell.index}) {
             const RefillMove& mv = m->second;
             const float t = clamp01(static_cast<float>((now - static_cast<double>(mv.startTick)) /
@@ -151,6 +154,8 @@ void BoardView::drawFruits() {
             const float e = c_.timing.refillEasing == "linear" ? t : easeOutCubic(t);
             it.pos = lerp(fruitPosition(mv.from.ring, mv.from.index), cell.center, e);
             it.size = rings.fruitSize(mv.from.ring) + (rings.fruitSize(cell.ring) - rings.fruitSize(mv.from.ring)) * e;
+            const float b0 = mv.from.ring == 0 ? 1.f : dim, b1 = cell.ring == 0 ? 1.f : dim;
+            it.bright = b0 + (b1 - b0) * e;
             it.ring = t < 1.f ? -1 : cell.ring;  // moving fruits are drawn above the resting ones
         }
         items.push_back(it);
@@ -161,7 +166,8 @@ void BoardView::drawFruits() {
                     {90, 60, 30, 45});
     for (const Item& it : items) {
         const Texture2D& t = c_.res.texture("fruits/fruit_" + c_.world.colors.fruits[static_cast<size_t>(it.color)] + ".png");
-        drawSpriteScaled(t, rv(it.pos), it.size / static_cast<float>(std::max(t.width, t.height)));
+        const auto b = static_cast<unsigned char>(255.f * clamp01(it.bright));
+        drawSpriteScaled(t, rv(it.pos), it.size / static_cast<float>(std::max(t.width, t.height)), 0.f, {b, b, b, 255});
     }
 }
 

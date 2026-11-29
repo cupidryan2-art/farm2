@@ -19,6 +19,7 @@ struct ViewTiming {
     float toastSeconds = 1.4f;
     float snapDistance = 160.f;  // a pose jumping farther in one tick is not interpolated
     std::string refillEasing = "outCubic";
+    float outerRingBrightness = 0.75f;  // D16: non-inner fruits are drawn darker
     float roofFruitSize = 30.f, roofFruitSpacing = 24.f;
     float roofOffsetY[8] = {-14, -9, -2, -9, -14, -9, -2, -9};  // per sprite direction (kDir8Keys)
     float clawSeconds = 0.8f, flipSeconds = 0.43f;
@@ -36,6 +37,7 @@ struct ViewTiming {
         toastSeconds = v.value("toastSeconds", toastSeconds);
         snapDistance = v.value("snapDistance", snapDistance);
         refillEasing = v.value("refillEasing", refillEasing);
+        outerRingBrightness = v.value("outerRingBrightness", outerRingBrightness);
         roofFruitSize = v.value("roofFruitSize", roofFruitSize);
         roofFruitSpacing = v.value("roofFruitSpacing", roofFruitSpacing);
         if (v.contains("roofOffsetY"))

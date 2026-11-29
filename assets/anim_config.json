@@ -20,6 +20,7 @@
     "toastSeconds": 1.4,
     "snapDistance": 160,
     "refillEasing": "outCubic",
+    "outerRingBrightness": 0.75,
     "roofFruitSize": 30,
     "roofFruitSpacing": 24,
     "roofOffsetY": [

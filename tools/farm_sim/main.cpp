@@ -3,12 +3,16 @@
 //   farm_sim --level L1 [--solve] [--budget N] [--max-resends R] [--assets DIR] [--json out.json]
 //   farm_sim --all --solve
 //   farm_sim --bake-lot L1 [--bake-lot L2]   regenerate assets/levels/<id>.lot.json
-//   farm_sim --level L1 --random 1000         random-policy failure rate (D18)
+//   farm_sim --level L1 --random 1000         policy failure rates: uniform, greedy, heuristic (D18)
 //
 // Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
 // Solve: shortest solution in player actions (see Solver.h), difficulty metrics:
 //   shortest solution steps, average number of available actions along it, peak quota used.
+#include <algorithm>
 #include <chrono>
+#include <climits>
+#include <cstdint>
+#include <optional>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -39,20 +43,59 @@ struct Args {
     int randomGames = 0;
 };
 
-// D18 random policies, acting at every rest point, no props, no revive:
-//   uniform: uniformly among ALL legal taps (a lot car that can leave while a quota is free,
-//            or any waiting car);
-//   greedy : like a casual player who looks at the inner ring: if some legal tap sends a car
-//            whose color is on the inner ring, pick uniformly among those; otherwise uniformly
-//            among all legal taps.
+// D18 policies, acting at every rest point, no props, no revive. Ties are broken at random,
+// so each policy has a failure rate over many seeds.
+//   uniform  : uniformly among ALL legal taps (a lot car that can leave while a quota is free,
+//              or any waiting car). Lower bound.
+//   greedy   : a casual player who looks at the inner ring: if some legal tap sends a car whose
+//              color is on the inner ring, pick among those; otherwise among all. Lower bound.
+//   heuristic: approximates a thinking player (the difficulty targets are set on this one):
+//              1. send a car whose color is on the inner ring (lot car or waiting car);
+//              2. otherwise dig: send a car that blocks a lot car of an inner-ring color, taking
+//                 the blocked car that is closest to free (fewest cars in its blocker closure);
+//              3. otherwise any legal tap;
+//              with a one-step lookahead in every tier: a tap whose simulation ends in a stall
+//              deadlock (Fail) is skipped while another tap is left.
 // Returns the outcome (Playing = gave up after 400 actions).
-Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, bool greedy, int* actionsOut,
+//   heuristic+1: the heuristic that may also tap "+" (one extra quota, an ad in the real game)
+//              once, when it is stuck (every tap would end in Fail), as in the user's L2 playtest.
+enum class Policy { Uniform, Greedy, Heuristic, HeuristicPlus };
+const char* policyName(Policy p) {
+    switch (p) {
+    case Policy::Uniform: return "uniform    ";
+    case Policy::Greedy: return "greedy     ";
+    case Policy::Heuristic: return "heuristic  ";
+    default: return "heuristic+1";
+    }
+}
+
+// Lot cars that must leave before `id` can (transitively).
+std::vector<VehicleId> blockerClosure(const ParkingLot& lot, VehicleId id) {
+    std::vector<VehicleId> out, todo = lot.blockers(id);
+    while (!todo.empty()) {
+        const VehicleId b = todo.back();
+        todo.pop_back();
+        if (std::find(out.begin(), out.end(), b) != out.end()) continue;
+        out.push_back(b);
+        for (VehicleId c : lot.blockers(b)) todo.push_back(c);
+    }
+    return out;
+}
+
+// Advances m to the next rest point after c.
+void play(const World& w, GameModel& m, const Command& c) {
+    RuleEngine e(w, m);
+    e.submit(c);
+    e.runUntilQuiet(60 * 60);
+    if (m.outcome == Outcome::Playing && !e.quiescent()) e.runUntilQuiet(60 * 60);
+}
+
+Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, Policy policy, int* actionsOut,
                    Replay* record = nullptr) {
     GameModel m = start;
-    RuleEngine e(w, m);
     Rng rng(seed);
-    int actions = 0;
-    e.runUntilQuiet(60 * 60);
+    int actions = 0, plusLeft = 1;
+    RuleEngine(w, m).runUntilQuiet(60 * 60);
     while (m.outcome == Outcome::Playing && actions < 400) {
         std::vector<Command> legal;
         if (m.slots.hasFree())
@@ -61,18 +104,90 @@ Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, bool g
         for (const auto& v : m.vehicles)
             if (v.state == VehicleState::Parked) legal.push_back({m.tick, CommandType::TapStallCar, v.id});
         if (legal.empty()) break;  // cannot happen while Playing at rest (the fail rule fires first)
-        if (greedy) {
-            std::vector<Command> useful;
+        const bool heur = policy == Policy::Heuristic || policy == Policy::HeuristicPlus;
+        auto urgent = [&](VehicleId id) { return m.board.innerHasColor(m.vehicles[static_cast<size_t>(id)].color); };
+        std::vector<std::vector<Command>> tiers;  // tried in order
+        if (policy == Policy::Uniform) {
+            tiers.push_back(legal);
+        } else {
+            std::vector<Command> useful, dig;
             for (const Command& c : legal)
-                if (m.board.innerHasColor(m.vehicles[static_cast<size_t>(c.target)].color)) useful.push_back(c);
-            if (!useful.empty()) legal = std::move(useful);
+                if (urgent(c.target)) useful.push_back(c);
+            tiers.push_back(useful);
+            if (heur) {
+                // a waiting car whose color is not on the inner ring would only drive a lap and
+                // come back (nothing moves at rest): a no-op, never chosen
+                legal.erase(std::remove_if(legal.begin(), legal.end(),
+                                           [&](const Command& c) { return c.type == CommandType::TapStallCar && !urgent(c.target); }),
+                            legal.end());
+                size_t best = SIZE_MAX;
+                std::vector<VehicleId> targets;  // exitable blockers of the closest-to-free urgent cars
+                for (const auto& pc : m.lot.cars()) {
+                    if (!urgent(pc.id) || m.lot.canExit(pc.id)) continue;
+                    const auto cl = blockerClosure(m.lot, pc.id);
+                    if (cl.size() < best) { best = cl.size(); targets.clear(); }
+                    if (cl.size() == best)
+                        for (VehicleId b : cl)
+                            if (m.lot.canExit(b)) targets.push_back(b);
+                }
+                for (const Command& c : legal)
+                    if (c.type == CommandType::TapLotCar && std::find(targets.begin(), targets.end(), c.target) != targets.end())
+                        dig.push_back(c);
+                tiers.push_back(dig);
+            }
+            tiers.push_back(legal);
         }
-        const Command pick = legal[rng.below(static_cast<uint32_t>(legal.size()))];
+        std::optional<GameModel> next;
+        Command pick{};
+        if (!heur) {  // no lookahead: the first non-empty tier
+            for (const auto& t : tiers)
+                if (!t.empty()) { pick = t[rng.below(static_cast<uint32_t>(t.size()))]; break; }
+        } else {  // lookahead: tiers in order, random order inside a tier, skip taps that end in Fail
+            std::optional<std::pair<Command, GameModel>> fallback;
+            for (auto t : tiers) {
+                while (!t.empty() && !next) {
+                    const size_t k = rng.below(static_cast<uint32_t>(t.size()));
+                    const Command c = t[k];
+                    t.erase(t.begin() + static_cast<std::ptrdiff_t>(k));
+                    GameModel sim = m;
+                    play(w, sim, c);
+                    if (sim.outcome != Outcome::Fail) { pick = c; next = std::move(sim); }
+                    else if (!fallback) fallback.emplace(c, std::move(sim));
+                }
+                if (next) break;
+            }
+            if (!next && policy == Policy::HeuristicPlus && plusLeft > 0 && m.slots.capacity() < m.slots.maxCapacity()) {
+                --plusLeft;  // stuck: watch the ad for one more quota, then choose again
+                const Command plus{m.tick, CommandType::ExpandSlots, kInvalidId};
+                if (record) record->commands.push_back(plus);
+                RuleEngine(w, m).submit(plus);
+                RuleEngine(w, m).step();
+                continue;
+            }
+            if (!next) { pick = fallback->first; next = std::move(fallback->second); }  // every tap fails
+        }
+        if (std::getenv("FARM2_SIM_TRACE")) {
+            std::string inner;
+            for (int i = 0; i < m.board.perRing(); ++i) inner += m.board.at(0, i).valid() ? char('a' + m.board.at(0, i).color) : '.';
+            std::string stalls;
+            for (const auto& v : m.vehicles)
+                if (v.state == VehicleState::Parked)
+                    stalls += std::string(1, char('a' + v.color)) + std::to_string(v.load) + "/" + std::to_string(v.capacity) + " ";
+            std::string exits;
+            for (const auto& pc : m.lot.cars())
+                if (m.lot.canExit(pc.id)) {
+                    const auto& v = m.vehicles[static_cast<size_t>(pc.id)];
+                    exits += std::string(1, char('a' + v.color)) + std::to_string(v.capacity) + " ";
+                }
+            const auto& pv = m.vehicles[static_cast<size_t>(pick.target)];
+            std::printf("  #%d quota %d/%d inner[%s] stalls[%s] exitable[%s] -> %s %c%d\n", actions, m.slots.used(),
+                        m.slots.capacity(), inner.c_str(), stalls.c_str(), exits.c_str(),
+                        pick.type == CommandType::TapLotCar ? "D" : "R", char('a' + pv.color), pv.capacity);
+        }
         if (record) record->commands.push_back(pick);
-        e.submit(pick);
+        if (next) m = std::move(*next);
+        else play(w, m, pick);
         ++actions;
-        e.runUntilQuiet(60 * 60);
-        if (m.outcome == Outcome::Playing && !e.quiescent()) e.runUntilQuiet(60 * 60);
     }
     if (actionsOut) *actionsOut = actions;
     return m.outcome;
@@ -172,24 +287,24 @@ int run(const Args& a) {
                            {"peakQuota", r.peakQuota}, {"nodes", r.nodes},            {"seconds", secs}};
             allOk = allOk && r.solved;
         }
-        for (bool greedy : {false, true}) {
+        for (Policy pol : {Policy::Uniform, Policy::Greedy, Policy::Heuristic, Policy::HeuristicPlus}) {
             if (a.randomGames <= 0) break;
             int wins = 0, fails = 0, stuck = 0;
             long long actionSum = 0;
             for (int g = 0; g < a.randomGames; ++g) {
                 int n = 0;
                 Replay rep{id, {}};
-                const Outcome o = randomGame(*world, m, 0xD18ull * 1000003ull + static_cast<uint64_t>(g), greedy, &n, &rep);
-                if (o == Outcome::Fail && fails == 0 && greedy && !a.replayOut.empty())  // a sample failed game
-                    std::ofstream(a.replayOut + "/" + id + "_random_fail.json") << replayToJson(rep).dump(1);
+                const Outcome o = randomGame(*world, m, 0xD18ull * 1000003ull + static_cast<uint64_t>(g), pol, &n, &rep);
+                if (o == Outcome::Fail && fails == 0 && pol == Policy::Heuristic && !a.replayOut.empty())  // a sample
+                    std::ofstream(a.replayOut + "/" + id + "_heuristic_fail.json") << replayToJson(rep).dump(1);
                 (o == Outcome::Win ? wins : o == Outcome::Fail ? fails : stuck)++;
                 actionSum += n;
             }
             const double rate = static_cast<double>(fails) / a.randomGames;
-            std::printf("%s random policy (%d games): fail %.1f%% (%d), win %d, gave up %d, avg %.1f actions\n",
-                        greedy ? "greedy " : "uniform", a.randomGames, rate * 100.0, fails, wins, stuck,
+            std::printf("%s policy (%d games): fail %.1f%% (%d), win %d, gave up %d, avg %.1f actions\n",
+                        policyName(pol), a.randomGames, rate * 100.0, fails, wins, stuck,
                         static_cast<double>(actionSum) / a.randomGames);
-            lj[greedy ? "randomGreedy" : "randomUniform"] = {
+            lj[pol == Policy::Uniform ? "randomUniform" : pol == Policy::Greedy ? "randomGreedy" : pol == Policy::Heuristic ? "heuristic" : "heuristicPlus1"] = {
                 {"games", a.randomGames}, {"failRate", rate}, {"wins", wins}, {"fails", fails}, {"gaveUp", stuck}};
         }
         report.push_back(lj);

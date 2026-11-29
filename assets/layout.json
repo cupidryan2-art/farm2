@@ -19,12 +19,12 @@
     ]
   },
   "fruitRings": {
-    "comment": "perRing fruits on every ring; all rings share the same angles. The angular span is the widest symmetric span (<= maxSpanDeg) for which no fruit overlaps the road.",
+    "comment": "perRing fruits on every ring; all rings share the same angles. The angular span is the widest symmetric span (<= maxSpanDeg) for which no fruit overlaps the road. D16: capped at 216 deg (was 226 by the road limit) so the outer ring ends stand clear of the legs.",
     "perRing": 18,
     "gapRatio": 0.04,
     "maxGapRatio": 0.048,
     "roadClearance": 10,
-    "maxSpanDeg": 270,
+    "maxSpanDeg": 216,
     "spanStepDeg": 1
   },
   "sign": {
