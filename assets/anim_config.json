@@ -9,9 +9,34 @@
     "refillWaveGapTicks": 6
   },
   "view": {
+    "comment": "View-only animation parameters (seconds / px at 1080x1920). Changing them never changes the rules.",
     "fruitFlightSeconds": 0.3,
-    "bumpSeconds": 0.25,
+    "fruitFlightArc": 110,
+    "fruitLandScale": 0.45,
+    "bumpSeconds": 0.28,
+    "bumpDistance": 26,
+    "pressSeconds": 0.14,
+    "pressScale": 0.92,
     "toastSeconds": 1.4,
-    "easing": "outCubic"
+    "snapDistance": 160,
+    "refillEasing": "outCubic",
+    "roofFruitSize": 30,
+    "roofFruitSpacing": 24,
+    "roofOffsetY": [
+      -14,
+      -9,
+      -2,
+      -9,
+      -14,
+      -9,
+      -2,
+      -9
+    ],
+    "clawSeconds": 0.8,
+    "flipSeconds": 0.43,
+    "panelDelaySeconds": 0.75,
+    "panelPopSeconds": 0.37,
+    "maskFadeSeconds": 0.23,
+    "confettiCount": 140
   }
 }

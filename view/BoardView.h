@@ -10,6 +10,9 @@ namespace farm::view {
 class BoardView {
 public:
     explicit BoardView(SceneContext& ctx);
+    ~BoardView();
+    BoardView(const BoardView&) = delete;
+    BoardView& operator=(const BoardView&) = delete;
     bool ok() const { return ok_; }
 
     // A committed refill: each moved fruit is shown travelling from its old cell to its new
@@ -25,8 +28,10 @@ public:
 
 private:
     SceneContext& c_;
+    void bakeGround();  // static ground (texture, lane, corridors, lot floor) rendered once
     TrackPath::Placement placement_;
     bool ok_ = false;
+    RenderTexture2D ground_{};
     std::unordered_map<BlockId, RefillMove> moving_;  // fruit id -> its move
 };
 

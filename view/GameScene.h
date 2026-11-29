@@ -8,6 +8,7 @@
 //
 //   real time : update(frameSeconds)  -> as many 1/60 s ticks as have elapsed (max 8)
 //   offline   : tick()                -> exactly one tick (replays, screenshots, recording)
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -25,6 +26,8 @@ public:
 
     void update(double frameSeconds);
     void tick();
+    // Debugging aid: called for every rule event after each tick.
+    void onEvent(std::function<void(const GameEvent&)> f);
     // Offline playback: queue a recorded command (applied at the start of tick max(c.tick, now)).
     void submit(const Command& c);
     // Interpolation factor within the current tick for the next draw (offline: 1 = latest tick).

@@ -29,6 +29,9 @@ public:
     // Tappable car under p (lot cars, waiting cars, the stashed car), topmost first.
     VehicleId hit(Vec2f p) const;
     VehicleId hitAny(Vec2f p, bool (*accept)(const Vehicle&)) const;
+    // Where the n-th collected fruit sits on the car's roof (single file along the car).
+    Vec2f roofSlot(VehicleId id, int n) const;
+    void press(VehicleId id);  // tap feedback: a quick squash
 
 private:
     float scaleFor(VehicleSize size, const std::string& colorKey);
@@ -49,6 +52,14 @@ private:
     std::vector<Transfer> transfers_;
     double flipStart_ = -1e9;  // shuffle
     std::vector<ColorId> flipFrom_;
+    struct Kick {  // bump (towards the blocker and back) or press (squash)
+        VehicleId id;
+        double start;
+        Vec2f dir;  // bump direction (zero for a press)
+    };
+    std::vector<Kick> kicks_;
+    int landed(const Vehicle& v) const;
+    void drawRoof(const Vehicle& v, const Pose& p);
 };
 
 } // namespace farm::view

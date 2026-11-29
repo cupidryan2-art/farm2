@@ -13,8 +13,6 @@ namespace farm::view {
 namespace {
 constexpr Color kInk{110, 72, 40, 255};
 constexpr Color kOutline{92, 52, 22, 255};
-constexpr double kResultDelayTicks = 45;  // let the last fruit land / cars start leaving first
-constexpr double kPopTicks = 22;
 
 const ButtonStyle& styleOf(int s) { return s == 0 ? kBtnGreen : s == 2 ? kBtnBlue : kBtnCream; }
 
@@ -109,11 +107,11 @@ void HudView::drawBanner(const std::string& text, float pulse) {
 
 bool HudView::resultVisible() const {
     return !hidden_ && c_.model.outcome != Outcome::Playing && c_.outcomeTick >= 0 &&
-           c_.renderTick - c_.outcomeTick >= kResultDelayTicks;
+           c_.renderTick - c_.outcomeTick >= c_.timing.ticks(c_.timing.panelDelaySeconds);
 }
 
 float HudView::popScale() const {
-    const float t = clamp01(static_cast<float>((c_.renderTick - c_.outcomeTick - kResultDelayTicks) / kPopTicks));
+    const float t = clamp01(static_cast<float>((c_.renderTick - c_.outcomeTick - c_.timing.ticks(c_.timing.panelDelaySeconds)) / c_.timing.ticks(c_.timing.panelPopSeconds)));
     return 0.6f + 0.4f * easeOutBack(t);
 }
 
@@ -153,7 +151,7 @@ void HudView::drawConfetti(float t) {
                            {80, 170, 250, 255}, {200, 110, 240, 255}, {255, 150, 60, 255}};
     uint32_t seed = 12345u;
     auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.f; };
-    for (int i = 0; i < 140; ++i) {
+    for (int i = 0; i < c_.timing.confettiCount; ++i) {
         const float delay = rnd() * 40.f, x0 = 540.f + (rnd() - 0.5f) * 300.f, vx = (rnd() - 0.5f) * 22.f;
         const float vy = -14.f - rnd() * 16.f, spin = (rnd() - 0.5f) * 0.4f, w = 10.f + rnd() * 10.f;
         const Color col = cols[i % 6];
@@ -169,8 +167,8 @@ void HudView::drawConfetti(float t) {
 void HudView::drawResult(int pressedButton) {
     if (!resultVisible()) return;
     const bool win = c_.model.outcome == Outcome::Win;
-    const float t = static_cast<float>(c_.renderTick - c_.outcomeTick - kResultDelayTicks);
-    DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * clamp01(t / 14.f)));
+    const float t = static_cast<float>(c_.renderTick - c_.outcomeTick - c_.timing.ticks(c_.timing.panelDelaySeconds));
+    DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * clamp01(t / static_cast<float>(c_.timing.ticks(c_.timing.maskFadeSeconds)))));
     if (win) drawConfetti(t);
 
     const float s = popScale();

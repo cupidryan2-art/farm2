@@ -21,6 +21,7 @@ public:
     void drawFlights();  // above the cars
     void drawToasts();   // above everything but panels
     bool busy() const { return !flights_.empty(); }
+    int inFlight(VehicleId v) const;
 
 private:
     struct Flight {
@@ -29,6 +30,7 @@ private:
         Vec2f from;
         float size;
         double start, end;  // ticks
+        int slot;           // roof position it lands on (0 = first fruit)
     };
     struct Toast {
         std::string text;

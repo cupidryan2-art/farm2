@@ -10,8 +10,6 @@
 namespace farm::view {
 namespace {
 constexpr float kStashScale = 0.55f;
-constexpr double kClawTicks = 48;  // claw: grab, lift, carry, set down
-constexpr double kFlipTicks = 26;  // shuffle: flip half-turn, new color shown from the middle
 constexpr float kPi = 3.14159265f;
 } // namespace
 
@@ -38,6 +36,10 @@ void VehicleView::onEvent(const GameEvent& e) {
     if (e.type == EventType::StashChanged && e.a >= 0) {
         // the claw takes the car from where it was parked (its previous pose)
         transfers_.push_back({e.a, prev_[static_cast<size_t>(e.a)], static_cast<double>(e.tick)});
+    } else if (e.type == EventType::Bumped) {
+        // drive towards the blocker, hit it, spring back (state unchanged)
+        const Vec2f a = current(e.vehicle).pos, b = current(e.a).pos;
+        kicks_.push_back({e.vehicle, static_cast<double>(e.tick), (b - a).normalized()});
     } else if (e.type == EventType::LotShuffled) {
         flipStart_ = static_cast<double>(e.tick);
         flipFrom_ = prevColor_;
@@ -49,7 +51,7 @@ Pose VehicleView::pose(VehicleId id) const {
     Pose p = i < prev_.size() ? interpolate(prev_[i], current(id), c_.alpha, c_.timing.snapDistance) : current(id);
     for (const Transfer& t : transfers_) {
         if (t.id != id) continue;
-        const float k = clamp01(static_cast<float>((c_.renderTick - t.start) / kClawTicks));
+        const float k = clamp01(static_cast<float>((c_.renderTick - t.start) / c_.timing.ticks(c_.timing.clawSeconds)));
         if (k >= 1.f) break;
         const Pose to = current(id);
         // rise, carry along an arc, set down; the car turns to face right
@@ -59,7 +61,48 @@ Pose VehicleView::pose(VehicleId id) const {
         p.scale = t.from.scale + (to.scale - t.from.scale) * e + std::sin(k * kPi) * 0.12f;
         p.visible = true;
     }
+    for (const Kick& k : kicks_) {
+        if (k.id != id) continue;
+        const bool bump = k.dir.lengthSq() > 0.f;
+        const float dur = static_cast<float>(c_.timing.ticks(bump ? c_.timing.bumpSeconds : c_.timing.pressSeconds));
+        const float t = static_cast<float>(c_.renderTick - k.start) / dur;
+        if (t < 0.f || t >= 1.f) continue;
+        if (bump) {  // fast out, hit, damped spring back
+            const float out = t < 0.35f ? easeOutCubic(t / 0.35f) : std::exp(-6.f * (t - 0.35f)) * std::cos(14.f * (t - 0.35f));
+            p.pos = p.pos + k.dir * (c_.timing.bumpDistance * out);
+        } else {
+            p.scale *= 1.f - (1.f - c_.timing.pressScale) * std::sin(t * kPi);
+        }
+    }
     return p;
+}
+
+void VehicleView::press(VehicleId id) { kicks_.push_back({id, c_.renderTick, {0.f, 0.f}}); }
+
+int VehicleView::landed(const Vehicle& v) const {
+    const int flying = c_.fruitsInFlight ? c_.fruitsInFlight(v.id) : 0;
+    return std::max(0, v.load - flying);
+}
+
+Vec2f VehicleView::roofSlot(VehicleId id, int n) const {
+    const Vehicle& v = c_.model.vehicles[static_cast<size_t>(id)];
+    const Pose p = pose(id);
+    const auto pick = pickSpriteDir(p.heading.x, p.heading.y);
+    const float spacing = c_.timing.roofFruitSpacing * p.scale;
+    const float first = (static_cast<float>(v.capacity) - 1.f) * 0.5f * spacing;  // centred on the roof
+    return p.pos + Vec2f{0.f, c_.timing.roofOffsetY[pick.index] * p.scale} + p.heading * (first - spacing * static_cast<float>(n));
+}
+
+void VehicleView::drawRoof(const Vehicle& v, const Pose& p) {
+    const int n = landed(v);
+    if (n <= 0) return;
+    const Texture2D& tex = c_.res.texture("fruits/fruit_" + c_.world.colors.fruits[static_cast<size_t>(v.color)] + ".png");
+    const float s = c_.timing.roofFruitSize * p.scale / static_cast<float>(std::max(tex.width, tex.height));
+    for (int i = n - 1; i >= 0; --i) {  // back to front
+        const Vec2f q = roofSlot(v.id, i);
+        DrawEllipse(static_cast<int>(q.x), static_cast<int>(q.y + 9 * p.scale), 11 * p.scale, 4 * p.scale, {40, 30, 20, 70});
+        drawSpriteScaled(tex, rv(q), s);
+    }
 }
 
 float VehicleView::scaleFor(VehicleSize size, const std::string& key) {
@@ -83,7 +126,10 @@ void VehicleView::drawCar(const Vehicle& v, const Pose& p, ColorId color, float 
     const float w = static_cast<float>(tex.width) * s * squashX, h = static_cast<float>(tex.height) * s;
     DrawTexturePro(tex, {0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height)}, {p.pos.x, p.pos.y, w, h},
                    {w * 0.5f, h * 0.5f}, pick.residualDeg, WHITE);
-    if (badge) drawBadge(p.pos, p.heading, v.size, v.capacity - v.load, p.scale);
+    if (badge) {
+        drawRoof(v, p);
+        drawBadge(p.pos, p.heading, v.size, v.capacity - landed(v), p.scale);
+    }
 }
 
 void VehicleView::drawUfo(Vec2f car, float t) {
@@ -120,7 +166,7 @@ void VehicleView::draw() {
         if (!p.visible) continue;
         bool air = c_.rules.airborne(v.id);
         for (const Transfer& t : transfers_)
-            if (t.id == v.id && c_.renderTick - t.start < kClawTicks) air = true;
+            if (t.id == v.id && c_.renderTick - t.start < c_.timing.ticks(c_.timing.clawSeconds)) air = true;
         items.push_back({&v, p, air});
     }
     std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
@@ -131,7 +177,7 @@ void VehicleView::draw() {
         const Vec2f s = c_.world.net.stashPoint();
         DrawRectangleRounded({s.x - 70, s.y - 34, 140, 68}, 0.5f, 8, {255, 255, 255, 90});
     }
-    const float flipT = static_cast<float>((c_.renderTick - flipStart_) / kFlipTicks);
+    const float flipT = static_cast<float>((c_.renderTick - flipStart_) / c_.timing.ticks(c_.timing.flipSeconds));
     for (const Item& it : items) {
         const Vehicle& v = *it.v;
         ColorId color = v.color;
@@ -142,16 +188,24 @@ void VehicleView::draw() {
         }
         if (it.air) {  // shadow on the ground
             DrawEllipse(static_cast<int>(it.p.pos.x + 18), static_cast<int>(it.p.pos.y + 46), 70, 22, {40, 30, 20, 60});
+        } else {  // contact shadow, along the car, offset down-right
+            const float len = c_.world.carLength(v.size) * it.p.scale * squash, wid = c_.world.carWidth(v.size) * it.p.scale;
+            const float ang = std::atan2(it.p.heading.y, it.p.heading.x) * 57.2958f;
+            DrawRectanglePro({it.p.pos.x + 6.f, it.p.pos.y + 10.f, len * 0.92f, wid * 0.8f}, {len * 0.46f, wid * 0.4f}, ang,
+                             {70, 45, 20, 55});
         }
         drawCar(v, it.p, color, squash, v.state != VehicleState::InParking);
         if (c_.rules.airborne(v.id)) drawUfo(it.p.pos, static_cast<float>(c_.renderTick));
         for (const Transfer& t : transfers_) {
-            const float k = static_cast<float>((c_.renderTick - t.start) / kClawTicks);
+            const float k = static_cast<float>((c_.renderTick - t.start) / c_.timing.ticks(c_.timing.clawSeconds));
             if (t.id == v.id && k < 1.f) drawClaw(it.p.pos, k < 0.15f || k > 0.85f ? 1.f : 0.f);
         }
     }
+    kicks_.erase(std::remove_if(kicks_.begin(), kicks_.end(),
+                                [&](const Kick& k) { return c_.renderTick - k.start > c_.timing.ticks(1.f); }),
+                 kicks_.end());
     transfers_.erase(std::remove_if(transfers_.begin(), transfers_.end(),
-                                    [&](const Transfer& t) { return c_.renderTick - t.start >= kClawTicks; }),
+                                    [&](const Transfer& t) { return c_.renderTick - t.start >= c_.timing.ticks(c_.timing.clawSeconds); }),
                      transfers_.end());
 }
 

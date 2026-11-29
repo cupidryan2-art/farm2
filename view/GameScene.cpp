@@ -170,17 +170,15 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
     if (strings.is_discarded()) return fail("cannot read i18n/strings_zh.json");
     ViewTiming vt;
     std::ifstream ain(res.path("anim_config.json"));
-    if (const auto anim = nlohmann::json::parse(ain, nullptr, false); !anim.is_discarded() && anim.contains("view")) {
-        vt.fruitFlightSeconds = anim["view"].value("fruitFlightSeconds", vt.fruitFlightSeconds);
-        vt.toastSeconds = anim["view"].value("toastSeconds", vt.toastSeconds);
-        vt.snapDistance = anim["view"].value("snapDistance", vt.snapDistance);
-    }
-    d.ctx.emplace(SceneContext{res, d.world, d.model, d.ctl->rules(), std::move(strings), vt});
+    if (const auto anim = nlohmann::json::parse(ain, nullptr, false); !anim.is_discarded() && anim.contains("view"))
+        vt.load(anim["view"]);
+    d.ctx.emplace(SceneContext{res, d.world, d.model, d.ctl->rules(), std::move(strings), vt, 0.0, 1.f, -1.0, {}});
 
     d.board = std::make_unique<BoardView>(*d.ctx);
     if (!d.board->ok()) return fail("track placement failed");
     d.vehicles = std::make_unique<VehicleView>(*d.ctx);
     d.fx = std::make_unique<FxView>(*d.ctx, *d.vehicles);
+    d.ctx->fruitsInFlight = [&d](VehicleId v) { return d.fx->inFlight(v); };
     d.ctl->bus().subscribe([&d](const GameEvent& e) {
         d.fx->onEvent(e);
         d.vehicles->onEvent(e);
@@ -208,6 +206,7 @@ void GameScene::update(double frameSeconds) {
 }
 
 void GameScene::tick() { d_->tick(); }
+void GameScene::onEvent(std::function<void(const GameEvent&)> f) { d_->ctl->bus().subscribe(std::move(f)); }
 
 void GameScene::submit(const Command& c) { d_->ctl->rules().submit(c); }
 
@@ -267,7 +266,11 @@ void GameScene::tap(Vec2f p) {
         d.ctl->tapPlus();
         return;
     }
-    if (const VehicleId v = d.vehicles->hit(p); v != kInvalidId) d.ctl->tapVehicle(v);
+    if (const VehicleId v = d.vehicles->hit(p); v != kInvalidId) {
+        const Vehicle& car = d.model.vehicles[static_cast<size_t>(v)];
+        if (car.state != VehicleState::InParking || d.model.lot.canExit(v)) d.vehicles->press(v);  // blocked: it bumps instead
+        d.ctl->tapVehicle(v);
+    }
 }
 
 void GameScene::pointer(Vec2f p, bool down) {

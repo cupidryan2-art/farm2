@@ -14,6 +14,7 @@
 //                   on-screen position (exercises hit testing + GameController like a player)
 //   --expect win|fail   exit code 1 unless the run reaches this outcome (ctest)
 //   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
+//   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
 //
 // Every game's input is saved as a replay (D19): interactive runs write replays/last.json next to
 // the assets directory after every accepted input (the previous game moves to replays/prev.json
@@ -23,6 +24,7 @@
 //   output of the same loop.
 #include <raylib.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -34,7 +36,12 @@
 
 #include "app/FakeGameHost.h"
 #include "core/game/Snapshot.h"
+#include <rlgl.h>
+
+#include <functional>
+
 #include "view/DrawUtil.h"
+#include "view/TextUtil.h"
 #include "view/GameScene.h"
 #include "view/ResourceManager.h"
 #include "view/Viewport.h"
@@ -66,6 +73,8 @@ struct Args {
     bool viaTaps = false;
     std::vector<std::pair<long long, Vec2f>> taps;  // --tap TICK:x,y (logical px)
     std::string saveReplay;
+    long long bench = 0;
+    bool logEvents = false;  // --bench N: render every one of N ticks and report frame times
     std::string expect;
 };
 
@@ -96,6 +105,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--at-tick") a.atTick = next();
         else if (k == "--max-ticks") a.maxTicks = std::atoll(next().c_str());
         else if (k == "--via-taps") a.viaTaps = true;
+        else if (k == "--bench") a.bench = std::atoll(next().c_str());
+        else if (k == "--log-events") a.logEvents = true;
         else if (k == "--tap") {
             const std::string v = next();
             long long t = 0;
@@ -146,9 +157,45 @@ struct ReplaySaver {
     }
 };
 
-void renderFrame(Viewport& vp, GameScene& scene) {
+// The simulated "+" ad dialog of the FakeGameHost (app side: the game only sees the answer).
+struct AdDialog {
+    double openedAt = -1;
+    int pressed = -1;  // 0 confirm, 1 cancel
+    static Rectangle button(int i) { return {i == 0 ? 556.f : 204.f, 1050.f, 320.f, 108.f}; }
+    void draw(ResourceManager& res, const nlohmann::json& strings, double now) {
+        if (openedAt < 0) openedAt = now;
+        const float t = static_cast<float>(std::min(1.0, (now - openedAt) / 0.3));
+        const Font& zh = res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64);
+        DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * std::min(1.f, t * 2.f)));
+        const float s = 0.6f + 0.4f * easeOutBack(t);
+        rlPushMatrix();
+        rlTranslatef(540, 960, 0);
+        rlScalef(s, s, 1);
+        rlTranslatef(-540, -960, 0);
+        const Rectangle panel{170, 700, 740, 520};
+        DrawRectangleRounded({panel.x, panel.y + 14, panel.width, panel.height}, 0.12f, 16, {40, 24, 10, 90});
+        DrawRectangleRounded({panel.x - 8, panel.y - 8, panel.width + 16, panel.height + 16}, 0.13f, 16, {226, 186, 120, 255});
+        DrawRectangleRounded(panel, 0.12f, 16, {255, 248, 232, 255});
+        drawButton3D({250, 650, 580, 104}, 40, kBtnBlue);
+        drawTextOutlined(zh, strings.value("extra_slot_title", "").c_str(), {540, 700}, 56, 6, WHITE, {40, 80, 150, 255}, 4.f);
+        // a "video" placeholder
+        DrawRectangleRounded({330, 800, 420, 170}, 0.15f, 10, {60, 60, 70, 255});
+        DrawTriangle({520, 845}, {520, 925}, {585, 885}, {255, 255, 255, 220});
+        drawTextCentered(zh, strings.value("extra_slot_desc", "").c_str(), {540, 1010}, 36, 2, {110, 72, 40, 255});
+        for (int i = 0; i < 2; ++i) {
+            const Rectangle f = drawButton3D(button(i), 34, i == 0 ? kBtnGreen : kBtnCream, pressed == i ? 1.f : 0.f);
+            const std::string label = strings.value(i == 0 ? "confirm" : "cancel", "");
+            drawTextCentered(zh, label.c_str(), {f.x + f.width / 2, f.y + f.height / 2}, 46, 3,
+                             i == 0 ? WHITE : Color{110, 72, 40, 255});
+        }
+        rlPopMatrix();
+    }
+};
+
+void renderFrame(Viewport& vp, GameScene& scene, const std::function<void()>& overlay = {}) {
     vp.beginLogical();
     scene.draw();
+    if (overlay) overlay();
     vp.endLogical();
     BeginDrawing();
     vp.present({40, 32, 24, 255});
@@ -171,8 +218,18 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
             std::fprintf(stderr, "warning: replay is for %s, playing it on %s\n", rep->level.c_str(), scene.levelId().c_str());
         commands = rep->commands;
     }
+    if (a.logEvents)
+        scene.onEvent([](const GameEvent& e) {
+            static const char* names[] = {"Dispatched", "Bumped", "SlotsFull", "NotWaiting", "StateChanged", "Merged",
+                                          "FruitCollected", "RefillCommitted", "QuotaChanged", "Gone", "StashChanged",
+                                          "LotShuffled", "OutcomeChanged"};
+            if (e.type != EventType::StateChanged && e.type != EventType::QuotaChanged)
+                std::printf("event %lld %s car %d a %d\n", static_cast<long long>(e.tick), names[static_cast<int>(e.type)],
+                            e.vehicle, e.a);
+        });
     size_t nextCmd = 0;
     int missedTaps = 0;
+    std::vector<double> frameMs;
     long long outcomeTick = -1;
     std::vector<Shot> shots = a.shots;
     scene.setAlpha(1.f);
@@ -189,7 +246,13 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
                         scene.model().slots.used(), scene.model().slots.capacity(), scene.model().board.remaining());
             s.done = true;
         }
-        bool left = false;
+        if (a.bench > 0) {
+            if (t >= a.bench) break;
+            const double t0 = GetTime();
+            renderFrame(vp, scene);
+            frameMs.push_back((GetTime() - t0) * 1000.0);
+        }
+        bool left = a.bench > 0;
         for (const Shot& s : shots) left = left || !s.done;
         if (!left) break;
         if (t >= a.maxTicks) {
@@ -212,6 +275,14 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
             std::printf("outcome %s at tick %lld\n", scene.model().outcome == Outcome::Win ? "WIN" : "FAIL", outcomeTick);
         }
     }
+    if (!frameMs.empty()) {
+        std::sort(frameMs.begin(), frameMs.end());
+        double sum = 0;
+        for (double v : frameMs) sum += v;
+        std::printf("bench: %zu frames, avg %.2f ms, p50 %.2f ms, p99 %.2f ms, max %.2f ms (60 fps budget 16.7 ms)\n",
+                    frameMs.size(), sum / static_cast<double>(frameMs.size()), frameMs[frameMs.size() / 2],
+                    frameMs[frameMs.size() * 99 / 100], frameMs.back());
+    }
     saver.save(scene, true);
     if (missedTaps > 0) {
         std::fprintf(stderr, "%d replayed clicks did not land on their car\n", missedTaps);
@@ -233,13 +304,13 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
 int main(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) return 2;
-    const bool offline = !args.shots.empty();
+    const bool offline = !args.shots.empty() || args.bench > 0;
 
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
                    (offline ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
-    SetTargetFPS(60);
+    SetTargetFPS(args.bench > 0 ? 0 : 60);
     SetExitKey(KEY_ESCAPE);
 
     ResourceManager res(args.assets);
@@ -256,8 +327,15 @@ int main(int argc, char** argv) {
 
     std::unique_ptr<app::FakeGameHost> host;
     std::unique_ptr<GameScene> scene;
+    const nlohmann::json strings = [&] {
+        std::ifstream in(res.path("i18n/strings_zh.json"));
+        return nlohmann::json::parse(in, nullptr, false);
+    }();
+    AdDialog dialog;
+    bool wasDown = false;
     auto load = [&](const std::string& level) {
         auto h = std::make_unique<app::FakeGameHost>();
+        h->setAutoGrant(offline);
         std::string err;
         auto s = GameScene::create(res, level, *h, &err);
         if (!s) {
@@ -287,7 +365,23 @@ int main(int argc, char** argv) {
         while (!WindowShouldClose()) {
             if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
             if (IsKeyPressed(KEY_R)) load(scene->levelId());
-            scene->pointer(fv(viewport.screenToLogical(GetMousePosition())), IsMouseButtonDown(MOUSE_BUTTON_LEFT));
+            const Vec2f mouse = fv(viewport.screenToLogical(GetMousePosition()));
+            const bool down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+            if (host->dialogOpen()) {  // modal: the game keeps running underneath
+                if (down && !wasDown)
+                    for (int i = 0; i < 2; ++i)
+                        if (CheckCollisionPointRec(rv(mouse), AdDialog::button(i))) dialog.pressed = i;
+                if (!down && wasDown) {
+                    if (dialog.pressed >= 0 && CheckCollisionPointRec(rv(mouse), AdDialog::button(dialog.pressed))) {
+                        host->answerDialog(dialog.pressed == 0);
+                        dialog.openedAt = -1;
+                    }
+                    dialog.pressed = -1;
+                }
+            } else {
+                scene->pointer(mouse, down);
+            }
+            wasDown = down;
             switch (scene->takeRequest()) {
                 case SceneRequest::Retry: load(scene->levelId()); break;
                 case SceneRequest::NextLevel: load(scene->nextLevelId()); break;
@@ -295,7 +389,9 @@ int main(int argc, char** argv) {
             }
             scene->update(GetFrameTime());
             saver.save(*scene);
-            renderFrame(viewport, *scene);
+            renderFrame(viewport, *scene, [&] {
+                if (host->dialogOpen()) dialog.draw(res, strings, GetTime());
+            });
         }
         saver.save(*scene, !scene->recording().commands.empty());
     }
