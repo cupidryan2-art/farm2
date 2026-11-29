@@ -2,6 +2,7 @@
 //
 //   farm_sim --level L1 [--solve] [--budget N] [--max-resends R] [--assets DIR] [--json out.json]
 //   farm_sim --all --solve
+//   farm_sim --bake-lot L1 [--bake-lot L2]   regenerate assets/levels/<id>.lot.json
 //
 // Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
 // Solve: shortest solution in player actions (see Solver.h), difficulty metrics:
@@ -32,7 +33,31 @@ struct Args {
     std::string assets = FARM2_ASSET_DIR;
     std::string json;
     std::string replayOut;
+    std::vector<std::string> bake;
 };
+
+// Regenerates the level's parking lot and writes it as the baked lot (core/game/LevelLot.h).
+int bake(const Args& a) {
+    for (const auto& id : a.bake) {
+        std::string err;
+        auto layout = loadLayoutConfig(a.assets + "/layout.json", &err);
+        auto colors = layout ? loadColorTable(a.assets + "/color_table.json", &err) : std::nullopt;
+        auto level = colors ? loadLevelConfig(a.assets + "/levels/" + id + ".json", *colors, layout->rings.perRing, &err)
+                            : std::nullopt;
+        if (!level) { std::fprintf(stderr, "%s: %s\n", id.c_str(), err.c_str()); return 2; }
+        const ParkingGenParams p = parkingParams(*level, *layout);
+        const auto requests = carsForLevel(*level, colors->keys.size());
+        const auto t0 = std::chrono::steady_clock::now();
+        auto gen = generateParking(p, requests);
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (!gen) { std::fprintf(stderr, "%s: parking generation failed\n", id.c_str()); return 1; }
+        const std::string path = bakedLotPath(a.assets, id);
+        std::ofstream(path) << bakedLotToJson(id, lotFingerprint(p, requests), *gen).dump(1) << "\n";
+        std::printf("%s: baked %zu cars (depth %d, %d attempts, %.1f s) -> %s\n", id.c_str(), gen->lot.cars().size(),
+                    gen->maxDepth, gen->attempts, secs, path.c_str());
+    }
+    return 0;
+}
 
 int run(const Args& a) {
     nlohmann::json report = nlohmann::json::array();
@@ -58,6 +83,8 @@ int run(const Args& a) {
         std::printf("parking: occupancy %.0f%%, blocker depth %d, largest gap %d half cells, lot exit order %s\n",
                     m.lot.occupancy() * 100.0, maxBlockerDepth(m.lot), largestHole(m.lot),
                     exitOrder(m.lot).size() == m.lot.cars().size() ? "exists" : "MISSING");
+        std::printf("parking source: %s\n", world->lotSource == LotSource::Baked ? "baked (levels/<id>.lot.json)"
+                                                                                  : "generated (no current bake)");
         allOk = allOk && capOk;
         nlohmann::json lj{{"level", id}, {"fruits", m.board.remaining()}, {"cars", m.vehicles.size()},
                           {"capacityMatches", capOk}, {"blockerDepth", maxBlockerDepth(m.lot)},
@@ -124,8 +151,10 @@ int main(int argc, char** argv) {
         else if (k == "--assets") a.assets = next();
         else if (k == "--json") a.json = next();
         else if (k == "--replay-out") a.replayOut = next();
+        else if (k == "--bake-lot") a.bake.push_back(next());
         else { std::fprintf(stderr, "unknown argument %s\n", k.c_str()); return 2; }
     }
+    if (!a.bake.empty()) return bake(a);
     if (a.levels.empty()) {
         std::fprintf(stderr, "usage: farm_sim --level L1 [--solve] [--budget N] | --all --solve\n");
         return 2;

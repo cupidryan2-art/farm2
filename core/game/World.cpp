@@ -71,6 +71,9 @@ std::optional<World> loadWorld(const std::string& dir, const std::string& levelI
     RingLayoutParams rp = w.layout.rings;
     rp.ringCount = w.level.ringCount;
     if (!w.rings.build(w.net.track(), rp, error)) return std::nullopt;
+    auto lot = levelParking(dir, w.level, w.layout, w.colors.keys.size(), &w.lotSource, error);
+    if (!lot) return std::nullopt;
+    w.lot = std::move(*lot);
     const TrackPath& t = w.net.track();
     for (int k = 0; k < 3; ++k) {
         const float half = w.net.carLength(static_cast<VehicleSize>(k)) * 0.5f;

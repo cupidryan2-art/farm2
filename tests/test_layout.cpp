@@ -10,6 +10,7 @@
 #include "core/board/RingLayout.h"
 #include "core/game/LayoutConfig.h"
 #include "core/game/LevelConfig.h"
+#include "core/game/LevelLot.h"
 #include "core/parking/ParkingGenerator.h"
 
 using namespace farm;
@@ -222,7 +223,7 @@ TEST_CASE("ParkingLot: footprint, exit ray and blockers") {
     CHECK_THROWS(lot.place({5, VehicleSize::Small, 0, Dir4::Down, 0, 8}));  // never faces down
 }
 
-TEST_CASE("Levels L1, L2: fruit counts -> cars -> dense, hole-free, solvable parking") {
+TEST_CASE("Levels L1, L2: fruit counts -> cars -> dense, hole-free, solvable parking (baked lot)") {
     Fixture f;
     std::string err;
     auto colors = loadColorTable(kAssets + "/color_table.json", &err);
@@ -236,12 +237,23 @@ TEST_CASE("Levels L1, L2: fruit counts -> cars -> dense, hole-free, solvable par
         for (const auto& c : cars) capacity[static_cast<size_t>(c.color)] += carSpec(c.size).capacity;
         CHECK(capacity == counts);  // every color: car capacity sum == fruit count
 
-        ParkingGenParams p = level->parking;
-        p.cols = f.layout.parkingCols;
-        p.rows = f.layout.parkingRows;
-        p.maxHoleHalfCells = f.layout.maxHoleHalfCells;
-        auto gen = generateParking(p, cars);
-        REQUIRE_MESSAGE(gen.has_value(), id);
+        const ParkingGenParams p = parkingParams(*level, f.layout);
+        LotSource source = LotSource::Generated;
+        auto gen = levelParking(kAssets, *level, f.layout, colors->keys.size(), &source, &err);
+        REQUIRE_MESSAGE(gen.has_value(), err);
+        // The shipped lot must be the current bake (else every load regenerates it).
+        CHECK_MESSAGE(source == LotSource::Baked, id << ": levels/" << id << ".lot.json missing or stale; run farm_sim --bake-lot " << id);
+        // ids are request indices with the requested size; colors are re-dealt by depth within a
+        // size, so the per-color capacity of the lot must still equal the fruit count.
+        std::vector<int> lotCapacity(colors->keys.size(), 0);
+        for (const auto& c : gen->lot.cars()) {
+            REQUIRE(c.id >= 0);
+            REQUIRE(c.id < static_cast<VehicleId>(cars.size()));
+            CHECK(c.size == cars[static_cast<size_t>(c.id)].size);
+            lotCapacity[static_cast<size_t>(c.color)] += carSpec(c.size).capacity;
+        }
+        CHECK(lotCapacity == counts);
+        CHECK(gen->maxDepth == maxBlockerDepth(gen->lot));
         MESSAGE(std::string(id) << " parking: " << cars.size() << " cars, occupancy " << gen->lot.occupancy() << ", depth "
                    << gen->maxDepth << ", urgent color depth " << urgentColorDepth(*level, gen->lot, colors->keys.size())
                    << ", largest hole " << largestHole(gen->lot) << ", attempts " << gen->attempts);
@@ -263,10 +275,26 @@ TEST_CASE("Levels L1, L2: fruit counts -> cars -> dense, hole-free, solvable par
             lot.remove(*it);
         }
         CHECK(lot.cars().empty());
+    }
+}
 
-        // Determinism: same seed, same lot.
-        auto again = generateParking(p, cars);
+// Slow suite (ctest -L slow, needs -DFARM2_SLOW_TESTS=ON): the generator still produces exactly
+// the baked lot, i.e. the bake is reproducible from the level file.
+TEST_CASE("Baked lots == regenerated lots (determinism)" * doctest::test_suite("slow")) {
+    Fixture f;
+    std::string err;
+    auto colors = loadColorTable(kAssets + "/color_table.json", &err);
+    REQUIRE_MESSAGE(colors.has_value(), err);
+    for (const char* id : {"L1", "L2"}) {
+        auto level = loadLevelConfig(kAssets + "/levels/" + id + ".json", *colors, f.layout.rings.perRing, &err);
+        REQUIRE_MESSAGE(level.has_value(), err);
+        LotSource source = LotSource::Generated;
+        auto gen = levelParking(kAssets, *level, f.layout, colors->keys.size(), &source, &err);
+        REQUIRE(gen.has_value());
+        REQUIRE(source == LotSource::Baked);
+        auto again = generateParking(parkingParams(*level, f.layout), carsForLevel(*level, colors->keys.size()));
         REQUIRE(again.has_value());
+        CHECK(again->placementOrder == gen->placementOrder);
         REQUIRE(again->lot.cars().size() == gen->lot.cars().size());
         for (size_t i = 0; i < gen->lot.cars().size(); ++i) {
             CHECK(again->lot.cars()[i].x == gen->lot.cars()[i].x);

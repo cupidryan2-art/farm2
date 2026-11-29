@@ -20,18 +20,12 @@ bool newGame(const World& w, GameModel& m, std::string* error) {
         for (int j = 0; j < w.layout.rings.perRing; ++j)
             m.board.spawn(k, j, w.level.rings[static_cast<size_t>(k)][static_cast<size_t>(j)], 0);
 
-    const auto cars = carsForLevel(w.level, w.colors.keys.size());
-    ParkingGenParams p = w.level.parking;
-    p.cols = w.layout.parkingCols;
-    p.rows = w.layout.parkingRows;
-    p.maxHoleHalfCells = w.layout.maxHoleHalfCells;
-    auto gen = generateParking(p, cars);
-    if (!gen) {
-        if (error) *error = "parking generation failed for " + w.level.id;
+    m.lot = w.lot.lot;  // World: baked or generated once per level load
+    if (m.lot.cars().empty()) {
+        if (error) *error = "level " + w.level.id + " has no parking lot";
         return false;
     }
-    m.lot = gen->lot;
-    m.vehicles.resize(cars.size());
+    m.vehicles.resize(m.lot.cars().size());
     for (const auto& pc : m.lot.cars()) {
         Vehicle& v = m.vehicles[static_cast<size_t>(pc.id)];
         v.id = pc.id;

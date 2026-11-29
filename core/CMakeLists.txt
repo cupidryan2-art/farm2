@@ -12,6 +12,7 @@ add_library(farm_core STATIC
   parking/ParkingGenerator.cpp
   game/LayoutConfig.cpp
   game/LevelConfig.cpp
+  game/LevelLot.cpp
   game/RouteNetwork.cpp
   game/SlotManager.cpp
   game/World.cpp

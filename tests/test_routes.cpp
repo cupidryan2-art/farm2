@@ -8,6 +8,7 @@
 #include "core/board/RingLayout.h"
 #include "core/game/LayoutConfig.h"
 #include "core/game/LevelConfig.h"
+#include "core/game/LevelLot.h"
 #include "core/game/RouteNetwork.h"
 #include "core/parking/ParkingGenerator.h"
 
@@ -124,12 +125,8 @@ TEST_CASE("Lot exit routes (L1, L2): every car reaches the merge point without h
     for (const char* id : {"L1", "L2"}) {
         auto level = loadLevelConfig(kAssets + "/levels/" + id + ".json", *colors, n.layout.rings.perRing, &err);
         REQUIRE_MESSAGE(level.has_value(), err);
-        ParkingGenParams p = level->parking;
-        p.cols = n.layout.parkingCols;
-        p.rows = n.layout.parkingRows;
-        p.maxHoleHalfCells = n.layout.maxHoleHalfCells;
-        auto gen = generateParking(p, carsForLevel(*level, colors->keys.size()));
-        REQUIRE(gen.has_value());
+        auto gen = levelParking(kAssets, *level, n.layout, colors->keys.size(), nullptr, &err);
+        REQUIRE_MESSAGE(gen.has_value(), err);
         ParkingLot lot = gen->lot;
         float worstFruit = 1e9f, worstRoad = 1e9f;
         // leave in a legal order; each car only has to avoid the cars still parked

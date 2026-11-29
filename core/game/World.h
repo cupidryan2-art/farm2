@@ -9,6 +9,7 @@
 #include "core/game/GameTypes.h"
 #include "core/game/LayoutConfig.h"
 #include "core/game/LevelConfig.h"
+#include "core/game/LevelLot.h"
 #include "core/game/RouteNetwork.h"
 
 namespace farm {
@@ -21,6 +22,8 @@ struct World {
     LogicTiming timing;
     RouteNetwork net;
     RingLayout rings;
+    ParkingGenResult lot;               // the level's initial parking lot (baked or generated)
+    LotSource lotSource = LotSource::Generated;
     std::array<float, 3> goneS{};  // per VehicleSize: track s where the car is fully off screen
 
     float carLength(VehicleSize s) const { return net.carLength(s); }
