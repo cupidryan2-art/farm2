@@ -17,6 +17,9 @@ const char* nameOf(VehicleState s);
 enum class RouteKind : uint8_t { None, LotExit, StallToMerge, DivertToStall, Lift };
 
 enum class Outcome : uint8_t { Playing, Win, Fail };
+// Why a game failed (RULES.md): no move left at rest, or every heart lost to blocked taps.
+enum class FailCause : uint8_t { None, Deadlock, Hearts };
+const char* nameOf(FailCause c);
 
 enum class CommandType : uint8_t {
     TapLotCar,      // dispatch a parked-lot car
@@ -38,7 +41,9 @@ struct Command {
 
 enum class EventType : uint8_t {
     Dispatched,        // a = stall bound
-    Bumped,            // a = blocking vehicle (view: drive to the blocker, bounce back)
+    Bumped,            // a = blocking vehicle (view: drive to the blocker, bounce back);
+                       // b = 1 if this tap cost a heart, c = 1 if the car was still bouncing
+                       // from an earlier tap (repeat: no heart, the view keeps the running bounce)
     SlotsFull,         // tap refused: no free quota
     NotWaiting,        // tap on something that cannot move now
     StateChanged,      // a = old state, b = new state
@@ -49,7 +54,8 @@ enum class EventType : uint8_t {
     Gone,              // drove off screen; quota released
     StashChanged,      // a = vehicle in the stash (or -1)
     LotShuffled,
-    OutcomeChanged,    // a = Outcome
+    OutcomeChanged,    // a = Outcome, b = FailCause
+    HeartLost,         // a = hearts left, b = blocking vehicle
 };
 
 struct RefillPlan;  // fwd (RefillPlanner.h)
@@ -69,6 +75,9 @@ struct LogicTiming {
     float minGap = 14.f;         // bumper-to-bumper gap kept between moving cars
     int refillMoveTicks = 18;
     int refillWaveGapTicks = 6;
+    // A blocked tap starts a bounce of this many ticks; tapping the same car again while it
+    // still bounces costs no further heart (RULES.md hearts, edge case 3).
+    int bumpTicks = 18;
 };
 bool loadLogicTiming(const std::string& animConfigPath, LogicTiming& out, std::string* error = nullptr);
 

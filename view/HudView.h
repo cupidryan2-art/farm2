@@ -33,6 +33,13 @@ public:
         : c_(ctx), host_(host), levelNumber_(levelNumber), hasNext_(hasNextLevel) {}
 
     void drawTopBar(bool pausePressed = false);
+    // Hearts (RULES.md hearts rule), animations only: a lost heart shatters in the top bar and a
+    // "-1" heart rises from the car that was tapped; a revive refills them with a pop.
+    void onHeartLost(double tick, int index, Vec2f carPos);
+    void onHeartsRestored(double tick);
+    void clearFx() { lost_.clear(); restoredAt_ = -1e9; }
+    void drawHeartPops();     // above the cars
+    Vec2f shake() const;      // screen shake offset after a lost heart (view only)
     Rectangle pauseRect() const;
     void setLevels(std::vector<LevelEntry> levels) { levels_ = std::move(levels); }
     // Pause / level-select menu; `seconds` = wall time since it opened (the game clock is frozen).
@@ -56,6 +63,8 @@ private:
     bool resultVisible() const;
     float popScale() const;
     void drawPropIcon(int which, Vector2 c, float alpha);
+    void drawHearts();
+    Vector2 heartCenter(int i) const;
     void drawConfetti(float t);
     void drawButtons(const std::vector<PanelButton>& buttons, int pressedButton);
     void drawPanelFrame(float top, float bottom, const std::string& title, const ButtonStyle& ribbon, Color titleEdge);
@@ -68,6 +77,13 @@ private:
     bool hidden_ = false;
     int propsUsed_ = 0;
     std::vector<LevelEntry> levels_;
+    struct LostHeart {
+        double start;  // tick
+        int index;
+        Vec2f car;
+    };
+    std::vector<LostHeart> lost_;
+    double restoredAt_ = -1e9;
 };
 
 } // namespace farm::view

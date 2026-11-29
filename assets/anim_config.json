@@ -6,7 +6,8 @@
     "reverseSpeed": 4.5,
     "minGap": 14,
     "refillMoveTicks": 18,
-    "refillWaveGapTicks": 6
+    "refillWaveGapTicks": 6,
+    "bumpTicks": 18
   },
   "view": {
     "comment": "View-only animation parameters (seconds / px at 1080x1920). Changing them never changes the rules.",
@@ -38,6 +39,10 @@
     "panelDelaySeconds": 0.75,
     "panelPopSeconds": 0.37,
     "maskFadeSeconds": 0.23,
-    "confettiCount": 140
+    "confettiCount": 140,
+    "heartShatterSeconds": 0.7,
+    "heartPopSeconds": 0.9,
+    "shakeSeconds": 0.35,
+    "shakePixels": 12
   }
 }

@@ -25,6 +25,7 @@ struct ViewTiming {
     float clawSeconds = 0.8f, flipSeconds = 0.43f;
     float panelDelaySeconds = 0.75f, panelPopSeconds = 0.37f, maskFadeSeconds = 0.23f;
     int confettiCount = 140;
+    float heartShatterSeconds = 0.7f, heartPopSeconds = 0.9f, shakeSeconds = 0.35f, shakePixels = 12.f;
     double ticks(float seconds) const { return static_cast<double>(seconds) * kTicksPerSecond; }
     void load(const nlohmann::json& v) {
         fruitFlightSeconds = v.value("fruitFlightSeconds", fruitFlightSeconds);
@@ -48,6 +49,10 @@ struct ViewTiming {
         panelPopSeconds = v.value("panelPopSeconds", panelPopSeconds);
         maskFadeSeconds = v.value("maskFadeSeconds", maskFadeSeconds);
         confettiCount = v.value("confettiCount", confettiCount);
+        heartShatterSeconds = v.value("heartShatterSeconds", heartShatterSeconds);
+        heartPopSeconds = v.value("heartPopSeconds", heartPopSeconds);
+        shakeSeconds = v.value("shakeSeconds", shakeSeconds);
+        shakePixels = v.value("shakePixels", shakePixels);
     }
 };
 

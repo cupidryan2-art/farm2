@@ -51,4 +51,8 @@
 | `icon_clock.png` / `icon_prop_count.png` | 96×96 | 胜利面板统计卡：用时（闹钟）、使用道具（小礼盒） |
 | `hand_point.png` | 200×240 | L1 新手引导手指：白色卡通手套伸出食指向左上方点，蓝色袖口，指尖在图片左上角附近 |
 
-- 尚未使用任何 AI 生成的图片。
+| `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光 |
+
+- **用户用 AI 生图工具生成的图标**（13 张，`assets_raw/icons/`，生成工具和提示词由用户提供，按上表清单命名）：
+  - 已接入：`icon_heart.png`（Phase 4 第 0 步）。原图本身带真实透明通道，`tools/process_icons.py` 按 alpha > 8 的可见范围裁边、留 4 px、在预乘 alpha 下缩到长边 256 px（避免软边出现黑边或白边），输出 `assets/ui/icon_heart.png`。顶栏的碎裂动画用这张图左右两半绘制。
+  - 其余 12 张在 Phase 4 第 2 步接入（其中 6 张的棋盘格背景画进了 RGB，需要去底）。

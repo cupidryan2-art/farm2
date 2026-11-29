@@ -53,11 +53,16 @@ if(FARM2_BUILD_TESTS)
     add_test(NAME gamescene_plays_L2
              COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/tests/data/L2_solution.json --via-taps --expect win)
     add_test(NAME gamescene_fails_L2
-             COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L2_fail.json --expect fail)
+             COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L2_fail.json --expect fail-deadlock)
     add_test(NAME gamescene_plays_L3
              COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/tests/data/L3_solution.json --via-taps --expect win)
     add_test(NAME gamescene_fails_L3
-             COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --expect fail)
+             COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --expect fail-deadlock)
+    # Hearts rule: a heuristic+1 game with 20% mistaps (farm_sim --mistap 0.2) loses its third
+    # heart through the click path (blocked cars tapped where they are drawn).
+    add_test(NAME gamescene_fails_hearts_L1
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L1_hearts_fail.json --via-taps
+                     --expect fail-hearts)
     # Soak test: 2 minutes of random play through the click path (props, pause, save / load,
     # level changes), rendering every frame; the 15-minute run is `farm2 --monkey 900`.
     add_test(NAME monkey_soak_2min COMMAND farm2 --monkey 120)

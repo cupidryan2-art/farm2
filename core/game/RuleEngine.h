@@ -8,7 +8,8 @@
 //   2. move track cars (front to back, keeping the gap), then route cars (geometric spacing)
 //   3. resolve contacts in exact contact-time order (ties: vehicle id)
 //   4. a car leaving the loop section ends a "round": plan + commit a refill if ring 0 has holes
-//   5. outcome (win as soon as the board is clear; fail only when everything is at rest)
+//   5. outcome (win as soon as the board is clear; deadlock fail only when everything is at
+//      rest; a hearts fail happens at once, when the last heart is lost in step 1)
 #include <vector>
 
 #include "core/board/RefillPlanner.h"
@@ -85,6 +86,7 @@ private:
     void refillIfNeeded();
     void release(Vehicle& v);
     void evaluateOutcome();
+    void bumpBlocked(Vehicle& v, const std::vector<VehicleId>& blockers);
     void emit(EventType t, VehicleId v = kInvalidId, int a = 0, int b = 0, int c = 0, double time = 0.0);
     float len(const Vehicle& v) const { return world_.carLength(v.size); }
 

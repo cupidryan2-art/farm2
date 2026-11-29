@@ -48,7 +48,7 @@ std::optional<Command> commandFromJson(const json& j) {
 
 json saveSnapshot(const GameModel& m) {
     json j;
-    j["version"] = 1;
+    j["version"] = 2;  // 2: hearts, failCause, per-car bumpUntil
     j["level"] = m.levelId;
     j["tick"] = m.tick;
     const auto rs = m.rng.state();
@@ -78,11 +78,13 @@ json saveSnapshot(const GameModel& m) {
                                  {"route", static_cast<int>(v.route)}, {"stall", v.stall}, {"lotPose", carJson(v.lotPose)},
                                  {"s", v.s}, {"laps", v.laps}, {"waiting", v.waiting},
                                  {"holdUntil", v.holdUntil}, {"requestTick", v.requestTick},
-                                 {"liftFrom", {v.liftFrom.x, v.liftFrom.y}}});
+                                 {"liftFrom", {v.liftFrom.x, v.liftFrom.y}}, {"bumpUntil", v.bumpUntil}});
     j["zoneHolder"] = m.zoneHolder;
     j["slots"] = {{"capacity", m.slots.capacity()}, {"stalls", m.slots.stalls()}};
     j["stash"] = m.stash;
     j["outcome"] = static_cast<int>(m.outcome);
+    j["failCause"] = nameOf(m.failCause);
+    j["hearts"] = m.hearts;
     j["reviveUsed"] = m.reviveUsed;
     j["peakQuota"] = m.peakQuota;
     j["pending"] = json::array();
@@ -127,6 +129,7 @@ bool loadSnapshot(const json& j, GameModel& out, std::string* error) {
             v.waiting = vj.at("waiting").get<bool>();
             v.holdUntil = vj.value("holdUntil", 0.f);
             v.requestTick = vj.value("requestTick", Tick{-1});
+            v.bumpUntil = vj.value("bumpUntil", Tick{-1});
             if (vj.contains("liftFrom")) v.liftFrom = {vj["liftFrom"][0].get<float>(), vj["liftFrom"][1].get<float>()};
             m.vehicles.push_back(v);
         }
@@ -136,6 +139,11 @@ bool loadSnapshot(const json& j, GameModel& out, std::string* error) {
         m.stash = j.at("stash").get<VehicleId>();
         m.outcome = static_cast<Outcome>(j.at("outcome").get<int>());
         m.reviveUsed = j.at("reviveUsed").get<bool>();
+        m.hearts = j.value("hearts", 3);  // version 1 saves predate the hearts rule
+        const std::string fc = j.value("failCause", std::string("None"));
+        m.failCause = m.outcome == Outcome::Fail ? FailCause::Deadlock : FailCause::None;  // v1: only deadlocks
+        for (int i = 0; i <= static_cast<int>(FailCause::Hearts); ++i)
+            if (fc == nameOf(static_cast<FailCause>(i)) && j.contains("failCause")) m.failCause = static_cast<FailCause>(i);
         m.peakQuota = j.at("peakQuota").get<int>();
         for (const auto& c : j.at("pending")) {
             auto cmd = commandFromJson(c);
@@ -160,11 +168,12 @@ uint64_t stateHash(const GameModel& m) {
     for (const auto& v : m.vehicles)
         h.add(v.id).add(v.color).add(v.load).add(static_cast<int>(v.state)).add(static_cast<int>(v.route)).add(v.stall)
             .add(bits(v.s)).add(v.laps).add(v.waiting).add(bits(v.holdUntil)).add(v.requestTick)
-            .add(bits(v.liftFrom.x)).add(bits(v.liftFrom.y));
+            .add(bits(v.liftFrom.x)).add(bits(v.liftFrom.y)).add(v.bumpUntil);
     for (VehicleId z : m.zoneHolder) h.add(z);
     h.add(m.slots.capacity());
     for (VehicleId s : m.slots.stalls()) h.add(s);
-    h.add(m.stash).add(static_cast<int>(m.outcome)).add(m.reviveUsed).add(m.peakQuota);
+    h.add(m.stash).add(static_cast<int>(m.outcome)).add(static_cast<int>(m.failCause)).add(m.hearts).add(m.reviveUsed)
+        .add(m.peakQuota);
     for (const auto& c : m.pending) h.add(c.tick).add(static_cast<int>(c.type)).add(c.target);
     return h.value();
 }

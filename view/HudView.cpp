@@ -44,6 +44,103 @@ void HudView::drawTopBar(bool pausePressed) {
     const Rectangle face = drawButton3D(pauseRect(), 22, kBtnCream, pausePressed ? 1.f : 0.f);
     DrawRectangleRounded({face.x + face.width * 0.32f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
     DrawRectangleRounded({face.x + face.width * 0.56f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
+    drawHearts();
+}
+
+// ---------------------------------------------------------------------------------------------
+// hearts
+
+namespace {
+constexpr float kPi = 3.14159265f;
+constexpr float kHeartSize = 58.f, kHeartPitch = 72.f;
+const char* kHeartTex = "ui/icon_heart.png";
+} // namespace
+
+Vector2 HudView::heartCenter(int i) const {
+    const float y = c_.layout().topBarY + c_.layout().topBarH / 2;
+    return {1040.f - kHeartPitch * static_cast<float>(c_.world.level.hearts - 1 - i) - kHeartSize / 2 + 6.f, y};
+}
+
+void HudView::onHeartLost(double tick, int index, Vec2f carPos) { lost_.push_back({tick, index, carPos}); }
+void HudView::onHeartsRestored(double tick) {
+    restoredAt_ = tick;
+    lost_.clear();
+}
+
+Vec2f HudView::shake() const {
+    if (lost_.empty()) return {};
+    const float t = static_cast<float>((c_.renderTick - lost_.back().start) / c_.timing.ticks(c_.timing.shakeSeconds));
+    if (t < 0.f || t >= 1.f) return {};
+    const float a = c_.timing.shakePixels * (1.f - t) * (1.f - t);
+    return {a * std::sin(t * 55.f), a * 0.6f * std::cos(t * 43.f)};
+}
+
+void HudView::drawHearts() {
+    const int max = c_.world.level.hearts;
+    const Texture2D& tex = c_.res.texture(kHeartTex);
+    const float base = kHeartSize / static_cast<float>(std::max(tex.width, tex.height));
+    // tray behind the hearts
+    const Vector2 first = heartCenter(0), last = heartCenter(max - 1);
+    const Rectangle tray{first.x - 46, c_.layout().topBarY, last.x - first.x + 92, c_.layout().topBarH};
+    DrawRectangleRounded({tray.x, tray.y + 6, tray.width, tray.height}, 0.9f, 12, {200, 170, 120, 160});
+    DrawRectangleRounded(tray, 0.9f, 12, {255, 248, 232, 245});
+    DrawRectangleRoundedLinesEx(tray, 0.9f, 12, 3.f, {226, 196, 150, 255});
+    const double now = c_.renderTick;
+    const double shatter = c_.timing.ticks(c_.timing.heartShatterSeconds);
+    for (int i = 0; i < max; ++i) {
+        const Vector2 c = heartCenter(i);
+        if (i < c_.model.hearts) {
+            // revive: the hearts pop back in one after another
+            const float k = clamp01(static_cast<float>((now - restoredAt_ - 6.0 * i) / 18.0));
+            const float s = k >= 1.f ? 1.f : easeOutBack(k);
+            if (s > 0.01f) drawSpriteScaled(tex, c, base * s);
+            continue;
+        }
+        drawSpriteScaled(tex, c, base * 0.92f, 0.f, {120, 90, 70, 70});  // empty socket
+        for (const LostHeart& l : lost_) {
+            if (l.index != i) continue;
+            const float t = static_cast<float>((now - l.start) / shatter);
+            if (t < 0.f || t >= 1.f) continue;
+            if (t < 0.18f) {  // swell and flash white
+                const float k = t / 0.18f;
+                drawSpriteScaled(tex, c, base * (1.f + 0.35f * std::sin(k * kPi * 0.5f)));
+                drawSpriteScaled(tex, c, base * (1.f + 0.35f * std::sin(k * kPi * 0.5f)), 0.f, withAlpha(WHITE, 0.7f * k));
+                continue;
+            }
+            // two halves break apart and fall; small shards fly out
+            const float k = (t - 0.18f) / 0.82f, fade = 1.f - clamp01((k - 0.4f) / 0.6f);
+            const float w = static_cast<float>(tex.width), h = static_cast<float>(tex.height), sc = base * 1.1f;
+            for (int side = 0; side < 2; ++side) {
+                const float dir = side == 0 ? -1.f : 1.f;
+                const Rectangle src{side == 0 ? 0.f : w / 2, 0, w / 2, h};
+                const Vector2 at{c.x + dir * (6.f + 46.f * k), c.y + 8.f * k + 150.f * k * k};
+                const Rectangle dst{at.x, at.y, w / 2 * sc, h * sc};
+                const Vector2 origin{side == 0 ? w / 2 * sc : 0.f, h * sc * 0.5f};
+                DrawTexturePro(tex, src, dst, origin, dir * 50.f * k, withAlpha(WHITE, fade));
+            }
+            for (int j = 0; j < 7; ++j) {
+                const float ang = -kPi * 0.9f + kPi * 0.8f * static_cast<float>(j) / 6.f + 0.25f * std::sin(static_cast<float>(j) * 7.3f);
+                const float sp = 70.f + 25.f * static_cast<float>((j * 37) % 5);
+                const Vector2 q{c.x + std::cos(ang) * sp * k, c.y + std::sin(ang) * sp * k + 120.f * k * k};
+                DrawPoly(q, 3, 6.f + static_cast<float>(j % 3) * 2.f, 40.f * static_cast<float>(j) + 300.f * k, withAlpha({235, 40, 60, 255}, fade));
+            }
+        }
+    }
+}
+
+void HudView::drawHeartPops() {
+    const Texture2D& tex = c_.res.texture(kHeartTex);
+    const double dur = c_.timing.ticks(c_.timing.heartPopSeconds);
+    for (const LostHeart& l : lost_) {
+        const float t = static_cast<float>((c_.renderTick - l.start) / dur);
+        if (t < 0.f || t >= 1.f) continue;
+        const float rise = easeOutCubic(t) * 90.f, a = 1.f - clamp01((t - 0.55f) / 0.45f);
+        const float pop = t < 0.2f ? easeOutBack(t / 0.2f) : 1.f;
+        const Vector2 at{l.car.x - 22.f, l.car.y - 40.f - rise};
+        drawSpriteScaled(tex, at, 46.f / static_cast<float>(std::max(tex.width, tex.height)) * pop, 0.f, withAlpha(WHITE, a));
+        drawTextOutlined(c_.poetsen(), "-1", {at.x + 46.f, at.y + 2.f}, 50.f * pop, 1, withAlpha({255, 80, 90, 255}, a),
+                         withAlpha(WHITE, a), 4.f);
+    }
 }
 
 Rectangle HudView::propRect(int i) const {
@@ -159,6 +256,14 @@ std::vector<PanelButton> HudView::resultButtons() const {
         } else {
             b.push_back({{540 - w / 2, y, w, h}, c_.str("retry"), SceneRequest::Retry, 0, {}});
         }
+    } else if (c_.model.failCause == FailCause::Hearts) {
+        // hearts fail: only the revive (all hearts back) or a retry; props cannot rescue it
+        float y = 1040;
+        if (!c_.model.reviveUsed) {
+            b.push_back({{200, y, 680, 112}, c_.str("revive_hearts_btn"), SceneRequest::Revive, 0, {}});
+            y += 140;
+        }
+        b.push_back({{375, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}});
     } else {
         float y = 1040;
         if (!c_.model.reviveUsed && c_.model.slots.capacity() < c_.model.slots.maxCapacity()) {
@@ -211,7 +316,8 @@ void HudView::drawResult(int pressedButton) {
     rlTranslatef(-540.f, -900.f, 0.f);
 
     const float top = 620.f, bottom = win ? 1200.f : 1340.f;
-    drawPanelFrame(top, bottom, c_.str(win ? "win_title" : "fail_title"), win ? kBtnGreen : kBtnOrange,
+    const bool hearts = !win && c_.model.failCause == FailCause::Hearts;
+    drawPanelFrame(top, bottom, c_.str(win ? "win_title" : hearts ? "fail_hearts_title" : "fail_title"), win ? kBtnGreen : kBtnOrange,
                    win ? Color{40, 110, 30, 255} : Color{150, 60, 20, 255});
 
     if (win) {
@@ -222,7 +328,7 @@ void HudView::drawResult(int pressedButton) {
         drawStatCard({200, 790, 320, 200}, c_.str("time_used"), time, {255, 196, 60, 255});
         drawStatCard({560, 790, 320, 200}, c_.str("props_used"), std::to_string(propsUsed_), {120, 200, 255, 255});
     } else {
-        std::string desc = c_.str("fail_desc");
+        std::string desc = c_.str(hearts ? "fail_hearts_desc" : "fail_desc");
         const auto comma = desc.find("，");
         const std::string l1 = comma == std::string::npos ? desc : desc.substr(0, comma + 3);
         const std::string l2 = comma == std::string::npos ? "" : desc.substr(comma + 3);
@@ -230,7 +336,8 @@ void HudView::drawResult(int pressedButton) {
         if (!l2.empty()) drawTextCentered(c_.zh(), l2.c_str(), {540, 766}, 40, 2, kInk);
         drawStatCard({330, 800, 420, 170}, c_.str("fruits_left"), std::to_string(c_.model.board.remaining()),
                      {255, 140, 70, 255});
-        drawTextCentered(c_.zh(), c_.str("fail_props_hint").c_str(), {540, 1004}, 36, 2, {150, 110, 70, 255});
+        drawTextCentered(c_.zh(), c_.str(hearts ? "revive_once_hint" : "fail_props_hint").c_str(), {540, 1004}, 36, 2,
+                         {150, 110, 70, 255});
     }
     drawButtons(resultButtons(), pressedButton);
     rlPopMatrix();

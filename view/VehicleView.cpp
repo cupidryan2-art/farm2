@@ -36,7 +36,7 @@ void VehicleView::onEvent(const GameEvent& e) {
     if (e.type == EventType::StashChanged && e.a >= 0) {
         // the claw takes the car from where it was parked (its previous pose)
         transfers_.push_back({e.a, prev_[static_cast<size_t>(e.a)], static_cast<double>(e.tick)});
-    } else if (e.type == EventType::Bumped) {
+    } else if (e.type == EventType::Bumped && e.c == 0) {  // c = 1: still bouncing, keep that bounce
         // drive towards the blocker, hit it, spring back (state unchanged)
         const Vec2f a = current(e.vehicle).pos, b = current(e.a).pos;
         kicks_.push_back({e.vehicle, static_cast<double>(e.tick), (b - a).normalized()});

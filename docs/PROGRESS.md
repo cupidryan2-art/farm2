@@ -1,6 +1,6 @@
 # 进度记录
 
-> 更新于 2026-11-29（A 组修复完成，道具接入，2b 打磨进行中）。另请阅读 `docs/DECISIONS.md`（决策记录，长期维护，规则见 CLAUDE.md）。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
+> 更新于 2026-11-29（Phase 4 第 0 步爱心制完成，下一步第 1 步难度上调）。另请阅读 `docs/DECISIONS.md`（决策记录，长期维护，规则见 CLAUDE.md）。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
 
 ## 1. 已完成
 
@@ -214,7 +214,7 @@
 
 用户的 Phase 4 简报分 8 步：0 爱心制、1 难度上调、2 图标接入、3 去"半成品感"、4 音效、5 录制管线、6 视频素材与文档、7 代码走读。每步完成后汇报。下面是第 0–1 步的执行计划，用户已确认：四个边界情况全部按 AI 推荐执行，第 1 步计划同意，接受 L2 随之改变。
 
-### 第 0 步：爱心制（新决策，写入 DECISIONS.md）
+### 第 0 步：爱心制 ✅（D27，已完成，见下方"第 0 步结果"）
 - **提出者**：用户提出"点错车要付出代价、需看广告复活"；AI 建议改为爱心制。
 - **core 规则**（`core/`，不引入 raylib）：
   - `GameModel` 增加 `hearts`（每关 3 颗）和 `failCause`（`Deadlock` / `Hearts`），二者都写进存档、回放和状态哈希；
@@ -252,6 +252,14 @@
   - 全部 ctest 通过。
 - **文档**：更新 RULES.md 4.3 的表格；DECISIONS.md 新增一条。
 - **影响**：L2 的停车场会改变，用户已确认接受。
+
+### 第 0 步结果（2026-11-29）
+- core：`GameModel::hearts / failCause`、`Vehicle::bumpUntil`、事件 `HeartLost`、`Bumped` 带"扣了 / 连点"标记；`RuleEngine::bumpBlocked`；`GameModel::propsAllowed()`（爱心失败不能用道具解围）；复活按失败原因恢复爱心或 +1 名额；存档 version 2。
+- 宿主：FakeGameHost 的复活改走模拟广告弹窗（与"+"共用，文案不同）。
+- 表现层：顶栏 3 颗爱心（`assets/ui/icon_heart.png`，`tools/process_icons.py` 生成）、碎裂动画、被点车上方"-1"、震屏（只在表现层）、爱心版失败面板、L1 引导第三步、所有车按下反馈一致。
+- 测试：`tests/test_hearts.cpp` 9 个用例；ctest `gamescene_fails_hearts_L1`；`--expect fail-hearts|fail-deadlock`。ctest 16/16 通过。
+- monkey 改为 85% 点能开出的车、15% 任意车，否则每局几秒就因爱心输掉，测不到后期。
+- 误点率实测见 RULES.md 4.3（P = 0 时与原值逐局相同）。
 
 ### 之后（第 2–7 步，每步完成后汇报）
 - 第 2 步图标：用户补充的要求——

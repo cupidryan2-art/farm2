@@ -14,7 +14,8 @@
 //     TICK  N (after N logic ticks) | end (when the outcome is decided) | end+K (K ticks later)
 //   --via-taps      play TapLotCar / TapStallCar commands as clicks on the car's current
 //                   on-screen position (exercises hit testing + GameController like a player)
-//   --expect win|fail   exit code 1 unless the run reaches this outcome (ctest)
+//   --expect win|fail|fail-hearts|fail-deadlock
+//                       exit code 1 unless the run reaches this outcome (and fail cause) (ctest)
 //   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
 //   --monkey SECONDS    soak test: SECONDS of game time (60 ticks each, one rendered frame per
@@ -208,12 +209,15 @@ bool writeJsonFile(const std::string& path, const nlohmann::json& j) {
     return static_cast<bool>(out);
 }
 
-// The simulated "+" ad dialog of the FakeGameHost (app side: the game only sees the answer).
+// The simulated ad dialog of the FakeGameHost ("+" and revive; app side: the game only sees
+// the answer).
 struct AdDialog {
     double openedAt = -1;
     int pressed = -1;  // 0 confirm, 1 cancel
     static Rectangle button(int i) { return {i == 0 ? 556.f : 204.f, 1050.f, 320.f, 108.f}; }
-    void draw(ResourceManager& res, const nlohmann::json& strings, double now) {
+    void draw(ResourceManager& res, const nlohmann::json& strings, double now, bool revive) {
+        const char* title = revive ? "revive_ad_title" : "extra_slot_title";
+        const char* desc = revive ? "revive_ad_desc" : "extra_slot_desc";
         if (openedAt < 0) openedAt = now;
         const float t = static_cast<float>(std::min(1.0, (now - openedAt) / 0.3));
         const Font& zh = res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64);
@@ -228,11 +232,11 @@ struct AdDialog {
         DrawRectangleRounded({panel.x - 8, panel.y - 8, panel.width + 16, panel.height + 16}, 0.13f, 16, {226, 186, 120, 255});
         DrawRectangleRounded(panel, 0.12f, 16, {255, 248, 232, 255});
         drawButton3D({250, 650, 580, 104}, 40, kBtnBlue);
-        drawTextOutlined(zh, strings.value("extra_slot_title", "").c_str(), {540, 700}, 56, 6, WHITE, {40, 80, 150, 255}, 4.f);
+        drawTextOutlined(zh, strings.value(title, "").c_str(), {540, 700}, 56, 6, WHITE, {40, 80, 150, 255}, 4.f);
         // a "video" placeholder
         DrawRectangleRounded({330, 800, 420, 170}, 0.15f, 10, {60, 60, 70, 255});
         DrawTriangle({520, 845}, {520, 925}, {585, 885}, {255, 255, 255, 220});
-        drawTextCentered(zh, strings.value("extra_slot_desc", "").c_str(), {540, 1010}, 36, 2, {110, 72, 40, 255});
+        drawTextCentered(zh, strings.value(desc, "").c_str(), {540, 1010}, 36, 2, {110, 72, 40, 255});
         for (int i = 0; i < 2; ++i) {
             const Rectangle f = drawButton3D(button(i), 34, i == 0 ? kBtnGreen : kBtnCream, pressed == i ? 1.f : 0.f);
             const std::string label = strings.value(i == 0 ? "confirm" : "cancel", "");
@@ -273,7 +277,7 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
         scene.onEvent([](const GameEvent& e) {
             static const char* names[] = {"Dispatched", "Bumped", "SlotsFull", "NotWaiting", "StateChanged", "Merged",
                                           "FruitCollected", "RefillCommitted", "QuotaChanged", "Gone", "StashChanged",
-                                          "LotShuffled", "OutcomeChanged"};
+                                          "LotShuffled", "OutcomeChanged", "HeartLost"};
             if (e.type != EventType::StateChanged && e.type != EventType::QuotaChanged)
                 std::printf("event %lld %s car %d a %d\n", static_cast<long long>(e.tick), names[static_cast<int>(e.type)],
                             e.vehicle, e.a);
@@ -377,9 +381,13 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
     }
     if (!a.expect.empty()) {
         const Outcome want = a.expect == "win" ? Outcome::Win : Outcome::Fail;
-        if (scene.model().outcome != want) {
-            std::fprintf(stderr, "expected outcome %s, got %s\n", a.expect.c_str(),
-                         scene.model().outcome == Outcome::Playing ? "none" : (scene.model().outcome == Outcome::Win ? "win" : "fail"));
+        const GameModel& m = scene.model();
+        const bool causeOk = a.expect == "fail-hearts"     ? m.failCause == FailCause::Hearts
+                             : a.expect == "fail-deadlock" ? m.failCause == FailCause::Deadlock
+                                                           : true;
+        if (m.outcome != want || !causeOk) {
+            std::fprintf(stderr, "expected outcome %s, got %s (fail cause %s)\n", a.expect.c_str(),
+                         m.outcome == Outcome::Playing ? "none" : (m.outcome == Outcome::Win ? "win" : "fail"), nameOf(m.failCause));
             return 1;
         }
     }
@@ -520,9 +528,13 @@ int main(int argc, char** argv) {
                 next = t + 20 + rng.below(40);
                 const uint32_t r = rng.below(100);
                 if (r < 70) {  // tap a car that can be tapped (lot, stall, stash)
+                    // mostly cars that can leave; ~15% of the taps may hit a blocked lot car (hearts
+                    // rule), so games last long enough to soak the later game too
+                    const bool anyCar = rng.below(100) < 15;
                     std::vector<VehicleId> cand;
                     for (const auto& v : m.vehicles)
-                        if (v.state == VehicleState::InParking || v.state == VehicleState::Parked || v.state == VehicleState::Stashed)
+                        if ((v.state == VehicleState::InParking && (anyCar || m.lot.canExit(v.id))) ||
+                            v.state == VehicleState::Parked || v.state == VehicleState::Stashed)
                             cand.push_back(v.id);
                     if (!cand.empty()) scene->tapVehicleOnScreen(cand[rng.below(static_cast<uint32_t>(cand.size()))]);
                 } else if (r < 82) {  // a prop, then (if it needs one) a target
@@ -613,7 +625,8 @@ int main(int argc, char** argv) {
             scene->update(GetFrameTime());
             saver.save(*scene);
             renderFrame(viewport, *scene, [&] {
-                if (host->dialogOpen()) dialog.draw(res, strings, GetTime());
+                if (host->dialogOpen())
+                    dialog.draw(res, strings, GetTime(), host->dialogKind() == app::FakeGameHost::Ad::Revive);
             });
         }
         saver.save(*scene, !scene->recording().commands.empty());

@@ -32,6 +32,7 @@ struct Vehicle {
     float holdUntil = 0.f;              // keep the zones of [s, holdUntil] (whole reversing manoeuvre)
     Tick requestTick = -1;              // since when it waits for zones (-1: not waiting)
     Vec2f liftFrom;                     // start of a Lift route (UFO: its lot spot; stash: the island)
+    Tick bumpUntil = -1;                // a blocked tap's bounce runs until this tick (hearts rule)
 
     bool full() const { return load >= capacity; }
     bool moving() const {
@@ -50,10 +51,18 @@ struct GameModel {
     SlotManager slots;
     VehicleId stash = kInvalidId;
     Outcome outcome = Outcome::Playing;
-    bool reviveUsed = false;
+    FailCause failCause = FailCause::None;  // set together with outcome == Fail
+    int hearts = 3;                 // RULES.md hearts: a blocked tap costs one, 0 = fail at once
+    bool reviveUsed = false;        // one revive per game, shared by both fail causes
     std::vector<Command> pending;   // submitted, not yet applied
     int peakQuota = 0;              // statistics: most quotas held at once
     std::vector<VehicleId> zoneHolder;  // D15: per conflict zone, the car holding it (or kInvalidId)
+
+    // Props may be used while playing, and may rescue a deadlock fail (D23); a hearts fail is
+    // only undone by the revive (the player has to pay for the mistaps).
+    bool propsAllowed() const {
+        return outcome == Outcome::Playing || (outcome == Outcome::Fail && failCause == FailCause::Deadlock);
+    }
 };
 
 // Fresh game for the world's level: board from the level rings, lot from the generator.

@@ -51,7 +51,7 @@
   "prop_no_target_claw": "候车位上没有车",
   "prop_stash_full": "暂存位已有车，先点它送回",
   "prop_shuffle_none": "停车场里的车不够刷新",
-  "revive_btn": "复活：+1 车位（限 1 次）",
+  "revive_btn": "看广告复活：+1 车位",
   "fail_props_hint": "也可以使用道具",
   "use_props": "使用道具",
   "use_props_banner": "使用道具解围，点空白处返回",
@@ -62,5 +62,13 @@
   "fruits_left": "剩余水果",
   "save_game": "存档",
   "load_game": "读档",
-  "save_failed": "存档失败"
+  "save_failed": "存档失败",
+  "blocked_heart": "前方有车挡住了，扣 1 颗爱心",
+  "fail_hearts_title": "爱心用完了",
+  "fail_hearts_desc": "点到被挡住的车会扣爱心，先看清车头前方有没有车",
+  "revive_hearts_btn": "看广告复活：恢复 3 颗爱心",
+  "revive_once_hint": "每局只能复活 1 次",
+  "revive_ad_title": "复活",
+  "revive_ad_desc": "观看广告即可复活（模拟），每局限 1 次",
+  "tutorial_hearts": "注意：被挡住的车点了会扣爱心"
 }

@@ -35,6 +35,15 @@ const char* nameOf(CommandType t) {
     return "?";
 }
 
+const char* nameOf(FailCause c) {
+    switch (c) {
+        case FailCause::None: return "None";
+        case FailCause::Deadlock: return "Deadlock";
+        case FailCause::Hearts: return "Hearts";
+    }
+    return "?";
+}
+
 bool loadLogicTiming(const std::string& path, LogicTiming& out, std::string* error) {
     std::ifstream in(path);
     const auto j = in ? nlohmann::json::parse(in, nullptr, false) : nlohmann::json(nlohmann::json::value_t::discarded);
@@ -49,6 +58,7 @@ bool loadLogicTiming(const std::string& path, LogicTiming& out, std::string* err
     out.minGap = l.value("minGap", out.minGap);
     out.refillMoveTicks = l.value("refillMoveTicks", out.refillMoveTicks);
     out.refillWaveGapTicks = l.value("refillWaveGapTicks", out.refillWaveGapTicks);
+    out.bumpTicks = l.value("bumpTicks", out.bumpTicks);
     return true;
 }
 

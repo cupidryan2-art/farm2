@@ -1,6 +1,7 @@
 #include "view/GameScene.h"
 
 #include <raylib.h>
+#include <rlgl.h>
 
 #include <cmath>
 #include <cstdio>
@@ -39,9 +40,11 @@ struct GameScene::Impl {
     std::string requestedLevel;
     std::deque<GameEvent> recent;  // F1: the latest contact / traffic events
     // L1 tutorial: 0 = point at a useful car until the first dispatch, 1 = "cars collect the same
-    // color" until the first fruit is collected + 2 s, 2 = done
-    int tutorial = 2;
+    // color" until the first fruit is collected + 2 s, 2 = "a blocked car costs a heart" for 3 s,
+    // 3 = done
+    int tutorial = 3;
     double tutorialUntil = -1.0;
+    int heartsShown = 0;  // hearts at the last event (a revive that raises it plays the refill)
     VehicleId tutorialCar() const {  // a lot car that can leave now and collects on the inner ring
         if (!model.slots.hasFree()) return kInvalidId;
         for (const auto& pc : model.lot.cars())
@@ -65,7 +68,9 @@ struct GameScene::Impl {
             if (h.canUse(ctl->rules(), v.id)) return true;
         return false;
     }
-    bool propsLive() const { return model.outcome == Outcome::Playing || (model.outcome == Outcome::Fail && hud->hidden()); }
+    bool propsLive() const {
+        return model.outcome == Outcome::Playing || (model.outcome == Outcome::Fail && model.propsAllowed() && hud->hidden());
+    }
     std::array<PropUi, 3> propStates() const {
         std::array<PropUi, 3> st{};
         for (int i = 0; i < 3; ++i) {
@@ -238,6 +243,9 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
         if (d.tutorial == 0 && e.type == EventType::Dispatched) d.tutorial = 1;
         if (d.tutorial == 1 && e.type == EventType::FruitCollected && d.tutorialUntil < 0)
             d.tutorialUntil = static_cast<double>(e.tick) + 2.0 * kTicksPerSecond;
+        if (e.type == EventType::HeartLost) d.hud->onHeartLost(static_cast<double>(e.tick), e.a, d.vehicles->pose(e.vehicle).pos);
+        if (e.type == EventType::OutcomeChanged && d.model.hearts > d.heartsShown) d.hud->onHeartsRestored(static_cast<double>(e.tick));
+        d.heartsShown = d.model.hearts;
         if (e.type == EventType::FruitCollected || e.type == EventType::Bumped || e.type == EventType::Merged ||
             e.type == EventType::Gone || e.type == EventType::RefillCommitted) {
             d.recent.push_front(e);
@@ -256,6 +264,7 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
         levels.push_back({"L" + std::to_string(i), lj.is_discarded() ? std::string() : lj.value("name", std::string())});
     }
     d.hud->setLevels(std::move(levels));
+    d.heartsShown = d.model.hearts;
     if (levelId == "L1") d.tutorial = 0;
     return s;
 }
@@ -291,6 +300,14 @@ void GameScene::setAlpha(float alpha) {
 
 void GameScene::draw() {
     Impl& d = *d_;
+    // a lost heart shakes the field (view only); the unshaken ground fills the edges
+    const Vec2f shake = d.hud->shake();
+    const bool shaking = shake.lengthSq() > 0.f;
+    if (shaking) {
+        d.board->drawGround();
+        rlPushMatrix();
+        rlTranslatef(shake.x, shake.y, 0.f);
+    }
     d.board->drawGround();
     d.board->drawTrack();
     d.board->drawFruits();
@@ -298,6 +315,8 @@ void GameScene::draw() {
     d.vehicles->draw();
     d.fx->drawFlights();
     d.fx->drawBursts();
+    d.hud->drawHeartPops();
+    if (shaking) rlPopMatrix();
     d.hud->setPropsUsed(d.propsUsed);
     if (d.select >= 0) {  // prop target selection: everything dimmed but the valid targets
         const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(d.ctx->renderTick) * 0.18f);
@@ -308,8 +327,12 @@ void GameScene::draw() {
                           pulse);
     } else if (d.model.outcome == Outcome::Fail && d.hud->hidden()) {
         d.hud->drawBanner(d.ctx->str("use_props_banner"), 0.f);
-    } else if (d.tutorial < 2 && d.model.outcome == Outcome::Playing) {  // L1 tutorial
-        if (d.tutorial == 1 && d.tutorialUntil >= 0 && d.ctx->renderTick > d.tutorialUntil) d.tutorial = 2;
+    } else if (d.tutorial < 3 && d.model.outcome == Outcome::Playing) {  // L1 tutorial
+        if (d.tutorial == 1 && d.tutorialUntil >= 0 && d.ctx->renderTick > d.tutorialUntil) {
+            d.tutorial = 2;
+            d.tutorialUntil = d.ctx->renderTick + 3.0 * kTicksPerSecond;
+        }
+        if (d.tutorial == 2 && d.ctx->renderTick > d.tutorialUntil) d.tutorial = 3;
         const float t = static_cast<float>(d.ctx->renderTick);
         if (d.tutorial == 0) {
             if (const VehicleId v = d.tutorialCar(); v != kInvalidId) {
@@ -318,6 +341,8 @@ void GameScene::draw() {
             }
         } else if (d.tutorial == 1) {
             d.hud->drawBanner(d.ctx->str("tutorial_collect"), 0.f);
+        } else if (d.tutorial == 2) {
+            d.hud->drawBanner(d.ctx->str("tutorial_hearts"), 0.5f + 0.5f * std::sin(t * 0.1f));
         }
     }
     d.fx->drawToasts();
@@ -360,8 +385,9 @@ void GameScene::tap(Vec2f p) {
         return;
     }
     if (const VehicleId v = d.vehicles->hit(p); v != kInvalidId) {
-        const Vehicle& car = d.model.vehicles[static_cast<size_t>(v)];
-        if (car.state != VehicleState::InParking || d.model.lot.canExit(v)) d.vehicles->press(v);  // blocked: it bumps instead
+        // the same press for every car: the lot does not reveal which cars can leave (a blocked
+        // one bounces off its blocker a tick later and costs a heart)
+        d.vehicles->press(v);
         d.ctl->tapVehicle(v);
     }
 }
@@ -457,6 +483,8 @@ bool GameScene::loadState(const nlohmann::json& j, std::string* error) {
     d.vehicles = std::make_unique<VehicleView>(*d.ctx);
     d.fx = std::make_unique<FxView>(*d.ctx, *d.vehicles);
     d.board->clearMoves();
+    d.hud->clearFx();
+    d.heartsShown = d.model.hearts;
     d.select = -1;
     d.hud->setHidden(false);
     d.ctx->outcomeTick = d.model.outcome != Outcome::Playing ? static_cast<double>(d.model.tick) : -1.0;

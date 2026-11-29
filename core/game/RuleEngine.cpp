@@ -34,6 +34,7 @@ bool newGame(const World& w, GameModel& m, std::string* error) {
         v.capacity = carSpec(pc.size).capacity;
         v.lotPose = pc;
     }
+    m.hearts = w.level.hearts;
     m.slots = SlotManager(w.level.slots, w.layout.stallMax);
     m.zoneHolder.assign(w.net.conflictZones().size(), kInvalidId);
     return true;
@@ -233,10 +234,12 @@ void RuleEngine::apply(const Command& c) {
     const bool playing = m_.outcome == Outcome::Playing;
     // Props may also rescue a failed game (the fail panel offers them): a successful prop puts the
     // game back into play; the fail rule is evaluated again at the next rest point.
-    const bool propOk = playing || m_.outcome == Outcome::Fail;
+    // A hearts fail is not rescued by props: only the revive undoes it.
+    const bool propOk = m_.propsAllowed();
     auto rescue = [&]() {
         if (m_.outcome != Outcome::Fail) return;
         m_.outcome = Outcome::Playing;
+        m_.failCause = FailCause::None;
         emit(EventType::OutcomeChanged, kInvalidId, static_cast<int>(m_.outcome));
     };
     switch (c.type) {
@@ -244,7 +247,7 @@ void RuleEngine::apply(const Command& c) {
             Vehicle* v = vehicle(c.target);
             if (!playing || !v || v->state != VehicleState::InParking) { emit(EventType::NotWaiting, c.target); return; }
             const auto blockers = m_.lot.blockers(v->id);
-            if (!blockers.empty()) { emit(EventType::Bumped, v->id, blockers.front()); return; }  // state unchanged
+            if (!blockers.empty()) { bumpBlocked(*v, blockers); return; }  // checked before the quota
             if (!m_.slots.hasFree()) { emit(EventType::SlotsFull, v->id); return; }
             v->stall = m_.slots.reserve(v->id);  // quota taken now, bound to a stall
             // D15: the car stays in the lot grid until its body has left its own spot, so the
@@ -279,11 +282,17 @@ void RuleEngine::apply(const Command& c) {
             if (m_.slots.expand()) emit(EventType::QuotaChanged, kInvalidId, m_.slots.used(), m_.slots.capacity());
             break;
         case CommandType::Revive:
+            // one revive per game for either fail cause: hearts -> all hearts back, deadlock -> +1 slot
             if (m_.outcome != Outcome::Fail || m_.reviveUsed) return;
             m_.reviveUsed = true;
-            m_.slots.expand();
+            if (m_.failCause == FailCause::Hearts) {
+                m_.hearts = world_.level.hearts;
+            } else {
+                m_.slots.expand();
+                emit(EventType::QuotaChanged, kInvalidId, m_.slots.used(), m_.slots.capacity());
+            }
             m_.outcome = Outcome::Playing;
-            emit(EventType::QuotaChanged, kInvalidId, m_.slots.used(), m_.slots.capacity());
+            m_.failCause = FailCause::None;
             emit(EventType::OutcomeChanged, kInvalidId, static_cast<int>(m_.outcome));
             break;
         case CommandType::PropUfo: {
@@ -622,6 +631,33 @@ bool RuleEngine::deadlocked() const {
     return !lotCanGo && !waitingUseful;
 }
 
+void RuleEngine::bumpBlocked(Vehicle& v, const std::vector<VehicleId>& blockers) {
+    // RULES.md hearts rule. The car bounces off its blocker and stays parked. The tap costs a
+    // heart unless (a) the car is still bouncing from an earlier tap (one heart per bounce), or
+    // (b) every blocker is a dispatched car still pulling out of its spot (D22): the way is
+    // about to clear, so the player did read the lot correctly.
+    const bool repeat = m_.tick < v.bumpUntil;
+    const bool realBlocker = std::any_of(blockers.begin(), blockers.end(), [&](VehicleId b) {
+        return m_.vehicles[static_cast<size_t>(b)].state == VehicleState::InParking;
+    });
+    const bool costs = !repeat && realBlocker;
+    if (!repeat) v.bumpUntil = m_.tick + world_.timing.bumpTicks;
+    // the view drives toward a parked blocker if there is one
+    VehicleId shown = blockers.front();
+    for (VehicleId b : blockers)
+        if (m_.vehicles[static_cast<size_t>(b)].state == VehicleState::InParking) { shown = b; break; }
+    emit(EventType::Bumped, v.id, shown, costs ? 1 : 0, repeat ? 1 : 0);
+    if (!costs) return;
+    FARM_ASSERT(m_.hearts > 0, "a heart is lost only while some are left");
+    --m_.hearts;
+    emit(EventType::HeartLost, v.id, m_.hearts, shown);
+    if (m_.hearts == 0) {  // at once, unlike the deadlock (cars already driving keep driving)
+        m_.outcome = Outcome::Fail;
+        m_.failCause = FailCause::Hearts;
+        emit(EventType::OutcomeChanged, kInvalidId, static_cast<int>(m_.outcome), static_cast<int>(m_.failCause));
+    }
+}
+
 void RuleEngine::evaluateOutcome() {
     if (m_.outcome != Outcome::Playing) return;
     if (m_.board.cleared()) {
@@ -631,7 +667,8 @@ void RuleEngine::evaluateOutcome() {
     }
     if (quiescent() && deadlocked()) {
         m_.outcome = Outcome::Fail;
-        emit(EventType::OutcomeChanged, kInvalidId, static_cast<int>(m_.outcome));
+        m_.failCause = FailCause::Deadlock;
+        emit(EventType::OutcomeChanged, kInvalidId, static_cast<int>(m_.outcome), static_cast<int>(m_.failCause));
     }
 }
 

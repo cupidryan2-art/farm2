@@ -4,6 +4,8 @@
 //   farm_sim --all --solve
 //   farm_sim --bake-lot L1 [--bake-lot L2]   regenerate assets/levels/<id>.lot.json
 //   farm_sim --level L1 --random 1000         policy failure rates: uniform, greedy, heuristic (D18)
+//            [--policy heuristic+1] [--mistap 0,0.05,0.1,0.2]
+//                                             only one policy; mistap rates (hearts rule, see below)
 //
 // Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
 // Solve: shortest solution in player actions (see Solver.h), difficulty metrics:
@@ -41,6 +43,8 @@ struct Args {
     std::string replayOut;
     std::vector<std::string> bake;
     int randomGames = 0;
+    std::vector<double> mistaps{0.0};  // probabilities of a mistap before each action
+    std::string policy;                // "" = all four
 };
 
 // D18 policies, acting at every rest point, no props, no revive. Ties are broken at random,
@@ -56,6 +60,9 @@ struct Args {
 //              3. otherwise any legal tap;
 //              with a one-step lookahead in every tier: a tap whose simulation ends in a stall
 //              deadlock (Fail) is skipped while another tap is left.
+// Mistaps (hearts rule): before every action, with probability P the player first taps a random
+// blocked lot car (a heart is lost; the 3rd one fails the game). They use their own random
+// stream, so P = 0 plays exactly the same games as before the hearts rule. No revive.
 // Returns the outcome (Playing = gave up after 400 actions).
 //   heuristic+1: the heuristic that may also tap "+" (one extra quota, an ad in the real game)
 //              once, when it is stuck (every tap would end in Fail), as in the user's L2 playtest.
@@ -91,12 +98,25 @@ void play(const World& w, GameModel& m, const Command& c) {
 }
 
 Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, Policy policy, int* actionsOut,
-                   Replay* record = nullptr) {
+                   Replay* record = nullptr, double mistap = 0.0, FailCause* causeOut = nullptr) {
     GameModel m = start;
-    Rng rng(seed);
+    Rng rng(seed), mis(seed ^ 0xB4D7A9ull);
     int actions = 0, plusLeft = 1;
     RuleEngine(w, m).runUntilQuiet(60 * 60);
     while (m.outcome == Outcome::Playing && actions < 400) {
+        if (mistap > 0.0 && static_cast<double>(mis.below(1000000)) < mistap * 1e6) {
+            std::vector<VehicleId> blocked;
+            for (const auto& pc : m.lot.cars())
+                if (!m.lot.canExit(pc.id)) blocked.push_back(pc.id);
+            if (!blocked.empty()) {
+                const Command c{m.tick, CommandType::TapLotCar, blocked[mis.below(static_cast<uint32_t>(blocked.size()))]};
+                if (record) record->commands.push_back(c);
+                RuleEngine e(w, m);
+                e.submit(c);
+                e.run(w.timing.bumpTicks);  // the bounce plays out; nothing else moves at rest
+                if (m.outcome != Outcome::Playing) break;
+            }
+        }
         std::vector<Command> legal;
         if (m.slots.hasFree())
             for (const auto& pc : m.lot.cars())
@@ -190,6 +210,7 @@ Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, Policy
         ++actions;
     }
     if (actionsOut) *actionsOut = actions;
+    if (causeOut) *causeOut = m.failCause;
     return m.outcome;
 }
 
@@ -289,23 +310,39 @@ int run(const Args& a) {
         }
         for (Policy pol : {Policy::Uniform, Policy::Greedy, Policy::Heuristic, Policy::HeuristicPlus}) {
             if (a.randomGames <= 0) break;
-            int wins = 0, fails = 0, stuck = 0;
-            long long actionSum = 0;
-            for (int g = 0; g < a.randomGames; ++g) {
-                int n = 0;
-                Replay rep{id, {}};
-                const Outcome o = randomGame(*world, m, 0xD18ull * 1000003ull + static_cast<uint64_t>(g), pol, &n, &rep);
-                if (o == Outcome::Fail && fails == 0 && pol == Policy::Heuristic && !a.replayOut.empty())  // a sample
-                    std::ofstream(a.replayOut + "/" + id + "_heuristic_fail.json") << replayToJson(rep).dump(1);
-                (o == Outcome::Win ? wins : o == Outcome::Fail ? fails : stuck)++;
-                actionSum += n;
+            std::string pname = policyName(pol);
+            pname.erase(pname.find_last_not_of(' ') + 1);
+            if (!a.policy.empty() && a.policy != pname) continue;
+            for (double mistap : a.mistaps) {
+                int wins = 0, fails = 0, heartFails = 0, stuck = 0;
+                long long actionSum = 0;
+                for (int g = 0; g < a.randomGames; ++g) {
+                    int n = 0;
+                    Replay rep{id, {}};
+                    FailCause cause = FailCause::None;
+                    const Outcome o = randomGame(*world, m, 0xD18ull * 1000003ull + static_cast<uint64_t>(g), pol, &n, &rep,
+                                                 mistap, &cause);
+                    if (o == Outcome::Fail && fails == 0 && pol == Policy::Heuristic && mistap == 0.0 && !a.replayOut.empty())
+                        std::ofstream(a.replayOut + "/" + id + "_heuristic_fail.json") << replayToJson(rep).dump(1);
+                    if (o == Outcome::Fail && cause == FailCause::Hearts && heartFails == 0 && !a.replayOut.empty())
+                        std::ofstream(a.replayOut + "/" + id + "_hearts_fail.json") << replayToJson(rep).dump(1);
+                    (o == Outcome::Win ? wins : o == Outcome::Fail ? fails : stuck)++;
+                    if (o == Outcome::Fail && cause == FailCause::Hearts) ++heartFails;
+                    actionSum += n;
+                }
+                const double rate = static_cast<double>(fails) / a.randomGames;
+                char mis[48] = "";
+                if (mistap > 0.0 || a.mistaps.size() > 1) std::snprintf(mis, sizeof mis, " mistap %4.1f%%", mistap * 100.0);
+                std::printf("%s policy%s (%d games): fail %.1f%% (%d, %d of them hearts), win %d, gave up %d, avg %.1f actions\n",
+                            policyName(pol), mis, a.randomGames, rate * 100.0, fails, heartFails, wins, stuck,
+                            static_cast<double>(actionSum) / a.randomGames);
+                nlohmann::json r{{"games", a.randomGames}, {"failRate", rate}, {"wins", wins}, {"fails", fails},
+                                 {"heartFails", heartFails}, {"gaveUp", stuck}, {"mistap", mistap}};
+                const char* key = pol == Policy::Uniform ? "randomUniform" : pol == Policy::Greedy ? "randomGreedy"
+                                : pol == Policy::Heuristic ? "heuristic" : "heuristicPlus1";
+                if (a.mistaps.size() == 1 && mistap == 0.0) lj[key] = r;
+                else lj[key + std::string("_mistap")].push_back(r);
             }
-            const double rate = static_cast<double>(fails) / a.randomGames;
-            std::printf("%s policy (%d games): fail %.1f%% (%d), win %d, gave up %d, avg %.1f actions\n",
-                        policyName(pol), a.randomGames, rate * 100.0, fails, wins, stuck,
-                        static_cast<double>(actionSum) / a.randomGames);
-            lj[pol == Policy::Uniform ? "randomUniform" : pol == Policy::Greedy ? "randomGreedy" : pol == Policy::Heuristic ? "heuristic" : "heuristicPlus1"] = {
-                {"games", a.randomGames}, {"failRate", rate}, {"wins", wins}, {"fails", fails}, {"gaveUp", stuck}};
         }
         report.push_back(lj);
     }
@@ -330,6 +367,16 @@ int main(int argc, char** argv) {
         else if (k == "--replay-out") a.replayOut = next();
         else if (k == "--bake-lot") a.bake.push_back(next());
         else if (k == "--random") a.randomGames = std::atoi(next().c_str());
+        else if (k == "--policy") a.policy = next();
+        else if (k == "--mistap") {
+            a.mistaps.clear();
+            std::string list = next();
+            for (size_t p = 0; p <= list.size();) {
+                const size_t q = std::min(list.find(',', p), list.size());
+                a.mistaps.push_back(std::atof(list.substr(p, q - p).c_str()));
+                p = q + 1;
+            }
+        }
         else { std::fprintf(stderr, "unknown argument %s\n", k.c_str()); return 2; }
     }
     if (!a.bake.empty()) return bake(a);
