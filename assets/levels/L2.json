@@ -1,0 +1,14 @@
+{
+  "id": "L2",
+  "name": "普通",
+  "seed": 20262,
+  "slots": 5,
+  "comment": "Normal: 2-3 contiguous color segments per ring, 5 colors. Maze chains of 4-5, urgent colors buried deep. rings[k] = runs of [color, count] in travel order (left end -> clockwise -> right end); k = 0 is innermost.",
+  "rings": [
+    [["green", 6], ["yellow", 6], ["orange", 6]],
+    [["red", 6], ["purple", 6], ["green", 6]],
+    [["orange", 6], ["yellow", 6], ["red", 6]]
+  ],
+  "parking": { "minDepth": 4, "maxDepth": 5, "verticalChance": 0.35, "inwardBias": 0.6, "minUrgentDepth": 2, "maxUrgentDepth": 3, "urgentBurial": 1.0,
+               "mix": { "small": 5, "medium": 2, "large": 1 } }
+}

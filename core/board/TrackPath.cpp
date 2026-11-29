@@ -48,6 +48,24 @@ std::optional<TrackPath> TrackPath::loadCenterline(const std::string& jsonPath, 
     return path;
 }
 
+std::optional<TrackPath::Placement> TrackPath::fitPlacement(const std::string& jsonPath,
+                                                            float loopOuterDiameter, Vec2f loopCenter,
+                                                            std::string* error) {
+    std::ifstream in(jsonPath);
+    nlohmann::json j = in ? nlohmann::json::parse(in, nullptr, false) : nlohmann::json();
+    if (j.is_discarded() || !j.contains("loop")) {
+        if (error) *error = "invalid centerline json: " + jsonPath;
+        return std::nullopt;
+    }
+    const auto& l = j["loop"];
+    const float outer = l["outerEdgeRadius"]["median"].get<float>();
+    const Vec2f srcCenter{l["center"][0].get<float>(), l["center"][1].get<float>()};
+    Placement p;
+    p.scale = loopOuterDiameter / (2.f * outer);
+    p.offset = loopCenter - srcCenter * p.scale;
+    return p;
+}
+
 size_t TrackPath::segmentAt(float s) const {
     const auto it = std::upper_bound(cumulative_.begin(), cumulative_.end(), s);
     const auto idx = static_cast<size_t>(std::distance(cumulative_.begin(), it));

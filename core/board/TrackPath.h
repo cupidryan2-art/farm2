@@ -27,6 +27,15 @@ public:
     static std::optional<TrackPath> loadCenterline(const std::string& jsonPath, float scale,
                                                    Vec2f offset, std::string* error = nullptr);
 
+    // Placement used by the game (assets/layout.json "track"): the loop's outer road edge gets
+    // the given diameter and the fitted loop center lands on loopCenter.
+    struct Placement {
+        float scale = 1.f;
+        Vec2f offset;  // logical = source * scale + offset
+    };
+    static std::optional<Placement> fitPlacement(const std::string& jsonPath, float loopOuterDiameter,
+                                                 Vec2f loopCenter, std::string* error = nullptr);
+
     float length() const { return cumulative_.empty() ? 0.f : cumulative_.back(); }
     Vec2f positionAt(float s) const;   // s clamped to [0, length]
     Vec2f tangentAt(float s) const;    // unit direction of travel

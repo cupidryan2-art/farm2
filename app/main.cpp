@@ -1,7 +1,10 @@
 // Phase 0 bring-up scene: track + fruits + a car driving the extracted centerline,
 // Chinese UI font and BMFont digits. Replaced by GameScene in Phase 2.
 //
-//   farm2 [--assets DIR] [--screenshot out.png] [--time SECONDS] [--debug]
+//   farm2 [--assets DIR] [--screenshot out.png] [--time SECONDS] [--debug] [--preview L2]
+//
+// --preview <level> shows the static layout of a level (rings, track, waiting stalls, generated
+// parking, prop bar) from assets/layout.json, for the layout review before Phase 1.
 //
 // --screenshot renders the scene at the given simulated time on a hidden window, writes the
 // full-resolution 1080x1920 logical canvas and exits (used for acceptance screenshots).
@@ -11,12 +14,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
 #include "core/board/TrackPath.h"
+#include "app/LayoutPreview.h"
 #include "core/common/Types.h"
 #include "view/ResourceManager.h"
 #include "view/SpriteDir.h"
@@ -33,6 +38,7 @@ struct Args {
     std::string screenshot;
     double time = 2.4;
     bool debug = false;
+    std::string preview;  // level id: static layout preview
 };
 
 Args parseArgs(int argc, char** argv) {
@@ -48,6 +54,7 @@ Args parseArgs(int argc, char** argv) {
         else if (k == "--screenshot") a.screenshot = next();
         else if (k == "--time") a.time = std::atof(next().c_str());
         else if (k == "--debug") a.debug = true;
+        else if (k == "--preview") a.preview = next();
     }
     return a;
 }
@@ -207,6 +214,14 @@ int main(int argc, char** argv) {
     Viewport viewport;
     viewport.init();
     Scene scene{res, *track, colorTable["colors"], strings, args.debug};
+    std::unique_ptr<farm::app::LayoutPreview> preview;
+    if (!args.preview.empty()) {
+        preview = farm::app::LayoutPreview::create(res, args.preview);
+        if (!preview) {
+            CloseWindow();
+            return 1;
+        }
+    }
 
     // Fixed 60 Hz logic clock decoupled from rendering; the view interpolates within a tick.
     Tick tick = 0;
@@ -224,7 +239,8 @@ int main(int argc, char** argv) {
         const double alpha = capture ? 0.0 : accumulator / dt;
 
         viewport.beginLogical();
-        scene.draw((static_cast<double>(tick) + alpha) * dt);
+        if (preview) preview->draw(scene.debug);
+        else scene.draw((static_cast<double>(tick) + alpha) * dt);
         viewport.endLogical();
 
         BeginDrawing();

@@ -1,0 +1,62 @@
+#pragma once
+// assets/layout.json as plain data (FARM2_PLAN.md 3.0). Shared by core (ring geometry,
+// parking grid, track placement) and view (stall / prop / sign positions).
+#include <optional>
+#include <string>
+
+#include "core/board/RingLayout.h"
+#include "core/common/Vec2f.h"
+
+namespace farm {
+
+struct LayoutConfig {
+    float screenW = 1080, screenH = 1920;
+    float topBarY = 12, topBarH = 64;
+    float safeBottom = 104;          // nothing of the board above this y (HUD safe area)
+    float loopOuterDiameter = 540;
+    Vec2f loopCenter{540, 596};
+    RingLayoutParams rings;          // ringCount is per level, filled in by the level
+    Vec2f signOffset{0, 30};
+    Vec2f signSize{210, 92};
+    float trackCarWidthOfRoad = 0.8f;
+    float trackCarTolerance = 0.06f;
+    // waiting stalls on the plaza (FARM2_PLAN.md 3.0)
+    int stallCount = 5, stallMax = 7;
+    float stallRowY = 1080, stallPitch = 124, stallHeadingDeg = -115;
+    float stallLineLength = 200, stallLineWidth = 8, stallLineAlpha = 0.55f;
+    int stallLineColor[3] = {196, 172, 132};
+    int parkingCols = 14, parkingRows = 12;   // half cells
+    float parkingCell = 96;                    // full cell (= car width) in px
+    float parkingOriginY = 1294, laneWidth = 92;
+    int maxHoleHalfCells = 3;
+    float carLengthFill = 0.95f, carMaxWidth = 1.04f;
+    float propsCenterY = 1854, propsPitch = 270;
+    Vec2f propSize{190, 116};
+
+    float halfCell() const { return parkingCell * 0.5f; }
+    // The single on-screen car width (all sizes, all areas): see layout.json "trackCar".
+    float carWidth() const { return parkingCell * carMaxWidth; }
+    // Stall i (0 .. stallMax-1): fixed positions, the default ones on the left (entrance side),
+    // the ones unlocked by "+" appended on the right.
+    Vec2f stallCenter(int i) const {
+        return {screenW * 0.5f + (static_cast<float>(i) - static_cast<float>(stallMax - 1) * 0.5f) * stallPitch, stallRowY};
+    }
+    float parkingOriginX() const { return (screenW - static_cast<float>(parkingCols) * halfCell()) * 0.5f; }
+};
+
+// Pixel size of a car sprite facing up and facing right (assets/sprites_manifest.json).
+struct CarSpriteDims {
+    float upW = 0, upH = 0;      // "up": width across the car, height = length
+    float sideW = 0, sideH = 0;  // "right"/"left": width = length, height incl. 3/4 roof
+};
+
+// ONE scale per car size, used for every heading and every area (lot, plaza, bays, track),
+// so a car never changes size while it drives or turns. It is the largest scale for which
+//   - the up-facing sprite is no wider than the shared car width, and
+//   - the sprite length (up or side view) fills at most carLengthFill of its footprint.
+// Side views may stand a little taller than one cell (3/4 roof); draw order by y handles it.
+float carScale(const LayoutConfig& layout, int footprintLengthHalfCells, const CarSpriteDims& dims);
+
+std::optional<LayoutConfig> loadLayoutConfig(const std::string& path, std::string* error = nullptr);
+
+} // namespace farm

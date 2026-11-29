@@ -1,0 +1,85 @@
+{
+  "comment": "All layout sizes in logical pixels (1080x1920 portrait). FARM2_PLAN.md section 3.0. Code must not hard-code these.",
+  "screen": {
+    "w": 1080,
+    "h": 1920
+  },
+  "topBar": {
+    "comment": "HUD (title pill, pause). Nothing of the board may be drawn above safeBottom.",
+    "y": 12,
+    "h": 64,
+    "safeBottom": 104
+  },
+  "track": {
+    "comment": "route.png is scaled so the loop's outer road edge has this diameter, and placed so the fitted loop center lands at loopCenter.",
+    "loopOuterDiameter": 540,
+    "loopCenter": [
+      540,
+      660
+    ]
+  },
+  "fruitRings": {
+    "comment": "perRing fruits on every ring; all rings share the same angles. The angular span is the widest symmetric span (<= maxSpanDeg) for which no fruit overlaps the road.",
+    "perRing": 18,
+    "gapRatio": 0.04,
+    "maxGapRatio": 0.048,
+    "roadClearance": 10,
+    "maxSpanDeg": 270,
+    "spanStepDeg": 1
+  },
+  "sign": {
+    "comment": "the 2/5 + sign on the island inside the loop",
+    "offset": [
+      0,
+      30
+    ],
+    "size": [
+      210,
+      92
+    ]
+  },
+  "trackCar": {
+    "comment": "Cars use ONE scale everywhere (parking, plaza, track) so they never change size when they move between areas. That scale comes from the parking cell (parking.carFill.maxWidth x cell); widthOfRoad is the target it must meet on the track (checked by tests).",
+    "widthOfRoad": 0.8,
+    "tolerance": 0.06
+  },
+  "parking": {
+    "comment": "Half-cell grid spanning the screen width (~4.6% margins): cell = one car width (px); cols/rows are counted in HALF cells (20 x 9 = 10 x 4.5 cells). maxHoleHalfCells: largest connected empty region; empty 2x2 blocks are never allowed.",
+    "cols": 20,
+    "rows": 9,
+    "cell": 98,
+    "originY": 1312,
+    "laneWidth": 92,
+    "maxHoleHalfCells": 4,
+    "carFill": {
+      "lengthFill": 0.95,
+      "maxWidth": 1.02
+    }
+  },
+  "props": {
+    "centerY": 1842,
+    "size": [
+      190,
+      100
+    ],
+    "pitch": 270
+  },
+  "stalls": {
+    "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). One faint ground-colored guide line per available stall (a parked car covers it). Cars park nose-up tilted 20 deg toward the left leg; headingDeg -110 uses the near top-down 'up' sprite, whose width matches the real car width. count = default quota, max = after expansion.",
+    "count": 5,
+    "max": 7,
+    "rowY": 1100,
+    "pitch": 124,
+    "headingDeg": -110,
+    "line": {
+      "length": 200,
+      "width": 8,
+      "alpha": 0.55,
+      "color": [
+        196,
+        172,
+        132
+      ]
+    }
+  }
+}
