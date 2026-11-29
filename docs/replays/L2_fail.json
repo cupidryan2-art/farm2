@@ -1,0 +1,70 @@
+{
+ "commands": [
+  {
+   "target": 19,
+   "tick": 1,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 10,
+   "tick": 298,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 13,
+   "tick": 719,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 15,
+   "tick": 1142,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 11,
+   "tick": 1536,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 21,
+   "tick": 1877,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 10,
+   "tick": 2237,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 8,
+   "tick": 2560,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 12,
+   "tick": 2988,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 3,
+   "tick": 3461,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 13,
+   "tick": 3890,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 14,
+   "tick": 4220,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 9,
+   "tick": 4633,
+   "type": "TapLotCar"
+  }
+ ],
+ "level": "L2"
+}

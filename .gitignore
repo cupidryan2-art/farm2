@@ -36,7 +36,8 @@ compile_commands.json
 .claude/settings.local.json
 
 # Auto-saved replays of local play sessions (D19)
-replays/
+/replays/
 
 # Quick save (S key / pause menu)
 saves/
+AGENTS.md

@@ -1,9 +1,9 @@
 {
   "id": "L2",
   "name": "普通",
-  "seed": 20262,
+  "seed": 20105,
   "slots": 5,
-  "comment": "Normal: 2-3 contiguous color segments per ring, 5 colors. Maze chains of 4-5, urgent colors buried deep. rings[k] = runs of [color, count] in travel order (left end -> clockwise -> right end); k = 0 is innermost.",
+  "comment": "Normal: 2-3 contiguous color segments per ring, 5 colors. Maze chains of 4-5, urgent colors buried 2-3 deep. Difficulty by candidate selection (D18, D28): tools/tune_level.sh L2 20000 20399 200 measured every generator seed; this one gives a heuristic+1 fail rate inside the 40-55% target band (RULES.md 4.3). rings[k] = runs of [color, count] in travel order (left end -> clockwise -> right end); k = 0 is innermost.",
   "rings": [
     [["green", 6], ["yellow", 6], ["orange", 6]],
     [["red", 6], ["purple", 6], ["green", 6]],

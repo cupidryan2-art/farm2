@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <fstream>
 #include <string>
 
 #include "core/game/RuleEngine.h"
@@ -57,7 +58,10 @@ uint64_t runReplay(const World& w, const Replay& r, int ticks, GameModel* out = 
 } // namespace
 
 TEST_CASE("Replay: the same input twice gives the same state hash (L1, L2)") {
-    for (const char* id : {"L1", "L2", "L3"}) {
+    // a naive player (useful car first, else the first car that can leave) makes progress on
+    // L1 / L2; on L3 it parks five useless cars and deadlocks before collecting anything (the
+    // inner colors are buried 3-4 deep, D28), so L3 is covered by the full-game case below
+    for (const char* id : {"L1", "L2"}) {
         std::string err;
         auto w = loadWorld(kAssets, id, &err);
         REQUIRE_MESSAGE(w.has_value(), err);
@@ -74,6 +78,27 @@ TEST_CASE("Replay: the same input twice gives the same state hash (L1, L2)") {
         MESSAGE(std::string(id) << ": " << r.commands.size() << " commands, " << a.board.remaining()
                                 << " fruits left after 40 s, hash " << h1);
         CHECK(a.board.remaining() < w->level.ringCount * w->layout.rings.perRing);  // the game progressed
+    }
+}
+
+TEST_CASE("Replay: every shipped solution played twice wins with the same state hash (L1, L2, L3)") {
+    for (const char* id : {"L1", "L2", "L3"}) {
+        std::string err;
+        auto w = loadWorld(kAssets, id, &err);
+        REQUIRE_MESSAGE(w.has_value(), err);
+        std::ifstream in(std::string(FARM2_TEST_DATA_DIR) + "/" + id + "_solution.json");
+        REQUIRE(in);
+        auto r = replayFromJson(nlohmann::json::parse(in), &err);
+        REQUIRE_MESSAGE(r.has_value(), err);
+        REQUIRE_FALSE(r->commands.empty());
+        const int ticks = static_cast<int>(r->commands.back().tick) + 60 * 90;  // the last car finishes its lap
+        GameModel a, b;
+        const uint64_t h1 = runReplay(*w, *r, ticks, &a);
+        const uint64_t h2 = runReplay(*w, *r, ticks, &b);
+        CHECK(h1 == h2);
+        CHECK(a.outcome == Outcome::Win);
+        CHECK(b.outcome == Outcome::Win);
+        MESSAGE(std::string(id) << ": " << r->commands.size() << " commands, win, hash " << h1);
     }
 }
 

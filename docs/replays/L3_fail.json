@@ -1,0 +1,40 @@
+{
+ "commands": [
+  {
+   "target": 21,
+   "tick": 1,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 19,
+   "tick": 451,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 5,
+   "tick": 909,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 20,
+   "tick": 1264,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 12,
+   "tick": 1599,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 16,
+   "tick": 2037,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 9,
+   "tick": 2529,
+   "type": "TapLotCar"
+  }
+ ],
+ "level": "L3"
+}

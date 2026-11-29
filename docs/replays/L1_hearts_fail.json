@@ -1,0 +1,80 @@
+{
+ "commands": [
+  {
+   "target": 12,
+   "tick": 1,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 1,
+   "tick": 312,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 0,
+   "tick": 727,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 13,
+   "tick": 745,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 19,
+   "tick": 1110,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 9,
+   "tick": 1370,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 6,
+   "tick": 1662,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 0,
+   "tick": 1964,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 21,
+   "tick": 2300,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 11,
+   "tick": 2318,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 15,
+   "tick": 2855,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 2,
+   "tick": 3289,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 8,
+   "tick": 3714,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 7,
+   "tick": 4158,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 14,
+   "tick": 4455,
+   "type": "TapLotCar"
+  }
+ ],
+ "level": "L1"
+}
