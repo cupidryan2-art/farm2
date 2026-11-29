@@ -17,21 +17,14 @@ void drawSpriteScaled(const Texture2D& t, Vector2 center, float scale, float rot
 // Rounded rectangle with a soft drop shadow below it (radius in px).
 void roundedPanel(Rectangle r, float radius, Color fill, Color shadow);
 Color withAlpha(Color c, float alpha);
+// Global UI alpha (1 by default): popups fading out set it while they draw; text, sprites and the
+// skin multiply their colors by it (ua).
+float& uiAlpha();
+inline Color ua(Color c) { return withAlpha(c, uiAlpha()); }
 
 const char* sizeKey(VehicleSize s);  // "s" / "m" / "l" (sprite file names)
 
-// Chunky 3D button: soft shadow, a darker "thickness" edge below, the face on top. `press` in
-// [0, 1] sinks the face onto the edge (pressed), negative values lift it (spring back).
-struct ButtonStyle {
-    Color face, edge, highlight;
-};
-inline constexpr ButtonStyle kBtnGreen{{110, 200, 80, 255}, {60, 140, 50, 255}, {170, 235, 140, 255}};
-inline constexpr ButtonStyle kBtnCream{{255, 244, 222, 255}, {214, 186, 146, 255}, {255, 252, 242, 255}};
-inline constexpr ButtonStyle kBtnBlue{{90, 170, 240, 255}, {48, 108, 186, 255}, {160, 210, 255, 255}};
-inline constexpr ButtonStyle kBtnOrange{{255, 160, 70, 255}, {204, 100, 40, 255}, {255, 205, 140, 255}};
-inline constexpr ButtonStyle kBtnGrey{{214, 208, 200, 255}, {166, 158, 148, 255}, {232, 228, 222, 255}};
-// Draws the button and returns the face rectangle (for placing its content).
-Rectangle drawButton3D(Rectangle r, float radius, const ButtonStyle& st, float press = 0.f);
+// Buttons and panels: view/Skin.h (D33).
 
 // Text with an outline (drawn as offset copies) and an optional drop shadow, centred.
 void drawTextOutlined(const Font& font, const char* text, Vector2 center, float size, float spacing, Color fill,

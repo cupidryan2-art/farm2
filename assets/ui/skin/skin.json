@@ -1,0 +1,50 @@
+{
+  "ui_panel": {
+    "left": 113,
+    "top": 113,
+    "right": 113,
+    "bottom": 113
+  },
+  "ui_panel_s": {
+    "left": 28,
+    "top": 28,
+    "right": 28,
+    "bottom": 28
+  },
+  "ui_panel_xs": {
+    "left": 22,
+    "top": 22,
+    "right": 22,
+    "bottom": 22
+  },
+  "ui_ribbon": {
+    "left": 118,
+    "top": 0,
+    "right": 118,
+    "bottom": 0
+  },
+  "ui_btn_green": {
+    "left": 56,
+    "top": 0,
+    "right": 56,
+    "bottom": 0
+  },
+  "ui_btn_blue": {
+    "left": 56,
+    "top": 0,
+    "right": 56,
+    "bottom": 0
+  },
+  "ui_btn_orange": {
+    "left": 56,
+    "top": 0,
+    "right": 56,
+    "bottom": 0
+  },
+  "ui_btn_gray": {
+    "left": 56,
+    "top": 0,
+    "right": 56,
+    "bottom": 0
+  }
+}

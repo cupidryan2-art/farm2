@@ -8,6 +8,7 @@
 #include "core/controller/IGameHost.h"
 #include "view/DrawUtil.h"
 #include "view/SceneContext.h"
+#include "view/Skin.h"
 
 namespace farm::view {
 
@@ -20,11 +21,14 @@ struct LevelEntry {
 };
 enum class PropUi : uint8_t { Normal, Disabled, Active };
 
+// PanelButton::style
+inline constexpr int kStyleGreen = 0, kStyleGray = 1, kStyleBlue = 2, kStyleOrange = 3, kStyleClose = 4;
+
 struct PanelButton {
     Rectangle rect;
     std::string label;
     SceneRequest action;
-    int style;          // 0 green, 1 cream, 2 blue
+    int style;          // kStyle*
     std::string level;  // GoLevel: the level id
     std::string icon;   // optional sprite (assets/ui) left of the label
     bool ad = false;    // the action is an ad: the ad mark sits on the button's corner
@@ -33,7 +37,16 @@ struct PanelButton {
 class HudView {
 public:
     HudView(SceneContext& ctx, const IGameHost& host, int levelNumber, bool hasNextLevel)
-        : c_(ctx), host_(host), levelNumber_(levelNumber), hasNext_(hasNextLevel) {}
+        : c_(ctx), host_(host), levelNumber_(levelNumber), hasNext_(hasNextLevel), skin_(ctx.res) {}
+
+    // Wall-clock seconds (menus and button springs animate while the game is paused).
+    void setUiTime(double t) { uiTime_ = t; }
+    // A button was released: it springs back (keys: kKeyResult + i, kKeyOverlay + i, kKeyProp + i, kKeyPause).
+    void noteRelease(int key);
+    static constexpr int kKeyResult = 100, kKeyOverlay = 200, kKeyProp = 300, kKeyPause = 400;
+    static constexpr double kCloseSeconds = 0.18;  // popups shrink and fade out
+    // The result panel goes away (revive, "use props"): it shrinks and fades out.
+    void beginResultClose();
 
     void drawTopBar(bool pausePressed = false);
     // Hearts (RULES.md hearts rule), animations only: a lost heart shatters in the top bar and a
@@ -48,7 +61,8 @@ public:
     void setPropInfo(int which) { propInfo_ = which; }
     int propInfo() const { return propInfo_; }
     // Pause / level-select menu; `seconds` = wall time since it opened (the game clock is frozen).
-    void drawOverlay(Overlay o, float seconds, int pressedButton);
+    // closeK in (0, 1): the menu is closing (shrinks and fades out); 0 = open.
+    void drawOverlay(Overlay o, float seconds, int pressedButton, float closeK = 0.f);
     std::vector<PanelButton> overlayButtons(Overlay o) const;
     Rectangle propRect(int i) const;
     // pressed: index of the prop button under a held pointer (-1 none); press in [0, 1]
@@ -74,8 +88,12 @@ private:
     void drawHearts();
     Vector2 heartCenter(int i) const;
     void drawConfetti(float t);
-    void drawButtons(const std::vector<PanelButton>& buttons, int pressedButton);
-    void drawPanelFrame(float top, float bottom, const std::string& title, const ButtonStyle& ribbon, Color titleEdge);
+    void drawButtons(const std::vector<PanelButton>& buttons, int pressedButton, int keyBase);
+    void drawPanelFrame(float top, float bottom, const std::string& title);
+    std::vector<PanelButton> resultButtonsFor(Outcome o, FailCause cause) const;
+    float resultTop(Outcome o) const;
+    float overlayTop(Overlay o) const;
+    float pressOf(int key, bool pressed) const;
     void drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent, const char* icon = nullptr);
 
     SceneContext& c_;
@@ -86,6 +104,11 @@ private:
     int propsUsed_ = 0;
     std::vector<LevelEntry> levels_;
     int propInfo_ = 0;
+    Skin skin_;
+    double uiTime_ = 0.0, releasedAt_ = -1e9, resultClosingAt_ = -1e9;
+    int releasedKey_ = -1;
+    Outcome shownOutcome_ = Outcome::Playing;  // what the result panel showed last (for its close)
+    FailCause shownCause_ = FailCause::None;
     struct LostHeart {
         double start;  // tick
         int index;

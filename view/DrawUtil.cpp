@@ -10,13 +10,18 @@ namespace farm::view {
 void drawSpriteScaled(const Texture2D& t, Vector2 center, float scale, float rotationDeg, Color tint) {
     const float w = static_cast<float>(t.width) * scale, h = static_cast<float>(t.height) * scale;
     DrawTexturePro(t, {0, 0, static_cast<float>(t.width), static_cast<float>(t.height)}, {center.x, center.y, w, h},
-                   {w * 0.5f, h * 0.5f}, rotationDeg, tint);
+                   {w * 0.5f, h * 0.5f}, rotationDeg, ua(tint));
 }
 
 void roundedPanel(Rectangle r, float radius, Color fill, Color shadow) {
     const float rr = radius / std::min(r.width, r.height) * 2.f;
     DrawRectangleRounded({r.x, r.y + 6, r.width, r.height}, rr, 10, shadow);
     DrawRectangleRounded(r, rr, 10, fill);
+}
+
+float& uiAlpha() {
+    static float a = 1.f;
+    return a;
 }
 
 Color withAlpha(Color c, float alpha) {
@@ -31,19 +36,6 @@ const char* sizeKey(VehicleSize s) {
         case VehicleSize::Large: return "l";
     }
     return "m";
-}
-
-Rectangle drawButton3D(Rectangle r, float radius, const ButtonStyle& st, float press) {
-    const float depth = 10.f, sink = depth * std::clamp(press, -0.6f, 1.f);
-    const float rr = radius / std::min(r.width, r.height) * 2.f;
-    DrawRectangleRounded({r.x + 2, r.y + depth + 8, r.width, r.height}, rr, 10, {60, 40, 20, 50});  // shadow
-    DrawRectangleRounded({r.x, r.y + depth, r.width, r.height}, rr, 10, st.edge);                  // thickness
-    const Rectangle face{r.x, r.y + sink, r.width, r.height};
-    DrawRectangleRounded(face, rr, 10, st.face);
-    DrawRectangleRounded({face.x + 10, face.y + 6, face.width - 20, face.height * 0.34f}, 0.9f, 10,
-                         withAlpha(st.highlight, 0.55f));  // gloss
-    DrawRectangleRoundedLinesEx(face, rr, 10, 3.f, withAlpha(st.edge, 0.8f));
-    return face;
 }
 
 void drawTextOutlined(const Font& font, const char* text, Vector2 c, float size, float spacing, Color fill, Color outline,

@@ -17,6 +17,7 @@
 //   --expect win|fail|fail-hearts|fail-deadlock
 //                       exit code 1 unless the run reaches this outcome (and fail cause) (ctest)
 //   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
+//   --ad-preview slot|revive|prop  draw the simulated ad dialog over every offline frame (screenshots)
 //   --prop-info TICK:N  open the explanation panel of prop N (0 ufo, 1 claw, 2 shuffle) (screenshots)
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
 //   --monkey SECONDS    soak test: SECONDS of game time (60 ticks each, one rendered frame per
@@ -58,6 +59,7 @@
 #include "view/DrawUtil.h"
 #include "view/TextUtil.h"
 #include "view/GameScene.h"
+#include "view/Skin.h"
 #include "view/ResourceManager.h"
 #include "view/Viewport.h"
 
@@ -92,6 +94,7 @@ struct Args {
     long long bench = 0;
     bool logEvents = false;  // --bench N: render every one of N ticks and report frame times
     std::string expect;
+    std::string adPreview;  // --ad-preview slot|revive|prop: draw that ad dialog over offline frames (screenshots)
     std::string recordDir;
     std::vector<std::pair<long long, std::string>> saveStates;  // --save-state TICK:path
     std::string loadState;
@@ -130,6 +133,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--via-taps") a.viaTaps = true;
         else if (k == "--bench") a.bench = std::atoll(next().c_str());
         else if (k == "--log-events") a.logEvents = true;
+        else if (k == "--ad-preview") a.adPreview = next();
         else if (k == "--prop-info") {
             const std::string v = next();
             long long t = 0;
@@ -221,42 +225,64 @@ bool writeJsonFile(const std::string& path, const nlohmann::json& j) {
     return static_cast<bool>(out);
 }
 
-// The simulated ad dialog of the FakeGameHost ("+" and revive; app side: the game only sees
-// the answer).
+// The simulated ad dialog of the FakeGameHost ("+", revive, props; app side: the game only sees
+// the answer). Same skin and layout as the game's popups (D33): ribbon, content, a row of
+// buttons, a close button; pops in, shrinks and fades out when answered.
 struct AdDialog {
-    double openedAt = -1;
-    int pressed = -1;  // 0 confirm, 1 cancel
-    static Rectangle button(int i) { return {i == 0 ? 556.f : 204.f, 1050.f, 320.f, 108.f}; }
-    void draw(ResourceManager& res, const nlohmann::json& strings, double now, app::FakeGameHost::Ad kind) {
+    static constexpr float kTop = 680.f, kRowY = kTop + 390.f;
+    double openedAt = -1, closedAt = -1e9;
+    int pressed = -1;  // 0 confirm, 1 cancel, 2 close (= cancel)
+    app::FakeGameHost::Ad lastKind = app::FakeGameHost::Ad::ExtraSlot;
+    static Rectangle button(int i) {
+        if (i == 2) return {930.f - 34.f - 44.f, kTop - 6.f - 44.f, 88.f, 88.f};
+        return {i == 0 ? 552.f : 200.f, kRowY, 328.f, 108.f};
+    }
+    void answered(double now) {
+        closedAt = now;
+        openedAt = -1;
+    }
+    // open: the dialog of `kind`; closing: the last one shrinking for 0.18 s after the answer
+    void draw(ResourceManager& res, const nlohmann::json& strings, double now, bool open, app::FakeGameHost::Ad kind) {
         using Ad = app::FakeGameHost::Ad;
-        const char* title = kind == Ad::Revive ? "revive_ad_title" : kind == Ad::Prop ? "prop_ad_title" : "extra_slot_title";
-        const char* desc = kind == Ad::Revive ? "revive_ad_desc" : kind == Ad::Prop ? "prop_ad_desc" : "extra_slot_desc";
-        if (openedAt < 0) openedAt = now;
-        const float t = static_cast<float>(std::min(1.0, (now - openedAt) / 0.3));
+        const double closeK = open ? 0.0 : (now - closedAt) / 0.18;
+        if (!open && (closeK < 0.0 || closeK >= 1.0)) return;
+        if (open) {
+            lastKind = kind;
+            if (openedAt < 0) openedAt = now;
+        }
+        const Ad k = lastKind;
+        const char* title = k == Ad::Revive ? "revive_ad_title" : k == Ad::Prop ? "prop_ad_title" : "extra_slot_title";
+        const char* desc = k == Ad::Revive ? "revive_ad_desc" : k == Ad::Prop ? "prop_ad_desc" : "extra_slot_desc";
+        const float t = open ? static_cast<float>(std::min(1.0, (now - openedAt) / 0.3)) : 1.f;
+        const float ck = static_cast<float>(closeK);
         const Font& zh = res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64);
-        DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * std::min(1.f, t * 2.f)));
-        const float s = 0.6f + 0.4f * easeOutBack(t);
+        const Skin skin(res);
+        DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * (open ? std::min(1.f, t * 2.f) : 1.f - ck)));
+        const float s = open ? 0.6f + 0.4f * easeOutBack(t) : 1.f - 0.25f * easeOutCubic(ck);
+        uiAlpha() = open ? 1.f : 1.f - ck;
         rlPushMatrix();
-        rlTranslatef(540, 960, 0);
+        rlTranslatef(540, 900, 0);
         rlScalef(s, s, 1);
-        rlTranslatef(-540, -960, 0);
-        const Rectangle panel{170, 700, 740, 520};
-        DrawRectangleRounded({panel.x, panel.y + 14, panel.width, panel.height}, 0.12f, 16, {40, 24, 10, 90});
-        DrawRectangleRounded({panel.x - 8, panel.y - 8, panel.width + 16, panel.height + 16}, 0.13f, 16, {226, 186, 120, 255});
-        DrawRectangleRounded(panel, 0.12f, 16, {255, 248, 232, 255});
-        drawButton3D({250, 650, 580, 104}, 40, kBtnBlue);
-        drawTextOutlined(zh, strings.value(title, "").c_str(), {540, 700}, 56, 6, WHITE, {40, 80, 150, 255}, 4.f);
+        rlTranslatef(-540, -900, 0);
+        skin.panel({150, kTop, 780, kRowY + 108.f + 52.f - kTop});
+        skin.ribbon({540, kTop + 6}, 620);
+        drawTextOutlined(zh, strings.value(title, "").c_str(), {540, kTop - 2}, 60, 6, WHITE, {140, 16, 24, 255}, 4.f);
         // a "video" placeholder
-        DrawRectangleRounded({330, 800, 420, 170}, 0.15f, 10, {60, 60, 70, 255});
-        DrawTriangle({520, 845}, {520, 925}, {585, 885}, {255, 255, 255, 220});
-        drawTextCentered(zh, strings.value(desc, "").c_str(), {540, 1010}, 36, 2, {110, 72, 40, 255});
+        DrawRectangleRounded({330, kTop + 100, 420, 180}, 0.15f, 10, ua({60, 60, 70, 255}));
+        DrawTriangle({520, kTop + 150}, {520, kTop + 230}, {585, kTop + 190}, ua({255, 255, 255, 220}));
+        drawTextCentered(zh, strings.value(desc, "").c_str(), {540, kTop + 330}, 36, 2, {110, 72, 40, 255});
+        const bool live = open;
+        skin.close({button(2).x + 44, button(2).y + 44}, 88, live && pressed == 2 ? 1.f : 0.f);
         for (int i = 0; i < 2; ++i) {
-            const Rectangle f = drawButton3D(button(i), 34, i == 0 ? kBtnGreen : kBtnCream, pressed == i ? 1.f : 0.f);
+            const SkinButton kindB = i == 0 ? SkinButton::Green : SkinButton::Gray;
+            const Rectangle f = skin.button(button(i), kindB, live && pressed == i ? 1.f : 0.f);
             const std::string label = strings.value(i == 0 ? "confirm" : "cancel", "");
-            drawTextCentered(zh, label.c_str(), {f.x + f.width / 2, f.y + f.height / 2}, 46, 3,
-                             i == 0 ? WHITE : Color{110, 72, 40, 255});
+            const Vector2 c{f.x + f.width / 2, f.y + f.height / 2 - 4};
+            if (i == 0) drawTextOutlined(zh, label.c_str(), c, 46, 3, WHITE, Skin::plinthColor(kindB), 3.f, false);
+            else drawTextCentered(zh, label.c_str(), c, 46, 3, {110, 72, 40, 255});
         }
         rlPopMatrix();
+        uiAlpha() = 1.f;
     }
 };
 
@@ -271,7 +297,19 @@ void renderFrame(Viewport& vp, GameScene& scene, const std::function<void()>& ov
 }
 
 // Deterministic offline run: replay commands at their recorded ticks, one frame per tick.
-int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver) {
+int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver, ResourceManager& res,
+               const nlohmann::json& strings) {
+    AdDialog preview;
+    preview.openedAt = 0.0;  // opened at frame 0 (only screenshot frames are rendered)
+    long long frameNo = 0;
+    const auto kind = a.adPreview == "revive" ? app::FakeGameHost::Ad::Revive
+                    : a.adPreview == "prop"   ? app::FakeGameHost::Ad::Prop
+                                              : app::FakeGameHost::Ad::ExtraSlot;
+    auto renderFrame = [&](Viewport& v, GameScene& sc) {
+        ::renderFrame(v, sc, [&] {
+            if (!a.adPreview.empty()) preview.draw(res, strings, static_cast<double>(frameNo) / kTicksPerSecond, true, kind);
+        });
+    };
     std::vector<Command> commands;
     if (!a.replay.empty()) {
         std::ifstream in(a.replay);
@@ -310,6 +348,7 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
     }
     scene.setAlpha(1.f);
     for (long long t = 0;; ++t) {
+        frameNo = t;
         if (!recordDone) {  // one video frame per logic tick
             renderFrame(vp, scene);
             if (t == 0) renderFrame(vp, scene);  // the first frame of a hidden window may not be complete
@@ -605,7 +644,7 @@ int main(int argc, char** argv) {
                     "worst frame %.1f ms; %s\n",
                     args.monkey, games, wins, fails, revives, props, pauses, saves, worstMs, rc == 0 ? "no crash, no lock-up" : "FAILED");
     } else if (offline) {
-        rc = runOffline(args, viewport, *scene, saver);
+        rc = runOffline(args, viewport, *scene, saver, res, strings);
     } else {
         while (!WindowShouldClose()) {
             if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
@@ -617,12 +656,12 @@ int main(int argc, char** argv) {
             const bool down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
             if (host->dialogOpen()) {  // modal: the game keeps running underneath
                 if (down && !wasDown)
-                    for (int i = 0; i < 2; ++i)
+                    for (int i = 0; i < 3; ++i)
                         if (CheckCollisionPointRec(rv(mouse), AdDialog::button(i))) dialog.pressed = i;
                 if (!down && wasDown) {
                     if (dialog.pressed >= 0 && CheckCollisionPointRec(rv(mouse), AdDialog::button(dialog.pressed))) {
+                        dialog.answered(GetTime());
                         host->answerDialog(dialog.pressed == 0);
-                        dialog.openedAt = -1;
                     }
                     dialog.pressed = -1;
                 }
@@ -641,8 +680,7 @@ int main(int argc, char** argv) {
             scene->update(GetFrameTime());
             saver.save(*scene);
             renderFrame(viewport, *scene, [&] {
-                if (host->dialogOpen())
-                    dialog.draw(res, strings, GetTime(), host->dialogKind());
+                dialog.draw(res, strings, GetTime(), host->dialogOpen(), host->dialogKind());
             });
         }
         saver.save(*scene, !scene->recording().commands.empty());

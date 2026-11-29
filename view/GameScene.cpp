@@ -38,6 +38,8 @@ struct GameScene::Impl {
     bool pressedPause = false;
     bool wasDown = false;
     Overlay overlay = Overlay::None;
+    Overlay closingOverlay = Overlay::None;  // shrinking and fading out (D33)
+    double closingAt = -1e9;
     double uiClock = 0.0, overlayOpened = 0.0;  // wall seconds (menus animate while the game is frozen)
     std::string requestedLevel;
     std::deque<GameEvent> recent;  // F1: the latest contact / traffic events
@@ -55,6 +57,10 @@ struct GameScene::Impl {
     }
 
     void openOverlay(Overlay o) {
+        if (overlay != Overlay::None && o != overlay) {
+            closingOverlay = overlay;
+            closingAt = uiClock;
+        }
         overlay = o;
         overlayOpened = uiClock;
         pressedOverlay = -1;
@@ -119,7 +125,10 @@ struct GameScene::Impl {
     void onRequest(SceneRequest r) {
         switch (r) {
             case SceneRequest::Revive: ctl->requestRevive(); break;
-            case SceneRequest::UseProps: hud->setHidden(true); break;
+            case SceneRequest::UseProps:
+                hud->beginResultClose();
+                hud->setHidden(true);
+                break;
             case SceneRequest::Resume: openOverlay(Overlay::None); break;
             case SceneRequest::Levels: openOverlay(Overlay::Levels); break;
             case SceneRequest::Back: openOverlay(Overlay::Pause); break;
@@ -156,6 +165,7 @@ struct GameScene::Impl {
         for (const RefillPlan& p : ctl->rules().drainRefills()) board->onRefill(p);
         if (model.outcome != Outcome::Playing && ctx->outcomeTick < 0) ctx->outcomeTick = static_cast<double>(model.tick);
         if (model.outcome == Outcome::Playing && ctx->outcomeTick >= 0) {  // revived / rescued by a prop
+            if (!hud->hidden()) hud->beginResultClose();
             ctx->outcomeTick = -1.0;
             hud->setHidden(false);
         }
@@ -331,6 +341,7 @@ void GameScene::setAlpha(float alpha) {
 
 void GameScene::draw() {
     Impl& d = *d_;
+    d.hud->setUiTime(d.uiClock);
     // a lost heart shakes the field (view only); the unshaken ground fills the edges
     const Vec2f shake = d.hud->shake();
     const bool shaking = shake.lengthSq() > 0.f;
@@ -380,6 +391,8 @@ void GameScene::draw() {
     d.hud->drawTopBar(d.pressedPause);
     d.hud->drawProps(d.propStates(), d.pressedProp);
     d.hud->drawResult(d.pressedPanel);
+    if (const double k = (d.uiClock - d.closingAt) / HudView::kCloseSeconds; k >= 0.0 && k < 1.0)
+        d.hud->drawOverlay(d.closingOverlay, 1.f, -1, static_cast<float>(std::max(k, 1e-3)));
     d.hud->drawOverlay(d.overlay, static_cast<float>(d.uiClock - d.overlayOpened), d.pressedOverlay);
     if (debug) d.drawDebug();
 }
@@ -436,6 +449,7 @@ void GameScene::pointer(Vec2f p, bool down) {
     if (released && d.overlay != Overlay::None) {
         const auto ob = d.hud->overlayButtons(d.overlay);
         const int i = std::exchange(d.pressedOverlay, -1);
+        if (i >= 0) d.hud->noteRelease(HudView::kKeyOverlay + i);
         if (i >= 0 && i < static_cast<int>(ob.size()) && CheckCollisionPointRec(rv(p), ob[static_cast<size_t>(i)].rect))
             d.onButton(ob[static_cast<size_t>(i)]);
         return;
@@ -446,6 +460,7 @@ void GameScene::pointer(Vec2f p, bool down) {
     }
     if (released && d.pressedPause) {
         d.pressedPause = false;
+        d.hud->noteRelease(HudView::kKeyPause);
         if (CheckCollisionPointRec(rv(p), d.hud->pauseRect())) d.openOverlay(Overlay::Pause);
         return;
     }
@@ -471,6 +486,8 @@ void GameScene::pointer(Vec2f p, bool down) {
         if (d.pressedPanel >= 0 && d.pressedPanel < static_cast<int>(buttons.size()) &&
             CheckCollisionPointRec(rv(p), buttons[static_cast<size_t>(d.pressedPanel)].rect))
             d.onButton(buttons[static_cast<size_t>(d.pressedPanel)]);
+        if (d.pressedPanel >= 0) d.hud->noteRelease(HudView::kKeyResult + d.pressedPanel);
+        if (d.pressedProp >= 0) d.hud->noteRelease(HudView::kKeyProp + d.pressedProp);
         if (d.pressedProp >= 0 && CheckCollisionPointRec(rv(p), d.hud->propRect(d.pressedProp))) d.onPropTap(d.pressedProp);
         d.pressedPanel = d.pressedProp = -1;
     }

@@ -1,5 +1,7 @@
 #include "view/TextUtil.h"
 
+#include "view/DrawUtil.h"
+
 #include <algorithm>
 #include <cfloat>
 
@@ -29,7 +31,7 @@ void drawTextCentered(const Font& font, const char* text, Vector2 center, float 
                       float spacing, Color color) {
     const TextBox b = measureVisible(font, text, size, spacing);
     const Vector2 origin{center.x - b.width * 0.5f, center.y - (b.top + b.bottom) * 0.5f};
-    DrawTextEx(font, text, origin, size, spacing, color);
+    DrawTextEx(font, text, origin, size, spacing, ua(color));
 }
 
 } // namespace farm::view
