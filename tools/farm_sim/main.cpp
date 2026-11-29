@@ -321,7 +321,7 @@ int main(int argc, char** argv) {
         const std::string k = argv[i];
         auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : std::string(); };
         if (k == "--level") a.levels.push_back(next());
-        else if (k == "--all") a.levels = {"L1", "L2"};
+        else if (k == "--all") a.levels = {"L1", "L2", "L3"};
         else if (k == "--solve") a.solve = true;
         else if (k == "--budget") a.budget = std::atoll(next().c_str());
         else if (k == "--max-resends") a.maxResends = std::atoi(next().c_str());

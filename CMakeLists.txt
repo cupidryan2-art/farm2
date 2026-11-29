@@ -49,6 +49,11 @@ if(FARM2_BUILD_TESTS)
              COMMAND farm2 --level L1 --replay ${CMAKE_BINARY_DIR}/gamescene_L1_recorded.json --expect win
                      --shot end:${CMAKE_BINARY_DIR}/recorded_L1_end.png)
     set_tests_properties(recorded_replay_reproduces_L1 PROPERTIES FIXTURES_REQUIRED recorded_L1)
+    # L3 (Phase 3): the solution wins through the click path; a heuristic-policy game fails.
+    add_test(NAME gamescene_plays_L3
+             COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/tests/data/L3_solution.json --via-taps --expect win)
+    add_test(NAME gamescene_fails_L3
+             COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --expect fail)
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json

@@ -50,7 +50,7 @@ TEST_CASE("Refill (D14): every move keeps its radial index, on random boards") {
 }
 
 TEST_CASE("Refill (D14): played-out L1 / L2 solutions only refill along radials, never across the road") {
-    for (const char* id : {"L1", "L2"}) {
+    for (const char* id : {"L1", "L2", "L3"}) {
         std::string err;
         auto w = loadWorld(kAssets, id, &err);
         REQUIRE_MESSAGE(w.has_value(), err);

@@ -122,7 +122,7 @@ TEST_CASE("Lot exit routes (L1, L2): every car reaches the merge point without h
     std::string err;
     auto colors = loadColorTable(kAssets + "/color_table.json", &err);
     REQUIRE(colors.has_value());
-    for (const char* id : {"L1", "L2"}) {
+    for (const char* id : {"L1", "L2", "L3"}) {
         auto level = loadLevelConfig(kAssets + "/levels/" + id + ".json", *colors, n.layout.rings.perRing, &err);
         REQUIRE_MESSAGE(level.has_value(), err);
         auto gen = levelParking(kAssets, *level, n.layout, colors->keys.size(), nullptr, &err);

@@ -228,7 +228,7 @@ TEST_CASE("Levels L1, L2: fruit counts -> cars -> dense, hole-free, solvable par
     std::string err;
     auto colors = loadColorTable(kAssets + "/color_table.json", &err);
     REQUIRE_MESSAGE(colors.has_value(), err);
-    for (const char* id : {"L1", "L2"}) {
+    for (const char* id : {"L1", "L2", "L3"}) {
         auto level = loadLevelConfig(kAssets + "/levels/" + id + ".json", *colors, f.layout.rings.perRing, &err);
         REQUIRE_MESSAGE(level.has_value(), err);
         const auto counts = level->fruitCountByColor(colors->keys.size());
@@ -285,7 +285,7 @@ TEST_CASE("Baked lots == regenerated lots (determinism)" * doctest::test_suite("
     std::string err;
     auto colors = loadColorTable(kAssets + "/color_table.json", &err);
     REQUIRE_MESSAGE(colors.has_value(), err);
-    for (const char* id : {"L1", "L2"}) {
+    for (const char* id : {"L1", "L2", "L3"}) {
         auto level = loadLevelConfig(kAssets + "/levels/" + id + ".json", *colors, f.layout.rings.perRing, &err);
         REQUIRE_MESSAGE(level.has_value(), err);
         LotSource source = LotSource::Generated;

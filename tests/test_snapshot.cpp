@@ -57,7 +57,7 @@ uint64_t runReplay(const World& w, const Replay& r, int ticks, GameModel* out = 
 } // namespace
 
 TEST_CASE("Replay: the same input twice gives the same state hash (L1, L2)") {
-    for (const char* id : {"L1", "L2"}) {
+    for (const char* id : {"L1", "L2", "L3"}) {
         std::string err;
         auto w = loadWorld(kAssets, id, &err);
         REQUIRE_MESSAGE(w.has_value(), err);

@@ -139,7 +139,7 @@ void runTraffic(const char* level, uint64_t seed, Stats& st) {
 
 // FARM2_TRAFFIC_DUMP=1 prints every overlap and the state at a lock-up (debugging aid).
 TEST_CASE("Traffic (D15): fastest random dispatch / re-send, many seeds: no overlapping cars, no lock-up") {
-    for (const char* level : {"L1", "L2"}) {
+    for (const char* level : {"L1", "L2", "L3"}) {
         Stats st;
         for (uint64_t seed = 1; seed <= 12; ++seed) runTraffic(level, seed, st);
         MESSAGE(std::string(level) << ": " << st.ticks << " ticks, " << st.dispatched << " dispatches, " << st.resent << " re-sends, up to "
