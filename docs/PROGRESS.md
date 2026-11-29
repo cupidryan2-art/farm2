@@ -1,6 +1,6 @@
 # 进度记录
 
-> 更新于 2026-11-29（Phase 4 第 0、1 步完成，下一步第 2 步图标接入）。另请阅读 `docs/DECISIONS.md`（决策记录，长期维护，规则见 CLAUDE.md）。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
+> 更新于 2026-11-30（Phase 4 第 0、1 步和第二轮意见 A 完成；下一步见第 6 节：B 道具改为广告获取）。另请阅读 `docs/DECISIONS.md`（决策记录，长期维护，规则见 CLAUDE.md）。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
 
 ## 1. 已完成
 
@@ -270,6 +270,55 @@
 - **修复**：`.gitignore` 的 `replays/` 同时忽略了 `docs/replays/`，`L2_fail.json`、`L3_fail.json`（Phase 3）和 `L1_hearts_fail.json` 一直没进仓库，全新 clone 后 3 个 ctest 会失败。改为 `/replays/`（只忽略仓库根目录的自动回放），三个文件已提交。同时提交了用户加入的 `AGENTS.md` 忽略规则。
 - 待你决定：L3 严格启发式（不点"+"）1000 局全部失败，见 D28"发现的问题"。
 - **15 分钟 monkey 复测**（爱心制 + 新 L2/L3 之后，`farm2 --monkey 900`，2026-11-29）：900 s 游戏时间，无崩溃、无卡死，最慢一帧 51.4 ms（换关加载帧）。27 局打完（6 胜、21 负），另有 17 次复活（monkey 把每次结算面板都计入"44 局"，含复活后继续的局）；172 次道具点击、68 次暂停、47 次存档。monkey 有 15% 的点击会落在任意车上（含被挡的车），所以爱心失败和爱心复活路径都跑到了。与 Phase 3 的 5 局全胜相比负局变多，原因是爱心制和难度上调。
+
+## 6. 第二轮试玩意见（2026-11-30，提出者都是用户）与下一步
+
+> 接手的会话从这里开始。顺序：A → B → C → D，每完成一项提交并推送、按顺序汇报；DECISIONS.md 按 CLAUDE.md 流程追加（下一个编号 D31）。上下文超过约 60% 时先更新本节再提醒用户切换会话。
+
+### 已完成
+- L3 接受"困难关靠'+'和道具"：RULES.md 4.3 和 D28 已注明求解器的 28 步解不用"+"、不用道具（核对过 `tests/data/L3_solution.json` 只有 TapLotCar 23 次、TapStallCar 5 次）。提交 `61559f7`。
+- **A1 删除车顶叠放水果（D29）✅** `72a1dd1`：水果最后 1/5 路程缩小沉进车斗，车尾只留数字牌；`anim_config` 的 roof* 参数换成 `landFruitSize`。截图 `docs/images/phase4_no_roof.png`。
+- **A2 取消外圈压暗（D30）✅** `ecb2c3f`：删除 `BoardView` 亮度插值和 `outerRingBrightness`；D16 压暗部分标 🔁。截图 `docs/images/phase4_bright_rings.png`。
+- ctest 16/16。
+
+### B. 道具改为广告获取（未开始，写 D31）
+用户要求：
+3. 每种道具开局库存 0，库存由 `IGameHost` 管理，跨关卡保留。
+4. 点道具按钮弹"道具说明"面板：图标、名称、一段动图或示意的用法说明（例："飞碟：把停车场中任意一辆车直接吊上轨道，无视遮挡"）。
+   - 库存 0：面板底部"取消"+"看广告获得 1 个"（走 FakeGameHost 模拟广告），看完直接进入该道具的使用状态；
+   - 库存 > 0：第一次点击显示说明 +"使用"按钮，之后点击直接进入使用状态（说明可通过长按或说明按钮再看）。
+5. 道具按钮角标：库存 0 显示小广告标（`icon_ad.png`），> 0 显示数量。
+6. 难度口径不变（启发式 +1 不用道具）。更新 RULES.md 道具一行。
+
+实现要点（AI 读过代码后的计划）：
+- `IGameHost`（core/controller/IGameHost.h）加 `requestPropAd(PropType, std::function<void(bool)>)`；`FakeGameHost`（app/FakeGameHost.h）的 `stock_` 现在是每关 `{3,3,3}` 并随 host 每关重建（main.cpp `load()` 里 `make_unique<FakeGameHost>()`）→ 改为开局 0，host 跨关保留（把 host 提到 load() 外面，或库存放到一个持久对象里）；`Ad` 枚举加 `Prop`，弹窗文案 `prop_ad_*`。离线 / monkey `autoGrant` 仍直接批准。
+- "第一次点击才显示说明"的记录放宿主（每种道具一个 `seenInfo` 标记），不进 core。
+- 表现层：`HudView::drawProps` 加角标；新增道具说明面板（GameScene `onPropTap` 现在直接进入选择状态，改为先开面板）；面板里的"示意"可以先用该道具已有的动画（飞碟吊车、抓钩、翻转）做循环小演示，或静态示意图。
+- 测试：`tests/test_controller.cpp`、`tests/test_hearts.cpp` 的 TestHost 都要实现新接口；core 的 `useProp` 逻辑不变。monkey 点道具时需要先走面板（离线自动批准广告）。
+- 现有 ctest 里有用到道具的：`monkey_soak_2min`；core 测试 `Props: …` 用 TestHost 库存 3，不受影响。
+
+### C. 第 2 步：图标与界面皮肤（未开始）
+7. 接入 `assets_raw/icons/` 13 张图标，替换所有代码画的占位图。
+   - `tools/process_icons.py` 已有：`TRANSPARENT` 7 张按 alpha 裁边 + 预乘缩放（目前只处理过 `icon_heart`，用 `--only`）；`CHECKERBOARD` 6 张（claw_open、claw_closed、ufo_side、icon_shuffle、icon_pause、icon_prop_count）待写：沿外圈粗描边去除画进 RGB 的棋盘格背景。
+   - 去底后逐张检查透明度，截一张图标总览给用户，边缘不能有白边或棋盘格残留。AI_USAGE.md 注明由用户用 AI 生图工具生成。
+8. 界面皮肤（用户会放到 `assets_raw/ui/`：ui_panel、ui_ribbon、ui_btn_green、ui_btn_blue、ui_btn_orange、ui_btn_gray、ui_close、ui_badge）：九宫格切片，重做所有弹窗（暂停、胜利、失败、道具说明、广告确认、"+"扩容、复活）和按钮。
+   - 去掉现在按钮上的灰色高光条；统一布局：标题横幅 + 内容区 + 按钮区，间距一致，文字居中；弹出缩放回弹，关闭缩小淡出；
+   - ui_btn_green、ui_btn_blue 的棋盘格背景画进了 RGB，需要去底，其余真透明；
+   - 按钮下方用代码叠一层同色系深色底座（约按钮高度 12%）和柔和投影，按下沉到底座、松开回弹；
+   - ui_panel 按边框宽度九宫格切片，四角不拉伸；
+   - **皮肤未就位前先做第 7 项和其他步骤，不要阻塞。**
+9. 完成后截图：道具说明面板（库存 0）、暂停面板、失败面板、胜利面板、道具栏，以及图标总览。
+- 现有弹窗代码：`HudView::drawPanelFrame / drawButtons / drawResult / drawOverlay`，`DrawUtil::drawButton3D`（灰色高光条在这里），广告弹窗在 `app/main.cpp` 的 `AdDialog`。
+
+### D. 网页版（A、B、C 之后）
+10. Emscripten 编译成 WebAssembly（raylib PLATFORM_WEB）：core 不改，只在 app/view 适配；鼠标 + 触屏，竖屏自适应窗口；音频首次点击后启动；存读档用浏览器本地存储；输出到 `web/`，可直接上传 itch.io HTML5 项目；README 写构建命令和上传步骤。**需要安装 emsdk 时，先告诉用户命令和用途，确认后再装。**
+
+### 仍待做（第 3–7 步，原计划）
+- 第 3 步去"半成品感"：先做质量审查（ref/ 视频抽帧或 `ref/layout_reference_ring.png` 对照）列出最廉价的 10 处给用户看后再改；字体统一换站酷快乐体（ZCOOL KuaiLe，OFL），去掉"LEVEL 2"中英混搭；开始界面 + 关卡过渡；统一圆角 / 描边 / 投影。（与 C8 皮肤有重叠，按皮肤统一。）
+- 第 4 步音效：CC0（如 Kenney），**下载前先给来源链接等用户确认**；静音开关；来源写进 AI_USAGE.md。
+- 第 5 步录制管线：`--record` 管道直送 ffmpeg（1080×1920、60fps、H.264 CRF 18），按事件时间混音；保留 PNG 序列模式。
+- 第 6 步视频素材与文档（VIDEO_SCRIPT、ARCHITECTURE、EXTENSION_EXAMPLE 彩虹炸弹、SELF_REVIEW、AI_USAGE、README），分镜新增"误点扣爱心 → 看广告复活"。
+- 第 7 步《代码走读》。
 
 ### 之后（第 2–7 步，每步完成后汇报）
 - 第 2 步图标：用户补充的要求——
