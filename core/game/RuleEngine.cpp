@@ -35,6 +35,7 @@ bool newGame(const World& w, GameModel& m, std::string* error) {
         v.lotPose = pc;
     }
     m.slots = SlotManager(w.level.slots, w.layout.stallMax);
+    m.zoneHolder.assign(w.net.conflictZones().size(), kInvalidId);
     return true;
 }
 
@@ -44,12 +45,18 @@ RuleEngine::RuleEngine(const World& world, GameModel& model) : world_(world), m_
 
 void RuleEngine::rebuildRoutes() {
     routes_.assign(m_.vehicles.size(), Route{});
+    zoneSpans_.assign(m_.vehicles.size(), {});
+    if (m_.zoneHolder.size() != world_.net.conflictZones().size())
+        m_.zoneHolder.assign(world_.net.conflictZones().size(), kInvalidId);
     for (auto& v : m_.vehicles) {
         const auto kind = v.route;
         if (kind != RouteKind::None) {
-            const float s = v.s;
+            const Vehicle saved = v;  // startRoute resets the progress fields
             startRoute(v, kind);
-            v.s = s;
+            v.s = saved.s;
+            v.waiting = saved.waiting;
+            v.holdUntil = saved.holdUntil;
+            v.requestTick = saved.requestTick;
         }
     }
 }
@@ -79,7 +86,7 @@ void RuleEngine::startRoute(Vehicle& v, RouteKind kind) {
         case RouteKind::LotExit: r = n.lotExit(v.lotPose); break;
         case RouteKind::StallToMerge: r = n.stallToMerge(v.stall); break;
         case RouteKind::DivertToStall: r = n.divertToStall(v.stall); break;
-        case RouteKind::Lift: r = n.lift(); break;
+        case RouteKind::Lift: r = n.lift(v.liftFrom); break;
         case RouteKind::None: break;
     }
     if (routes_.size() < m_.vehicles.size()) routes_.resize(m_.vehicles.size());
@@ -87,6 +94,90 @@ void RuleEngine::startRoute(Vehicle& v, RouteKind kind) {
     v.route = kind;
     v.s = 0.f;
     v.waiting = false;
+    v.requestTick = -1;
+    computeZoneSpans(v.id);
+    // Reversing out of a stall moves against the lane's flow: every zone the manoeuvre touches
+    // (until the car has driven back past them) is reserved at once before it starts, so a car
+    // never holds a zone while waiting for one behind it (no circular wait).
+    v.holdUntil = 0.f;
+    const Route& rt = routes_[static_cast<size_t>(v.id)];
+    if (rt.reverseEnd > 0.f)
+        for (const auto& sp : zoneSpans_[static_cast<size_t>(v.id)])
+            if (sp.sIn <= rt.reverseEnd) v.holdUntil = std::max(v.holdUntil, sp.sOut);
+}
+
+bool RuleEngine::airborne(VehicleId id) const {
+    const Vehicle& v = m_.vehicles.at(static_cast<size_t>(id));
+    return v.route == RouteKind::Lift && v.s < routes_[static_cast<size_t>(id)].airEnd;
+}
+
+Obb RuleEngine::body(const Vehicle& v, Vec2f pos, Vec2f heading, float grow) const {
+    return {pos, heading, world_.carLength(v.size) + 2.f * grow, world_.carWidth(v.size) + 2.f * grow};
+}
+
+Obb RuleEngine::body(VehicleId id) const {
+    return body(m_.vehicles.at(static_cast<size_t>(id)), position(id), heading(id));
+}
+
+void RuleEngine::computeZoneSpans(VehicleId id) {
+    if (zoneSpans_.size() < m_.vehicles.size()) zoneSpans_.resize(m_.vehicles.size());
+    auto& spans = zoneSpans_[static_cast<size_t>(id)];
+    spans.clear();
+    const Vehicle& v = m_.vehicles[static_cast<size_t>(id)];
+    const Route& r = routes_[static_cast<size_t>(id)];
+    const auto& zones = world_.net.conflictZones();
+    const float step = 3.f, len = r.path.length();
+    std::vector<int> open(zones.size(), -1);  // index into spans of the zone's open interval
+    for (float s = r.airEnd;; s = std::min(len, s + step)) {  // in the air nothing conflicts
+        const Obb b = body(v, r.path.positionAt(s), r.headingAt(s), world_.layout.conflictMargin);
+        for (size_t z = 0; z < zones.size(); ++z) {
+            const bool in = overlaps(b, rectObb(zones[z].x0, zones[z].y0, zones[z].x1, zones[z].y1));
+            if (in && open[z] < 0) {
+                open[z] = static_cast<int>(spans.size());
+                spans.push_back({static_cast<int>(z), s, s});
+            } else if (in) {
+                spans[static_cast<size_t>(open[z])].sOut = s;
+            } else {
+                open[z] = -1;
+            }
+        }
+        if (s >= len) break;
+    }
+    // One interval per zone, from the first touch to the last: a car keeps a zone it will touch
+    // again (a turning car's tail swinging back), it never has to win it back.
+    std::vector<ZoneSpan> merged;
+    for (const auto& sp : spans) {
+        auto it = std::find_if(merged.begin(), merged.end(), [&](const ZoneSpan& m) { return m.zone == sp.zone; });
+        if (it == merged.end()) merged.push_back(sp);
+        else { it->sIn = std::min(it->sIn, sp.sIn); it->sOut = std::max(it->sOut, sp.sOut); }
+    }
+    spans = std::move(merged);
+}
+
+std::vector<int> RuleEngine::zonesOn(VehicleId id, float a, float b) const {
+    std::vector<int> out;
+    for (const auto& sp : zoneSpans_[static_cast<size_t>(id)])
+        if (sp.sIn <= b && sp.sOut >= a && std::find(out.begin(), out.end(), sp.zone) == out.end()) out.push_back(sp.zone);
+    return out;
+}
+
+float RuleEngine::nextUnheldZoneS(VehicleId id, float from, float to) const {
+    float first = 1e30f;
+    for (const auto& sp : zoneSpans_[static_cast<size_t>(id)])
+        if (sp.sOut >= from && sp.sIn <= to && m_.zoneHolder[static_cast<size_t>(sp.zone)] != id)
+            first = std::min(first, std::max(from, sp.sIn));
+    return first;
+}
+
+void RuleEngine::releaseZones(Vehicle& v, bool all) {
+    // keep: zones under the body (and the reversing window), plus reserved zones still ahead
+    std::vector<int> keep = all ? std::vector<int>{} : zonesOn(v.id, v.s, std::max(v.s, v.holdUntil));
+    if (!all)
+        for (const auto& sp : zoneSpans_[static_cast<size_t>(v.id)])
+            if (sp.sIn > v.s && m_.zoneHolder[static_cast<size_t>(sp.zone)] == v.id) keep.push_back(sp.zone);
+    for (size_t z = 0; z < m_.zoneHolder.size(); ++z)
+        if (m_.zoneHolder[z] == v.id && std::find(keep.begin(), keep.end(), static_cast<int>(z)) == keep.end())
+            m_.zoneHolder[z] = kInvalidId;
 }
 
 const Route* RuleEngine::route(VehicleId id) const {
@@ -99,7 +190,7 @@ Vec2f RuleEngine::position(VehicleId id) const {
     switch (v.state) {
         case VehicleState::InParking: return world_.net.lotCarCenter(v.lotPose);
         case VehicleState::Parked: return world_.net.stallCenter(v.stall);
-        case VehicleState::Stashed: return {world_.layout.loopCenter.x, world_.layout.loopCenter.y};
+        case VehicleState::Stashed: return world_.net.stashPoint();
         default: break;
     }
     if (const Route* r = route(id)) return r->path.positionAt(v.s);
@@ -118,7 +209,7 @@ Vec2f RuleEngine::heading(VehicleId id) const {
             }
             break;
         case VehicleState::Parked: return world_.net.stallHeading();
-        case VehicleState::Stashed: return {0, -1};
+        case VehicleState::Stashed: return {1, 0};
         default: break;
     }
     if (const Route* r = route(id)) return r->headingAt(v.s);
@@ -140,6 +231,14 @@ void RuleEngine::apply(const Command& c) {
         return &m_.vehicles[static_cast<size_t>(id)];
     };
     const bool playing = m_.outcome == Outcome::Playing;
+    // Props may also rescue a failed game (the fail panel offers them): a successful prop puts the
+    // game back into play; the fail rule is evaluated again at the next rest point.
+    const bool propOk = playing || m_.outcome == Outcome::Fail;
+    auto rescue = [&]() {
+        if (m_.outcome != Outcome::Fail) return;
+        m_.outcome = Outcome::Playing;
+        emit(EventType::OutcomeChanged, kInvalidId, static_cast<int>(m_.outcome));
+    };
     switch (c.type) {
         case CommandType::TapLotCar: {
             Vehicle* v = vehicle(c.target);
@@ -148,7 +247,8 @@ void RuleEngine::apply(const Command& c) {
             if (!blockers.empty()) { emit(EventType::Bumped, v->id, blockers.front()); return; }  // state unchanged
             if (!m_.slots.hasFree()) { emit(EventType::SlotsFull, v->id); return; }
             v->stall = m_.slots.reserve(v->id);  // quota taken now, bound to a stall
-            m_.lot.remove(v->id);
+            // D15: the car stays in the lot grid until its body has left its own spot, so the
+            // cars it still physically blocks keep bumping instead of driving into it
             startRoute(*v, RouteKind::LotExit);
             setState(*v, VehicleState::ToEntrance);
             emit(EventType::Dispatched, v->id, v->stall);
@@ -168,6 +268,7 @@ void RuleEngine::apply(const Command& c) {
             if (!m_.slots.hasFree()) { emit(EventType::SlotsFull, v->id); return; }
             v->stall = m_.slots.reserve(v->id);
             m_.stash = kInvalidId;
+            v->liftFrom = world_.net.stashPoint();
             startRoute(*v, RouteKind::Lift);
             setState(*v, VehicleState::ToEntrance);
             emit(EventType::StashChanged, kInvalidId, -1);
@@ -187,19 +288,21 @@ void RuleEngine::apply(const Command& c) {
             break;
         case CommandType::PropUfo: {
             Vehicle* v = vehicle(c.target);
-            if (!playing || !v || v->state != VehicleState::InParking) { emit(EventType::NotWaiting, c.target); return; }
+            if (!propOk || !v || v->state != VehicleState::InParking) { emit(EventType::NotWaiting, c.target); return; }
             if (!m_.slots.hasFree()) { emit(EventType::SlotsFull, v->id); return; }
             v->stall = m_.slots.reserve(v->id);  // still takes a quota
             m_.lot.remove(v->id);                // lifted over the blockers
+            v->liftFrom = world_.net.lotCarCenter(v->lotPose);
             startRoute(*v, RouteKind::Lift);
             setState(*v, VehicleState::ToEntrance);
             emit(EventType::Dispatched, v->id, v->stall);
             emit(EventType::QuotaChanged, kInvalidId, m_.slots.used(), m_.slots.capacity());
+            rescue();
             break;
         }
         case CommandType::PropClaw: {
             Vehicle* v = vehicle(c.target);
-            if (!playing || !v || v->state != VehicleState::Parked || m_.stash != kInvalidId) {
+            if (!propOk || !v || v->state != VehicleState::Parked || m_.stash != kInvalidId) {
                 emit(EventType::NotWaiting, c.target);
                 return;
             }
@@ -207,15 +310,18 @@ void RuleEngine::apply(const Command& c) {
             release(*v);  // the stash does not count against the quota
             m_.stash = v->id;
             emit(EventType::StashChanged, v->id, v->id);
+            emit(EventType::QuotaChanged, kInvalidId, m_.slots.used(), m_.slots.capacity());
+            rescue();
             break;
         }
         case CommandType::PropShuffle: {
-            if (!playing) return;
+            if (!propOk) return;
             // permute colors among lot cars of the same size: every color keeps its capacity sum
             for (VehicleSize size : {VehicleSize::Small, VehicleSize::Medium, VehicleSize::Large}) {
                 std::vector<VehicleId> ids;
-                for (const auto& pc : m_.lot.cars())
-                    if (pc.size == size) ids.push_back(pc.id);
+                for (const auto& pc : m_.lot.cars())  // parked ones only (not a car pulling out)
+                    if (pc.size == size && m_.vehicles[static_cast<size_t>(pc.id)].state == VehicleState::InParking)
+                        ids.push_back(pc.id);
                 std::sort(ids.begin(), ids.end());
                 std::vector<ColorId> colors;
                 for (VehicleId id : ids) colors.push_back(m_.vehicles[static_cast<size_t>(id)].color);
@@ -231,6 +337,7 @@ void RuleEngine::apply(const Command& c) {
                 m_.lot = lot;
             }
             emit(EventType::LotShuffled);
+            rescue();
             break;
         }
     }
@@ -267,7 +374,18 @@ void RuleEngine::moveTrack(std::vector<Contact>& contacts, bool& loopExited) {
         float limit = v->s + world_.timing.trackSpeed;
         for (const Leader& l : leaders)
             if (l.s > v->s) limit = std::min(limit, l.s - l.halfLen - len(*v) * 0.5f - world_.timing.minGap);
-        const float s0 = v->s, s1 = std::max(s0, limit);
+        const float s0 = v->s;
+        float s1 = std::max(s0, limit);
+        if (s1 > s0) {  // D15: on curves (the Ω neck) the arc gap is not enough; check the bodies
+            const TrackPath& t = net.track();
+            const Vec2f from = t.positionAt(s0);
+            for (; s1 > s0; s1 = std::max(s0, s1 - 1.5f)) {
+                const Vec2f pos = t.positionAt(s1);
+                const Vec2f d = pos - from;
+                if (!bodyBlocked(*v, from, pos, t.tangentAt(s1), d.lengthSq() > 1e-6f ? d.normalized() : t.tangentAt(s1))) break;
+                if (s1 - 1.5f <= s0) { s1 = s0; break; }
+            }
+        }
         if (v->state == VehicleState::OnTrack && s1 > s0) {
             for (int j = 0; j < N; ++j) {
                 const float c = world_.rings.contactS(j);
@@ -297,21 +415,36 @@ void RuleEngine::moveTrack(std::vector<Contact>& contacts, bool& loopExited) {
     }
 }
 
-bool RuleEngine::blockedAhead(const Vehicle& v, Vec2f from, Vec2f to, Vec2f dir, VehicleId* blocker) const {
+bool RuleEngine::bodyBlocked(const Vehicle& v, Vec2f from, Vec2f pos, Vec2f heading, Vec2f moveDir) const {
+    // The body grown by the bumper gap along its length (and a little sideways). A move is
+    // refused when it would newly touch another moving car, or get closer to one it already
+    // touches; moving away is always allowed (a turning car's swinging tail counts too).
+    (void)moveDir;
+    // Lengthwise the bumper gap is added; sideways the bodies are trimmed by 2 px a side, as
+    // neighbouring rows in the lot are a car width apart (cars side by side never "touch").
+    auto grown = [&](Vec2f p, Vec2f h) {
+        Obb o = body(v, p, h);
+        o.length += 2.f * world_.timing.minGap;
+        o.width -= 4.f;
+        return o;
+    };
+    const Obb next = grown(pos, heading);
+    const Vec2f curHeading = this->heading(v.id);
+    const float reach = len(v) * 0.5f + world_.timing.minGap + 4.f;
     for (const auto& u : m_.vehicles) {
-        if (u.id == v.id) continue;
-        const bool relevant = u.state == VehicleState::ToEntrance || u.state == VehicleState::ToSlot ||
-                              ((u.state == VehicleState::OnTrack) && u.s < world_.net.joinS() + 400.f);
-        if (!relevant) continue;
-        const Vec2f p = position(u.id);
-        const Vec2f rel = p - to;
-        const float need = (len(v) + len(u)) * 0.5f + world_.timing.minGap;
-        if (rel.lengthSq() >= need * need) continue;
-        if ((p - from).dot(dir) <= 0.f) continue;  // behind us
-        const float lateral = std::abs(rel.cross(dir));
-        if (lateral >= (world_.carWidth(v.size) + world_.carWidth(u.size)) * 0.5f) continue;  // side by side
-        if (blocker) *blocker = u.id;
-        return true;
+        if (u.id == v.id || !u.moving()) continue;
+        // a dispatched car that has not moved yet still stands in its lot spot like a parked car;
+        // a car in the air (UFO / claw) is above everything
+        if (u.route == RouteKind::LotExit && u.s <= 0.f) continue;
+        if (airborne(u.id)) continue;
+        const Vec2f pu = position(u.id);
+        const float r = reach + len(u) * 0.5f;
+        if ((pu - pos).lengthSq() > r * r) continue;
+        Obb other = body(u.id);
+        other.width -= 4.f;
+        if (!overlaps(next, other)) continue;
+        if (!overlaps(grown(from, curHeading), other)) return true;          // would newly touch
+        if ((pu - pos).lengthSq() < (pu - from).lengthSq()) return true;    // would get closer
     }
     return false;
 }
@@ -323,22 +456,42 @@ bool RuleEngine::mergeGapFree(const Vehicle& v) const {
         const float need = (len(v) + len(u)) * 0.5f + world_.timing.minGap;
         if (u.s >= join - need && u.s < join + need) return false;
     }
+    // and no car body (track, or another route ending here) right at the merge pose
+    const TrackPath& t = world_.net.track();
+    Obb me = body(v, t.positionAt(join), t.tangentAt(join));
+    me.length += 2.f * world_.timing.minGap;
+    for (const auto& u : m_.vehicles)
+        if (u.id != v.id && u.moving() && !airborne(u.id) && overlaps(me, body(u.id))) return false;
     return true;
 }
 
-// Off-track routes: one-way lanes; a car only waits for a car in front of it. If two cars wait
-// for each other (a car reversing out of a stall meets lane traffic), the lower id goes first.
+// Off-track routes (D15). Two mechanisms, both evaluated inside the tick:
+//  - conflict zones: before its body (grown by the zone margin) enters a zone, a car reserves
+//    every zone it lacks on [s, max(target, holdUntil)] at once; if any is held by another car
+//    it reserves nothing and stops short of the first zone it does not hold. Requests are served
+//    in request order: waiting since the earliest tick first, then the lower vehicle id.
+//  - body check: a car only advances as far as its body (plus the bumper gap) stays clear of
+//    every moving car ahead of it (following on the lane, the corridors, inside the lot).
 void RuleEngine::moveRoutes() {
     std::vector<Vehicle*> movers;
     for (auto& v : m_.vehicles)
         if (v.state == VehicleState::ToEntrance || v.state == VehicleState::ToSlot) movers.push_back(&v);
+    const Tick now = m_.tick;
+    std::sort(movers.begin(), movers.end(), [now](const Vehicle* a, const Vehicle* b) {
+        const Tick ka = a->requestTick < 0 ? now : a->requestTick, kb = b->requestTick < 0 ? now : b->requestTick;
+        return ka != kb ? ka < kb : a->id < b->id;
+    });
     for (Vehicle* v : movers) {
         const Route& r = routes_[static_cast<size_t>(v->id)];
-        if (v->state == VehicleState::ToEntrance && v->s >= r.path.length() - 1e-3f) {
+        const float len = r.path.length();
+        if (v->state == VehicleState::ToEntrance && v->s >= len - 1e-3f) {
             v->waiting = !mergeGapFree(*v);
             if (!v->waiting) {
+                releaseZones(*v, true);
                 v->route = RouteKind::None;
                 v->s = world_.net.joinS();
+                v->holdUntil = 0.f;
+                v->requestTick = -1;
                 ++v->laps;
                 setState(*v, VehicleState::OnTrack);
                 emit(EventType::Merged, v->id);
@@ -346,27 +499,62 @@ void RuleEngine::moveRoutes() {
             continue;
         }
         const float speed = v->s < r.reverseEnd ? world_.timing.reverseSpeed : world_.timing.offTrackSpeed;
-        const float target = std::min(v->s + speed, r.path.length());
-        const Vec2f from = r.path.positionAt(v->s), to = r.path.positionAt(target);
-        const Vec2f dir = (to - from).lengthSq() > 0.f ? (to - from).normalized() : r.path.tangentAt(v->s);
-        VehicleId b = kInvalidId;
-        if (blockedAhead(*v, from, to, dir, &b)) {
-            // mutual wait: the other car is also blocked by us -> lower id proceeds
-            const Vehicle& u = m_.vehicles[static_cast<size_t>(b)];
-            bool mutual = false;
-            if (u.route != RouteKind::None) {
-                const Route& ur = routes_[static_cast<size_t>(u.id)];
-                const float ut = std::min(u.s + world_.timing.offTrackSpeed, ur.path.length());
-                const Vec2f uf = ur.path.positionAt(u.s), uto = ur.path.positionAt(ut);
-                const Vec2f ud = (uto - uf).lengthSq() > 0.f ? (uto - uf).normalized() : ur.path.tangentAt(u.s);
-                VehicleId back = kInvalidId;
-                mutual = blockedAhead(u, uf, uto, ud, &back) && back == v->id;
+        float target = std::min(v->s + speed, len);
+
+        // Conflict zones: all missing ones at once, or none. Global order (no circular wait):
+        // zones are numbered left to right and traffic flows left, so a car may only ever WAIT
+        // for zones numbered below every zone it holds. Any zone with a higher number that the
+        // route will still touch later is therefore reserved together with the current ones.
+        const float holdTo = std::max(target, v->holdUntil);
+        bool missing = false, available = true;
+        std::vector<int> need = zonesOn(v->id, v->s, holdTo);
+        int lowest = 1 << 30;
+        for (int z : need) lowest = std::min(lowest, z);
+        for (size_t z = 0; z < m_.zoneHolder.size(); ++z)
+            if (m_.zoneHolder[z] == v->id) lowest = std::min(lowest, static_cast<int>(z));
+        for (const auto& sp : zoneSpans_[static_cast<size_t>(v->id)])
+            if (sp.sIn > v->s && sp.zone > lowest && std::find(need.begin(), need.end(), sp.zone) == need.end())
+                need.push_back(sp.zone);
+        for (int z : need) {
+            const VehicleId h = m_.zoneHolder[static_cast<size_t>(z)];
+            if (h != v->id) {
+                missing = true;
+                if (h != kInvalidId) available = false;
             }
-            if (!(mutual && v->id < u.id)) continue;
         }
-        v->s = target;
-        if (v->state == VehicleState::ToSlot && v->s >= r.path.length() - 1e-3f) {
+        if (missing && available) {
+            for (int z : need) m_.zoneHolder[static_cast<size_t>(z)] = v->id;
+            v->requestTick = -1;
+        } else if (missing) {
+            if (v->requestTick < 0) v->requestTick = now;
+            target = std::min(target, nextUnheldZoneS(v->id, v->s, holdTo) - 0.5f);
+            if (target <= v->s) continue;  // wait outside the zone
+        }
+
+        // body check: back off in small steps until the new pose is clear (in the air nothing
+        // is in the way; the landing pose is checked like any other)
+        const Vec2f from = r.path.positionAt(v->s);
+        float s = target;
+        for (; s > v->s && s >= r.airEnd; s -= 1.5f) {
+            const Vec2f pos = r.path.positionAt(s);
+            Vec2f dir = pos - from;
+            dir = dir.lengthSq() > 1e-6f ? dir.normalized() : r.path.tangentAt(s) * (s < r.reverseEnd ? -1.f : 1.f);
+            if (!bodyBlocked(*v, from, pos, r.headingAt(s), dir)) break;
+        }
+        if (s <= v->s) continue;
+        v->s = s;
+        releaseZones(*v, false);
+        if (v->route == RouteKind::LotExit && m_.lot.contains(v->id)) {  // left its spot: free the grid
+            const ParkingCar& pc = v->lotPose;
+            const Vec2f a = world_.net.lotCellToScreen(static_cast<float>(pc.x), static_cast<float>(pc.y));
+            const Vec2f b = world_.net.lotCellToScreen(static_cast<float>(pc.x + pc.width()), static_cast<float>(pc.y + pc.height()));
+            if (!overlaps(body(v->id), rectObb(a.x, a.y, b.x, b.y))) m_.lot.remove(v->id);
+        }
+        if (v->state == VehicleState::ToSlot && v->s >= len - 1e-3f) {
+            releaseZones(*v, true);  // parked cars hold no zone
             v->route = RouteKind::None;
+            v->holdUntil = 0.f;
+            v->requestTick = -1;
             setState(*v, VehicleState::Parked);
         }
     }

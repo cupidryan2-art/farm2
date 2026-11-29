@@ -13,19 +13,22 @@ const char* nameOf(PropType p) {
 
 bool UfoProp::canUse(const RuleEngine& r, VehicleId t) const {
     const auto& m = r.model();
-    return m.outcome == Outcome::Playing && t >= 0 && t < static_cast<VehicleId>(m.vehicles.size()) &&
+    return m.outcome != Outcome::Win && t >= 0 && t < static_cast<VehicleId>(m.vehicles.size()) &&
            m.vehicles[static_cast<size_t>(t)].state == VehicleState::InParking && m.slots.hasFree();
 }
 
 bool ClawProp::canUse(const RuleEngine& r, VehicleId t) const {
     const auto& m = r.model();
-    return m.outcome == Outcome::Playing && m.stash == kInvalidId && t >= 0 &&
+    return m.outcome != Outcome::Win && m.stash == kInvalidId && t >= 0 &&
            t < static_cast<VehicleId>(m.vehicles.size()) && m.vehicles[static_cast<size_t>(t)].state == VehicleState::Parked;
 }
 
 bool ShuffleProp::canUse(const RuleEngine& r, VehicleId) const {
     const auto& m = r.model();
-    return m.outcome == Outcome::Playing && m.lot.cars().size() >= 2;
+    int parked = 0;
+    for (const auto& pc : m.lot.cars())
+        if (m.vehicles[static_cast<size_t>(pc.id)].state == VehicleState::InParking) ++parked;
+    return m.outcome != Outcome::Win && parked >= 2;
 }
 
 GameController::GameController(const World& world, GameModel& model, IGameHost& host)

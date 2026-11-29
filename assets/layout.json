@@ -113,5 +113,10 @@
       191,
       90
     ]
+  },
+  "conflictZones": {
+    "comment": "D15 (rules, not drawing): the band from the waiting stalls down to the lane is split into reservable conflict zones: a left corner (left corridor / left lot edge), vertical strips of about stripWidth px, and a right corner (right corridor / right lot edge). A car on an off-track route must hold every zone its body (grown by margin) touches; it reserves missing zones all at once before entering and waits outside when that fails. Shown in the F1 debug panel.",
+    "stripWidth": 112,
+    "margin": 16
   }
 }

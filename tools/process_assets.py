@@ -38,6 +38,8 @@ CAR_COLORS = {
     "绿": "green", "红": "red", "青": "cyan", "咖": "brown", "彩色": "rainbow",
 }
 FONTS_USED = ["fnt_bian", "btn_prop_num"]
+# Stylized Latin TTFs from the asset pack (titles, buttons, numbers; no CJK glyphs) -> fonts/
+TTF_USED = {"PoetsenOne-Regular-1.ttf": "poetsen_one.ttf", "Passion One.ttf": "passion_one.ttf"}
 
 # ColorId is the index in this list. Only enabled entries may appear in levels.
 COLOR_TABLE = [
@@ -108,7 +110,7 @@ def main():
             (out / "fonts" / f"{stem}.{ext}").unlink(missing_ok=True)
 
     manifest = {}
-    counts = {"fruit": 0, "car": 0, "track": 0, "font": 0}
+    counts = {"fruit": 0, "car": 0, "track": 0, "font": 0, "ttf": 0}
     unknown = []
 
     for name, data in iter_zip(raw / "水果资源.zip"):
@@ -131,6 +133,11 @@ def main():
 
     for name, data in iter_zip(raw / "font.zip"):
         stem, ext = name.rsplit(".", 1)
+        base = name.split("/")[-1]
+        if base in TTF_USED:
+            save(data, out / "fonts" / TTF_USED[base], manifest, f"fonts/{TTF_USED[base]}")
+            counts["ttf"] = counts.get("ttf", 0) + 1
+            continue
         if stem in FONTS_USED and ext in ("fnt", "png"):
             if ext == "fnt":
                 # fnt_bian.fnt declares "chars count=13" but lists 12 glyphs; raylib warns on
@@ -142,7 +149,7 @@ def main():
             save(data, out / "fonts" / name, manifest, f"fonts/{name}")
             counts["font"] += 1
 
-    expected = {"fruit": 9, "car": 3 * 8 * 10, "track": 1, "font": 2 * len(FONTS_USED)}
+    expected = {"fruit": 9, "car": 3 * 8 * 10, "track": 1, "font": 2 * len(FONTS_USED), "ttf": len(TTF_USED)}
     if counts != expected or unknown:
         print(f"unexpected asset set: counts={counts} expected={expected} unknown={unknown}",
               file=sys.stderr)

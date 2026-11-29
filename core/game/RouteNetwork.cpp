@@ -73,6 +73,48 @@ std::optional<RouteNetwork> RouteNetwork::build(const std::string& centerlineJso
         if (error) *error = "RouteNetwork: merge/diverge x not on the legs";
         return std::nullopt;
     }
+    // D15 conflict zones: the band from the top of a parked stall car down to the lane's lower
+    // edge, split into a left corner (left corridor + left lot edge), strips, and a right corner
+    // (right corridor + right lot edge). Every crossing / joining of off-track routes lies in it.
+    const float longest = layout.carSize[static_cast<int>(VehicleSize::Large)].x;
+    const float top = layout.stallRowY - longest * 0.5f - layout.conflictMargin;
+    // Strips reach down to just above the lot (a car turning off the lane swings its tail below
+    // the lane; a lot car waiting for a strip waits in its own spot, clear of that swing), but
+    // not into it (cars parked in the top row touch no strip). The corners reach down to the
+    // bottom of the screen and include the off-screen edge lanes beside the lot, where cars
+    // leaving the lot sideways turn up.
+    const float bottom = layout.parkingOriginY - layout.conflictMargin - 2.f;
+    const float cornerBottom = layout.screenH + 400.f;
+    const float leftEnd = layout.leftCorridorX + 100.f, rightStart = layout.rightCorridorX - 82.f;
+    n.zones_.push_back({-400.f, top, leftEnd, cornerBottom});
+    // Strips start below the corridor ends: a car turning from the left corridor onto the leg
+    // (or from the right leg into the right corridor) must touch only its corner zone there,
+    // otherwise it would hold a corner while waiting for a strip (circular wait with the lane).
+    float stripTop = top;
+    {
+        const float half = longest * 0.5f + layout.conflictMargin, hw = layout.carSize[2].y * 0.5f + layout.conflictMargin;
+        // only the corridor ends: up the left corridor onto the leg, and from the right leg down
+        // the right corridor (not the stalls, not the lane)
+        auto scan = [&](const Route& r) {
+            for (float s = 0.f; s <= r.path.length(); s += 3.f) {
+                const Vec2f p = r.path.positionAt(s), u = r.headingAt(s), v{-u.y, u.x};
+                if (p.y > layout.laneY - 100.f) continue;
+                if (p.x > leftEnd && p.x < rightStart) continue;
+                for (float a : {-half, half})
+                    for (float b : {-hw, hw}) {
+                        const Vec2f c = p + u * a + v * b;
+                        if (c.x > leftEnd && c.x < rightStart) stripTop = std::max(stripTop, c.y + 1.f);
+                    }
+            }
+        };
+        scan(n.stallToMerge(0));                       // left corridor part (x < leftEnd)
+        scan(n.divertToStall(layout.stallMax - 1));    // right leg / corridor part (x > rightStart)
+    }
+    const int strips = std::max(1, static_cast<int>(std::lround((rightStart - leftEnd) / layout.conflictStripWidth)));
+    const float w = (rightStart - leftEnd) / static_cast<float>(strips);
+    for (int i = 0; i < strips; ++i)
+        n.zones_.push_back({leftEnd + w * static_cast<float>(i), stripTop, leftEnd + w * static_cast<float>(i + 1), bottom});
+    n.zones_.push_back({rightStart, top, layout.screenW + 400.f, cornerBottom});
     return n;
 }
 
@@ -94,11 +136,20 @@ std::vector<Vec2f> RouteNetwork::toMerge() const {
             track_.positionAt(joinS())};
 }
 
-Route RouteNetwork::lift() const {
-    return Route{TrackPath(filletPolyline({legLineAtX(track_, mergeS_, layout_.leftCorridorX), track_.positionAt(joinS())},
-                                          layout_.turnRadius)),
-                 0.f};
+Route RouteNetwork::lift(Vec2f from) const {
+    const Vec2f down = legLineAtX(track_, mergeS_, layout_.leftCorridorX);
+    std::vector<Vec2f> pts;
+    const float air = distance(from, down);
+    const int n = std::max(2, static_cast<int>(air / 4.f));
+    for (int i = 0; i < n; ++i) pts.push_back(lerp(from, down, static_cast<float>(i) / static_cast<float>(n)));
+    std::vector<Vec2f> ground = filletPolyline({down, track_.positionAt(joinS())}, layout_.turnRadius);
+    pts.insert(pts.end(), ground.begin(), ground.end());
+    Route r{TrackPath(std::move(pts)), 0.f};
+    r.airEnd = air;
+    return r;
 }
+
+Vec2f RouteNetwork::stashPoint() const { return layout_.loopCenter + Vec2f{0.f, -72.f}; }
 
 Vec2f RouteNetwork::lotCellToScreen(float hx, float hy) const {
     return {layout_.parkingOriginX() + hx * layout_.halfCell(), layout_.parkingOriginY + hy * layout_.halfCell()};

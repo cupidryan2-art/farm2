@@ -6,6 +6,7 @@
 
 #include "core/board/BoardModel.h"
 #include "core/common/Rng.h"
+#include "core/common/Vec2f.h"
 #include "core/game/GameTypes.h"
 #include "core/game/SlotManager.h"
 #include "core/parking/ParkingLot.h"
@@ -27,6 +28,10 @@ struct Vehicle {
     float s = 0.f;                      // arc length on its route, or on the track
     int laps = 0;                       // completed loops
     bool waiting = false;               // at the end of a route, waiting for a gap to merge
+    // D15 conflict-zone reservation (off-track routes)
+    float holdUntil = 0.f;              // keep the zones of [s, holdUntil] (whole reversing manoeuvre)
+    Tick requestTick = -1;              // since when it waits for zones (-1: not waiting)
+    Vec2f liftFrom;                     // start of a Lift route (UFO: its lot spot; stash: the island)
 
     bool full() const { return load >= capacity; }
     bool moving() const {
@@ -48,6 +53,7 @@ struct GameModel {
     bool reviveUsed = false;
     std::vector<Command> pending;   // submitted, not yet applied
     int peakQuota = 0;              // statistics: most quotas held at once
+    std::vector<VehicleId> zoneHolder;  // D15: per conflict zone, the car holding it (or kInvalidId)
 };
 
 // Fresh game for the world's level: board from the level rings, lot from the generator.

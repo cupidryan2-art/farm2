@@ -78,6 +78,10 @@ std::optional<LayoutConfig> loadLayoutConfig(const std::string& path, std::strin
         c.mergeZone = rt.at("mergeZone").get<float>();
         c.lotTurnRadius = rt.at("lotTurnRadius").get<float>();
         c.runIn = rt.at("runIn").get<float>();
+        if (j.contains("conflictZones")) {
+            c.conflictStripWidth = j["conflictZones"].at("stripWidth").get<float>();
+            c.conflictMargin = j["conflictZones"].at("margin").get<float>();
+        }
         const char* sizeKeys[3] = {"small", "medium", "large"};
         for (int i = 0; i < 3; ++i) c.carSize[i] = vec(j.at("carSize").at(sizeKeys[i]));
         const auto& pr = j.at("props");

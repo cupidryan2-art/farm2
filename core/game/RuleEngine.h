@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/board/RefillPlanner.h"
+#include "core/common/Obb.h"
 #include "core/game/GameModel.h"
 #include "core/game/World.h"
 
@@ -51,6 +52,7 @@ public:
     const Route* route(VehicleId v) const;
     std::vector<VehicleId> parkedUseful() const;  // waiting cars whose color is on ring 0
     bool deadlocked() const;                      // the fail rule, evaluated on the current state
+    bool airborne(VehicleId v) const;             // carried by the UFO / claw right now
 
     const World& world() const { return world_; }
     GameModel& model() { return m_; }
@@ -59,14 +61,26 @@ public:
     // Rebuilds cached routes after the model was replaced (snapshot load).
     void rebuildRoutes();
 
+    // Car body on screen at a pose (layout carSize), optionally grown by `grow` px on every side.
+    Obb body(const Vehicle& v, Vec2f pos, Vec2f heading, float grow = 0.f) const;
+    Obb body(VehicleId id) const;
+
 private:
     void apply(const Command& c);
     void setState(Vehicle& v, VehicleState s);
     void startRoute(Vehicle& v, RouteKind kind);
     void moveTrack(std::vector<Contact>& contacts, bool& loopExited);
     void moveRoutes();
-    bool blockedAhead(const Vehicle& v, Vec2f from, Vec2f to, Vec2f dir, VehicleId* blocker) const;
+    // D15: true if `v` at the given pose would touch (minGap included) the body of another
+    // moving car that lies ahead in the direction of motion.
+    bool bodyBlocked(const Vehicle& v, Vec2f from, Vec2f pos, Vec2f heading, Vec2f moveDir) const;
     bool mergeGapFree(const Vehicle& v) const;
+    // Conflict zones the car's route touches on [a, b] (precomputed spans per route).
+    std::vector<int> zonesOn(VehicleId id, float a, float b) const;
+    // Lowest route s at which a zone not in `held` is entered after `from` (or +inf).
+    float nextUnheldZoneS(VehicleId id, float from, float to) const;
+    void releaseZones(Vehicle& v, bool all);
+    void computeZoneSpans(VehicleId id);
     void resolveContacts(std::vector<Contact>& contacts);
     void refillIfNeeded();
     void release(Vehicle& v);
@@ -77,6 +91,8 @@ private:
     const World& world_;
     GameModel& m_;
     std::vector<Route> routes_;  // per vehicle id, valid while v.route != None
+    struct ZoneSpan { int zone; float sIn, sOut; };
+    std::vector<std::vector<ZoneSpan>> zoneSpans_;  // per vehicle id: route s-intervals inside each zone
     std::vector<GameEvent> events_;
     std::vector<RefillPlan> refills_;
     std::vector<Contact> lastContacts_;

@@ -3,6 +3,7 @@
 //   farm_sim --level L1 [--solve] [--budget N] [--max-resends R] [--assets DIR] [--json out.json]
 //   farm_sim --all --solve
 //   farm_sim --bake-lot L1 [--bake-lot L2]   regenerate assets/levels/<id>.lot.json
+//   farm_sim --level L1 --random 1000         random-policy failure rate (D18)
 //
 // Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
 // Solve: shortest solution in player actions (see Solver.h), difficulty metrics:
@@ -18,6 +19,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Solver.h"
+#include "core/common/Rng.h"
 #include "core/game/Snapshot.h"
 #include "core/parking/ParkingGenerator.h"
 
@@ -34,7 +36,47 @@ struct Args {
     std::string json;
     std::string replayOut;
     std::vector<std::string> bake;
+    int randomGames = 0;
 };
+
+// D18 random policies, acting at every rest point, no props, no revive:
+//   uniform: uniformly among ALL legal taps (a lot car that can leave while a quota is free,
+//            or any waiting car);
+//   greedy : like a casual player who looks at the inner ring: if some legal tap sends a car
+//            whose color is on the inner ring, pick uniformly among those; otherwise uniformly
+//            among all legal taps.
+// Returns the outcome (Playing = gave up after 400 actions).
+Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, bool greedy, int* actionsOut,
+                   Replay* record = nullptr) {
+    GameModel m = start;
+    RuleEngine e(w, m);
+    Rng rng(seed);
+    int actions = 0;
+    e.runUntilQuiet(60 * 60);
+    while (m.outcome == Outcome::Playing && actions < 400) {
+        std::vector<Command> legal;
+        if (m.slots.hasFree())
+            for (const auto& pc : m.lot.cars())
+                if (m.lot.canExit(pc.id)) legal.push_back({m.tick, CommandType::TapLotCar, pc.id});
+        for (const auto& v : m.vehicles)
+            if (v.state == VehicleState::Parked) legal.push_back({m.tick, CommandType::TapStallCar, v.id});
+        if (legal.empty()) break;  // cannot happen while Playing at rest (the fail rule fires first)
+        if (greedy) {
+            std::vector<Command> useful;
+            for (const Command& c : legal)
+                if (m.board.innerHasColor(m.vehicles[static_cast<size_t>(c.target)].color)) useful.push_back(c);
+            if (!useful.empty()) legal = std::move(useful);
+        }
+        const Command pick = legal[rng.below(static_cast<uint32_t>(legal.size()))];
+        if (record) record->commands.push_back(pick);
+        e.submit(pick);
+        ++actions;
+        e.runUntilQuiet(60 * 60);
+        if (m.outcome == Outcome::Playing && !e.quiescent()) e.runUntilQuiet(60 * 60);
+    }
+    if (actionsOut) *actionsOut = actions;
+    return m.outcome;
+}
 
 // Regenerates the level's parking lot and writes it as the baked lot (core/game/LevelLot.h).
 int bake(const Args& a) {
@@ -130,6 +172,26 @@ int run(const Args& a) {
                            {"peakQuota", r.peakQuota}, {"nodes", r.nodes},            {"seconds", secs}};
             allOk = allOk && r.solved;
         }
+        for (bool greedy : {false, true}) {
+            if (a.randomGames <= 0) break;
+            int wins = 0, fails = 0, stuck = 0;
+            long long actionSum = 0;
+            for (int g = 0; g < a.randomGames; ++g) {
+                int n = 0;
+                Replay rep{id, {}};
+                const Outcome o = randomGame(*world, m, 0xD18ull * 1000003ull + static_cast<uint64_t>(g), greedy, &n, &rep);
+                if (o == Outcome::Fail && fails == 0 && greedy && !a.replayOut.empty())  // a sample failed game
+                    std::ofstream(a.replayOut + "/" + id + "_random_fail.json") << replayToJson(rep).dump(1);
+                (o == Outcome::Win ? wins : o == Outcome::Fail ? fails : stuck)++;
+                actionSum += n;
+            }
+            const double rate = static_cast<double>(fails) / a.randomGames;
+            std::printf("%s random policy (%d games): fail %.1f%% (%d), win %d, gave up %d, avg %.1f actions\n",
+                        greedy ? "greedy " : "uniform", a.randomGames, rate * 100.0, fails, wins, stuck,
+                        static_cast<double>(actionSum) / a.randomGames);
+            lj[greedy ? "randomGreedy" : "randomUniform"] = {
+                {"games", a.randomGames}, {"failRate", rate}, {"wins", wins}, {"fails", fails}, {"gaveUp", stuck}};
+        }
         report.push_back(lj);
     }
     if (!a.json.empty()) std::ofstream(a.json) << report.dump(2);
@@ -152,6 +214,7 @@ int main(int argc, char** argv) {
         else if (k == "--json") a.json = next();
         else if (k == "--replay-out") a.replayOut = next();
         else if (k == "--bake-lot") a.bake.push_back(next());
+        else if (k == "--random") a.randomGames = std::atoi(next().c_str());
         else { std::fprintf(stderr, "unknown argument %s\n", k.c_str()); return 2; }
     }
     if (!a.bake.empty()) return bake(a);

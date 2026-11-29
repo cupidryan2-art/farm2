@@ -13,6 +13,7 @@
 //   --via-taps      play TapLotCar / TapStallCar commands as clicks on the car's current
 //                   on-screen position (exercises hit testing + GameController like a player)
 //   --expect win|fail   exit code 1 unless the run reaches this outcome (ctest)
+//   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
 //
 // Every game's input is saved as a replay (D19): interactive runs write replays/last.json next to
 // the assets directory after every accepted input (the previous game moves to replays/prev.json
@@ -63,6 +64,7 @@ struct Args {
     std::string screenshot, atTick = "0";
     long long maxTicks = 60LL * 60 * 10;
     bool viaTaps = false;
+    std::vector<std::pair<long long, Vec2f>> taps;  // --tap TICK:x,y (logical px)
     std::string saveReplay;
     std::string expect;
 };
@@ -94,6 +96,16 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--at-tick") a.atTick = next();
         else if (k == "--max-ticks") a.maxTicks = std::atoll(next().c_str());
         else if (k == "--via-taps") a.viaTaps = true;
+        else if (k == "--tap") {
+            const std::string v = next();
+            long long t = 0;
+            float x = 0, y = 0;
+            if (std::sscanf(v.c_str(), "%lld:%f,%f", &t, &x, &y) != 3) {
+                std::fprintf(stderr, "bad --tap %s (expected TICK:x,y)\n", v.c_str());
+                return false;
+            }
+            a.taps.push_back({t, {x, y}});
+        }
         else if (k == "--expect") a.expect = next();
         else if (k == "--save-replay") a.saveReplay = next();
         else if (k == "--shot") {
@@ -185,6 +197,8 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
                          outcomeTick < 0 ? "undecided" : "decided");
             return 1;
         }
+        for (const auto& [tt, at] : a.taps)
+            if (tt == t) scene.tap(at);
         while (nextCmd < commands.size() && commands[nextCmd].tick <= scene.model().tick) {
             const Command& c = commands[nextCmd++];
             const bool tap = c.type == CommandType::TapLotCar || c.type == CommandType::TapStallCar;
@@ -273,11 +287,11 @@ int main(int argc, char** argv) {
         while (!WindowShouldClose()) {
             if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
             if (IsKeyPressed(KEY_R)) load(scene->levelId());
-            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) scene->tap(fv(viewport.screenToLogical(GetMousePosition())));
+            scene->pointer(fv(viewport.screenToLogical(GetMousePosition())), IsMouseButtonDown(MOUSE_BUTTON_LEFT));
             switch (scene->takeRequest()) {
                 case SceneRequest::Retry: load(scene->levelId()); break;
                 case SceneRequest::NextLevel: load(scene->nextLevelId()); break;
-                case SceneRequest::None: break;
+                default: break;
             }
             scene->update(GetFrameTime());
             saver.save(*scene);

@@ -23,9 +23,15 @@
 
 namespace farm {
 
+// D15: a reservable area where off-track routes cross or join (axis-aligned, logical px).
+struct ConflictZone {
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+};
+
 struct Route {
     TrackPath path;
     float reverseEnd = 0.f;   // for s < reverseEnd the car moves backwards
+    float airEnd = 0.f;       // for s < airEnd the car is carried through the air (UFO, stash)
     Vec2f headingAt(float s) const {
         const Vec2f t = path.tangentAt(s);
         return s < reverseEnd ? Vec2f{-t.x, -t.y} : t;
@@ -62,7 +68,13 @@ public:
     Route lotExit(const ParkingCar& car) const;     // parking spot -> track (ends at joinS)
     Route divertToStall(int stall) const;           // track (from leaveS) -> into stall i
     Route stallToMerge(int stall) const;            // reverse out of stall i -> track (ends at joinS)
-    Route lift() const;                             // UFO / stash: set down on the left leg -> joinS
+    // UFO / stash: carried through the air from `from` to the top of the left corridor (airEnd),
+    // set down there, then on to joinS.
+    Route lift(Vec2f from) const;
+    Vec2f stashPoint() const;                       // where the stashed car waits (on the island)
+
+    // D15 conflict zones, left to right: left corner, strips over the stalls / lane, right corner.
+    const std::vector<ConflictZone>& conflictZones() const { return zones_; }
 
     // Parking grid <-> screen.
     Vec2f lotCellToScreen(float hx, float hy) const;  // half-cell coordinates
@@ -77,6 +89,7 @@ private:
     LayoutConfig layout_;
     TrackPath track_;
     float mergeS_ = 0.f, divergeS_ = 0.f;
+    std::vector<ConflictZone> zones_;
 };
 
 } // namespace farm

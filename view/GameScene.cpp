@@ -2,6 +2,7 @@
 
 #include <raylib.h>
 
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <optional>
@@ -26,6 +27,57 @@ struct GameScene::Impl {
     std::unique_ptr<HudView> hud;
     double accumulator = 0.0;
     SceneRequest request = SceneRequest::None;
+    int select = -1;        // prop waiting for its target (PropType index), -1 none
+    int propsUsed = 0;
+    int pressedPanel = -1, pressedProp = -1;
+    bool wasDown = false;
+
+    bool propTarget(int prop, VehicleId v) const { return ctl->prop(static_cast<PropType>(prop)).canUse(ctl->rules(), v); }
+    bool anyTarget(int prop) const {
+        const IPropHandler& h = ctl->prop(static_cast<PropType>(prop));
+        if (!h.needsTarget()) return h.canUse(ctl->rules(), kInvalidId);
+        for (const auto& v : model.vehicles)
+            if (h.canUse(ctl->rules(), v.id)) return true;
+        return false;
+    }
+    bool propsLive() const { return model.outcome == Outcome::Playing || (model.outcome == Outcome::Fail && hud->hidden()); }
+    std::array<PropUi, 3> propStates() const {
+        std::array<PropUi, 3> st{};
+        for (int i = 0; i < 3; ++i) {
+            const bool ok = propsLive() && host.propCount(static_cast<PropType>(i)) > 0 && anyTarget(i);
+            st[static_cast<size_t>(i)] = select == i ? PropUi::Active : ok ? PropUi::Normal : PropUi::Disabled;
+        }
+        return st;
+    }
+    void toast(const char* key) { fx->toast(ctx->str(key), ctx->renderTick); }
+
+    // A prop button was tapped: enter target selection (or use the shuffle at once); a prop
+    // that cannot be used says why instead of doing nothing.
+    void onPropTap(int i) {
+        if (select == i) { select = -1; return; }
+        const PropType t = static_cast<PropType>(i);
+        if (!propsLive()) return;
+        if (host.propCount(t) <= 0) return toast("prop_empty");
+        if (!anyTarget(i)) {
+            if (t == PropType::Ufo) return toast(model.slots.hasFree() ? "prop_no_target_ufo" : "slots_full");
+            if (t == PropType::Claw) return toast(model.stash != kInvalidId ? "prop_stash_full" : "prop_no_target_claw");
+            return toast("prop_shuffle_none");
+        }
+        if (!ctl->prop(t).needsTarget()) {
+            if (ctl->useProp(t)) ++propsUsed;
+            select = -1;
+            return;
+        }
+        select = i;
+    }
+
+    void onRequest(SceneRequest r) {
+        switch (r) {
+            case SceneRequest::Revive: ctl->requestRevive(); break;
+            case SceneRequest::UseProps: hud->setHidden(true); break;
+            default: request = r; break;
+        }
+    }
     std::string nextLevel;
 
     Impl(ResourceManager& r, IGameHost& h) : res(r), host(h) {}
@@ -35,6 +87,10 @@ struct GameScene::Impl {
         ctl->stepOnce();  // rules first; the bus notifies the views afterwards
         for (const RefillPlan& p : ctl->rules().drainRefills()) board->onRefill(p);
         if (model.outcome != Outcome::Playing && ctx->outcomeTick < 0) ctx->outcomeTick = static_cast<double>(model.tick);
+        if (model.outcome == Outcome::Playing && ctx->outcomeTick >= 0) {  // revived / rescued by a prop
+            ctx->outcomeTick = -1.0;
+            hud->setHidden(false);
+        }
     }
 
     void drawRoute(const Route& r, Color col) {
@@ -45,6 +101,19 @@ struct GameScene::Impl {
     // F1 only: centerline, contact points, junctions, stall routes, live routes of moving cars.
     void drawDebug() {
         const RouteNetwork& net = world.net;
+        // D15 conflict zones: outline, filled while held (holder id in the corner)
+        const auto& zones = net.conflictZones();
+        for (size_t z = 0; z < zones.size(); ++z) {
+            const ConflictZone& c = zones[z];
+            const Rectangle r{c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0};
+            const VehicleId h = z < model.zoneHolder.size() ? model.zoneHolder[z] : kInvalidId;
+            if (h != kInvalidId) DrawRectangleRec(r, {255, 140, 0, 50});
+            DrawRectangleLinesEx(r, 2.f, {255, 140, 0, 160});
+            char id[24];
+            std::snprintf(id, sizeof id, "Z%zu%s%d", z, h != kInvalidId ? ":#" : "", h != kInvalidId ? h : 0);
+            DrawText(h != kInvalidId ? id : TextFormat("Z%zu", z), static_cast<int>(std::max(4.f, c.x0 + 4)), static_cast<int>(c.y0 + 4), 20,
+                     {160, 80, 0, 230});
+        }
         const auto& pts = net.track().points();
         for (size_t i = 1; i < pts.size(); ++i) DrawLineEx(rv(pts[i - 1]), rv(pts[i]), 3.f, RED);
         for (int j = 0; j < world.rings.perRing(); ++j) DrawCircleV(rv(net.track().positionAt(world.rings.contactS(j))), 6, YELLOW);
@@ -112,7 +181,10 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
     if (!d.board->ok()) return fail("track placement failed");
     d.vehicles = std::make_unique<VehicleView>(*d.ctx);
     d.fx = std::make_unique<FxView>(*d.ctx, *d.vehicles);
-    d.ctl->bus().subscribe([&d](const GameEvent& e) { d.fx->onEvent(e); });
+    d.ctl->bus().subscribe([&d](const GameEvent& e) {
+        d.fx->onEvent(e);
+        d.vehicles->onEvent(e);
+    });
 
     const int n = levelId.size() > 1 ? std::atoi(levelId.c_str() + 1) : 1;
     const std::string next = "L" + std::to_string(n + 1);
@@ -152,20 +224,43 @@ void GameScene::draw() {
     d.board->drawSign();
     d.vehicles->draw();
     d.fx->drawFlights();
+    d.hud->setPropsUsed(d.propsUsed);
+    if (d.select >= 0) {  // prop target selection: everything dimmed but the valid targets
+        const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(d.ctx->renderTick) * 0.18f);
+        DrawRectangle(0, 0, 1080, 1920, {20, 14, 8, 130});
+        for (const auto& v : d.model.vehicles)
+            if (d.propTarget(d.select, v.id)) d.vehicles->drawHighlighted(v.id, pulse);
+        d.hud->drawBanner(d.ctx->str(d.select == 0 ? "prop_hint_ufo" : "prop_hint_claw") + "  ·  " + d.ctx->str("prop_cancel_hint"),
+                          pulse);
+    } else if (d.model.outcome == Outcome::Fail && d.hud->hidden()) {
+        d.hud->drawBanner(d.ctx->str("use_props_banner"), 0.f);
+    }
     d.fx->drawToasts();
     d.hud->drawTopBar();
-    d.hud->drawProps();
-    d.hud->drawResult();
+    d.hud->drawProps(d.propStates(), d.pressedProp);
+    d.hud->drawResult(d.pressedPanel);
     if (debug) d.drawDebug();
 }
 
 void GameScene::tap(Vec2f p) {
     Impl& d = *d_;
-    for (const PanelButton& b : d.hud->resultButtons())
-        if (CheckCollisionPointRec(rv(p), b.rect)) {
-            d.request = b.action;
-            return;
-        }
+    const auto buttons = d.hud->resultButtons();
+    for (const PanelButton& b : buttons)
+        if (CheckCollisionPointRec(rv(p), b.rect)) return d.onRequest(b.action);
+    if (!buttons.empty()) return;  // the panel is modal
+    for (int i = 0; i < 3; ++i)
+        if (CheckCollisionPointRec(rv(p), d.hud->propRect(i))) return d.onPropTap(i);
+    if (d.select >= 0) {  // choosing the prop's target: a valid car uses it, anything else cancels
+        const int prop = d.select;
+        d.select = -1;
+        const VehicleId v = d.vehicles->hit(p);
+        if (v != kInvalidId && d.propTarget(prop, v) && d.ctl->useProp(static_cast<PropType>(prop), v)) ++d.propsUsed;
+        return;
+    }
+    if (d.model.outcome == Outcome::Fail) {  // rescue mode: tapping the field shows the panel again
+        d.hud->setHidden(false);
+        return;
+    }
     if (d.model.outcome != Outcome::Playing) return;
     const Rectangle plus = d.board->plusRect();
     if (plus.width > 0 && CheckCollisionPointRec(rv(p), {plus.x - 12, plus.y - 12, plus.width + 24, plus.height + 24})) {
@@ -173,6 +268,28 @@ void GameScene::tap(Vec2f p) {
         return;
     }
     if (const VehicleId v = d.vehicles->hit(p); v != kInvalidId) d.ctl->tapVehicle(v);
+}
+
+void GameScene::pointer(Vec2f p, bool down) {
+    Impl& d = *d_;
+    const bool pressed = down && !d.wasDown, released = !down && d.wasDown;
+    d.wasDown = down;
+    if (pressed) {
+        const auto buttons = d.hud->resultButtons();
+        for (size_t i = 0; i < buttons.size(); ++i)
+            if (CheckCollisionPointRec(rv(p), buttons[i].rect)) { d.pressedPanel = static_cast<int>(i); return; }
+        if (buttons.empty())
+            for (int i = 0; i < 3; ++i)
+                if (CheckCollisionPointRec(rv(p), d.hud->propRect(i))) { d.pressedProp = i; return; }
+        tap(p);  // cars, "+", targets: react on press
+    } else if (released) {
+        const auto buttons = d.hud->resultButtons();
+        if (d.pressedPanel >= 0 && d.pressedPanel < static_cast<int>(buttons.size()) &&
+            CheckCollisionPointRec(rv(p), buttons[static_cast<size_t>(d.pressedPanel)].rect))
+            d.onRequest(buttons[static_cast<size_t>(d.pressedPanel)].action);
+        if (d.pressedProp >= 0 && CheckCollisionPointRec(rv(p), d.hud->propRect(d.pressedProp))) d.onPropTap(d.pressedProp);
+        d.pressedPanel = d.pressedProp = -1;
+    }
 }
 
 bool GameScene::tapVehicleOnScreen(VehicleId v) {

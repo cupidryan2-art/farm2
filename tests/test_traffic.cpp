@@ -10,12 +10,12 @@
 #include <string>
 #include <vector>
 
-#include "TestGeometry.h"
+#include "core/common/Obb.h"
 #include "core/common/Rng.h"
 #include "core/game/RuleEngine.h"
 
 using namespace farm;
-using farm::test::Obb;
+
 
 namespace {
 const std::string kAssets = FARM2_ASSET_DIR;
@@ -95,7 +95,7 @@ void runTraffic(const char* level, uint64_t seed, Stats& st) {
             for (size_t j = i + 1; j < live.size(); ++j) {
                 const Vehicle &a = *live[i], &b = *live[j];
                 if (a.state == VehicleState::InParking && b.state == VehicleState::InParking) continue;
-                if (!test::overlap(body(e, a), body(e, b))) continue;
+                if (!overlaps(body(e, a), body(e, b))) continue;
                 if (std::getenv("FARM2_TRAFFIC_DUMP")) {
                     const Vec2f pa = e.position(a.id), pb = e.position(b.id);
                     std::printf("OVL %s %d %d/%d %d/%d %.0f %.0f %.0f %.0f\n", level, static_cast<int>(m.tick), static_cast<int>(a.state), static_cast<int>(a.route),
@@ -114,6 +114,19 @@ void runTraffic(const char* level, uint64_t seed, Stats& st) {
             if (stuckSince < 0) stuckSince = m.tick;
             if (m.tick - stuckSince > 600) {
                 ++st.lockups;
+                if (std::getenv("FARM2_TRAFFIC_DUMP")) {
+                    std::printf("LOCK %s seed %llu tick %lld zones:", level, static_cast<unsigned long long>(seed), static_cast<long long>(m.tick));
+                    for (VehicleId z : m.zoneHolder) std::printf(" %d", z);
+                    std::printf("\n");
+                    for (const auto& v : m.vehicles)
+                        if (v.moving()) {
+                            const Vec2f p = e.position(v.id), h = e.heading(v.id);
+                            std::printf("  #%d %s route %d s %.0f hold %.0f req %lld wait %d pos %.0f,%.0f h %.2f,%.2f\n", v.id, nameOf(v.state),
+                                        static_cast<int>(v.route), static_cast<double>(v.s), static_cast<double>(v.holdUntil),
+                                        static_cast<long long>(v.requestTick), v.waiting, static_cast<double>(p.x), static_cast<double>(p.y),
+                                        static_cast<double>(h.x), static_cast<double>(h.y));
+                        }
+                }
                 if (st.first.empty()) st.first = std::string(level) + " seed " + std::to_string(seed) + ": lock-up at tick " + std::to_string(m.tick);
                 break;
             }
@@ -124,10 +137,8 @@ void runTraffic(const char* level, uint64_t seed, Stats& st) {
 }
 } // namespace
 
-// Pending D15 (conflict-zone reservation): currently fails (see docs/PROGRESS.md), so it is skipped
-// until the fix lands. Run it anyway with: farm_tests -tc="Traffic*" --no-skip
-TEST_CASE("Traffic (D15): fastest random dispatch / re-send, many seeds: no overlapping cars, no lock-up" *
-          doctest::skip(true)) {
+// FARM2_TRAFFIC_DUMP=1 prints every overlap and the state at a lock-up (debugging aid).
+TEST_CASE("Traffic (D15): fastest random dispatch / re-send, many seeds: no overlapping cars, no lock-up") {
     for (const char* level : {"L1", "L2"}) {
         Stats st;
         for (uint64_t seed = 1; seed <= 12; ++seed) runTraffic(level, seed, st);

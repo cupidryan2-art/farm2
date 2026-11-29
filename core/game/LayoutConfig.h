@@ -34,6 +34,7 @@ struct LayoutConfig {
     float mergeX = 162, divergeX = 918, laneY = 1270, leftCorridorX = 58, rightCorridorX = 1022;
     float lotEdgeLeftX = -2, lotEdgeRightX = 1082, turnRadius = 56, trackExtension = 420, mergeZone = 150;
     float lotTurnRadius = 27, runIn = 60;
+    float conflictStripWidth = 112, conflictMargin = 16;  // D15 conflict zones
     Vec2f carSize[3] = {{123, 76}, {167, 98}, {213, 100}};  // per VehicleSize: on-screen length, width
     float propsCenterY = 1854, propsPitch = 270;
     Vec2f propSize{190, 116};

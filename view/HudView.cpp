@@ -1,105 +1,227 @@
 #include "view/HudView.h"
 
+#include <rlgl.h>
+
+#include <cmath>
+#include <cstdio>
+
 #include "view/DrawUtil.h"
+#include "view/Interp.h"
 #include "view/TextUtil.h"
 
 namespace farm::view {
 namespace {
 constexpr Color kInk{110, 72, 40, 255};
+constexpr Color kOutline{92, 52, 22, 255};
 constexpr double kResultDelayTicks = 45;  // let the last fruit land / cars start leaving first
+constexpr double kPopTicks = 22;
+
+const ButtonStyle& styleOf(int s) { return s == 0 ? kBtnGreen : s == 2 ? kBtnBlue : kBtnCream; }
+
+// Mixed run: Latin part in a stylized font, CJK part in Noto, centred together.
+void drawMixed(const Font& latin, const std::string& a, const Font& cjk, const std::string& b, Vector2 c, float sizeA,
+               float sizeB, Color fill, Color outline) {
+    const float wa = measureVisible(latin, a.c_str(), sizeA, 1).width, wb = measureVisible(cjk, b.c_str(), sizeB, 2).width;
+    const float gap = 18.f, x0 = c.x - (wa + gap + wb) * 0.5f;
+    drawTextOutlined(latin, a.c_str(), {x0 + wa * 0.5f, c.y}, sizeA, 1, fill, outline, 3.f, false);
+    drawTextCentered(cjk, b.c_str(), {x0 + wa + gap + wb * 0.5f, c.y}, sizeB, 2, kInk);
+}
 } // namespace
 
 void HudView::drawTopBar() {
-    std::string title = c_.str("level");
-    if (auto p = title.find("{n}"); p != std::string::npos) title.replace(p, 3, std::to_string(levelNumber_));
-    title += " · " + c_.world.level.name;
     const float y = c_.layout().topBarY, h = c_.layout().topBarH;
-    roundedPanel({340, y, 400, h}, 30, {255, 248, 232, 235}, {220, 200, 164, 200});
-    drawTextCentered(c_.zh(), title.c_str(), {540, y + h / 2}, 38, 2, kInk);
+    // level pill: "LEVEL 1" (stylized) + level name
+    const Rectangle pill{300, y, 480, h};
+    DrawRectangleRounded({pill.x, pill.y + 6, pill.width, pill.height}, 0.9f, 12, {200, 170, 120, 160});
+    DrawRectangleRounded(pill, 0.9f, 12, {255, 248, 232, 245});
+    DrawRectangleRoundedLinesEx(pill, 0.9f, 12, 3.f, {226, 196, 150, 255});
+    drawMixed(c_.poetsen(), "LEVEL " + std::to_string(levelNumber_), c_.zh(), c_.world.level.name, {540, y + h / 2}, 44, 36,
+              {255, 196, 60, 255}, kOutline);
     // pause button (wired in Phase 3)
-    roundedPanel({30, y, h, h}, 30, {255, 248, 232, 235}, {220, 200, 164, 200});
-    DrawRectangleRounded({30 + h * 0.31f, y + h * 0.25f, 8, h * 0.5f}, 0.5f, 4, kInk);
-    DrawRectangleRounded({30 + h * 0.56f, y + h * 0.25f, 8, h * 0.5f}, 0.5f, 4, kInk);
+    const Rectangle face = drawButton3D({30, y - 4, h + 4, h + 4}, 22, kBtnCream);
+    DrawRectangleRounded({face.x + face.width * 0.32f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
+    DrawRectangleRounded({face.x + face.width * 0.56f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
 }
 
-void HudView::drawProps() {
-    const char* names[3] = {"ufo", "claw", "shuffle"};
+Rectangle HudView::propRect(int i) const {
     const LayoutConfig& L = c_.layout();
+    const float cx = 540.f + L.propsPitch * static_cast<float>(i - 1);
+    return {cx - L.propSize.x / 2, L.propsCenterY - L.propSize.y / 2 - 8.f, L.propSize.x, L.propSize.y};
+}
+
+void HudView::drawProps(const std::array<PropUi, 3>& states, int pressed) {
+    const char* names[3] = {"ufo", "claw", "shuffle"};
     for (int i = 0; i < 3; ++i) {
-        const float cx = 540.f + L.propsPitch * static_cast<float>(i - 1);
-        const Rectangle r{cx - L.propSize.x / 2, L.propsCenterY - L.propSize.y / 2, L.propSize.x, L.propSize.y};
-        roundedPanel(r, 26, {252, 240, 222, 255}, {214, 190, 156, 255});
-        drawPropIcon(i, {cx - 10, L.propsCenterY - 12});
+        const Rectangle r = propRect(i);
+        const PropUi st = states[static_cast<size_t>(i)];
+        const float bob = st == PropUi::Active ? -0.5f - 0.3f * std::sin(static_cast<float>(c_.renderTick) * 0.2f) : 0.f;
+        const ButtonStyle& style = st == PropUi::Disabled ? kBtnGrey : st == PropUi::Active ? kBtnOrange : kBtnCream;
+        const Rectangle f = drawButton3D(r, 26, style, pressed == i ? 1.f : bob);
+        const float alpha = st == PropUi::Disabled ? 0.45f : 1.f;
+        drawPropIcon(i, {f.x + f.width / 2 - 8, f.y + f.height / 2 - 14}, alpha);
         const std::string label = c_.strings["props"][names[i]].get<std::string>();
-        drawTextCentered(c_.zh(), label.c_str(), {cx - 10, r.y + r.height - 22}, 30, 1, kInk);
-        DrawCircleV({r.x + r.width - 18, r.y + 18}, 22, {230, 76, 60, 255});
-        const std::string n = std::to_string(host_.propCount(static_cast<PropType>(i)));
-        drawTextCentered(c_.hudDigits(), n.c_str(), {r.x + r.width - 18, r.y + 18}, 34, 0, WHITE);
+        drawTextCentered(c_.zh(), label.c_str(), {f.x + f.width / 2 - 8, f.y + f.height - 22}, 30, 1, withAlpha(kInk, alpha));
+        // count badge
+        const int n = host_.propCount(static_cast<PropType>(i));
+        const Vector2 b{f.x + f.width - 16, f.y + 14};
+        DrawCircleV({b.x, b.y + 3}, 25, {120, 30, 20, 120});
+        DrawCircleV(b, 24, n > 0 ? Color{236, 78, 60, 255} : Color{150, 140, 130, 255});
+        DrawCircleLinesV(b, 24, WHITE);
+        drawTextOutlined(c_.passion(), std::to_string(n).c_str(), b, 38, 0, WHITE, {120, 30, 20, 255}, 2.f, false);
     }
 }
 
 // Placeholder vector icons (no prop art in the provided assets; see docs/AI_USAGE.md).
-void HudView::drawPropIcon(int which, Vector2 c) {
+void HudView::drawPropIcon(int which, Vector2 c, float a) {
+    auto col = [&](Color x) { return withAlpha(x, a); };
     if (which == 0) {
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 8), 44, 14, {150, 160, 180, 255});
-        DrawCircleSector({c.x, c.y + 4}, 22, 180, 360, 24, {120, 200, 240, 255});
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 6), 44, 9, {196, 204, 220, 255});
-        for (int k = -1; k <= 1; ++k) DrawCircleV({c.x + static_cast<float>(k) * 22, c.y + 8}, 4, {250, 210, 70, 255});
+        DrawTriangle({c.x - 16, c.y + 12}, {c.x - 34, c.y + 40}, {c.x + 34, c.y + 40}, col({150, 230, 255, 120}));
+        DrawTriangle({c.x - 16, c.y + 12}, {c.x + 34, c.y + 40}, {c.x + 16, c.y + 12}, col({150, 230, 255, 120}));
+        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 8), 46, 14, col({120, 130, 150, 255}));
+        DrawCircleSector({c.x, c.y + 2}, 22, 180, 360, 24, col({120, 210, 250, 255}));
+        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 6), 46, 9, col({206, 212, 228, 255}));
+        for (int k = -1; k <= 1; ++k) DrawCircleV({c.x + static_cast<float>(k) * 22, c.y + 8}, 4, col({250, 210, 70, 255}));
     } else if (which == 1) {
-        DrawRectangleRounded({c.x - 5, c.y - 34, 10, 26}, 0.5f, 4, {150, 150, 160, 255});
-        DrawCircleV({c.x, c.y - 6}, 13, {230, 90, 70, 255});
-        DrawRing({c.x - 14, c.y + 14}, 8, 14, 90, 270, 16, {170, 170, 180, 255});
-        DrawRing({c.x + 14, c.y + 14}, 8, 14, -90, 90, 16, {170, 170, 180, 255});
+        DrawLineEx({c.x, c.y - 36}, {c.x, c.y - 10}, 6, col({150, 150, 160, 255}));
+        DrawRectangleRounded({c.x - 16, c.y - 14, 32, 18}, 0.4f, 6, col({230, 90, 70, 255}));
+        for (float s : {-1.f, 1.f}) {
+            DrawLineEx({c.x + s * 10, c.y + 4}, {c.x + s * 24, c.y + 22}, 6, col({160, 160, 172, 255}));
+            DrawLineEx({c.x + s * 24, c.y + 22}, {c.x + s * 12, c.y + 34}, 6, col({160, 160, 172, 255}));
+        }
     } else {
-        DrawRing(c, 20, 28, 20, 160, 24, {70, 150, 230, 255});
-        DrawRing(c, 20, 28, 200, 340, 24, {240, 120, 60, 255});
-        DrawTriangle({c.x + 30, c.y - 14}, {c.x + 16, c.y - 4}, {c.x + 34, c.y + 2}, {70, 150, 230, 255});
-        DrawTriangle({c.x - 30, c.y + 14}, {c.x - 16, c.y + 4}, {c.x - 34, c.y - 2}, {240, 120, 60, 255});
+        DrawRing(c, 18, 27, 20, 160, 24, col({70, 150, 230, 255}));
+        DrawRing(c, 18, 27, 200, 340, 24, col({240, 120, 60, 255}));
+        DrawTriangle({c.x + 30, c.y - 14}, {c.x + 16, c.y - 4}, {c.x + 34, c.y + 2}, col({70, 150, 230, 255}));
+        DrawTriangle({c.x - 30, c.y + 14}, {c.x - 16, c.y + 4}, {c.x - 34, c.y - 2}, col({240, 120, 60, 255}));
     }
 }
 
+void HudView::drawBanner(const std::string& text, float pulse) {
+    const float y = c_.layout().topBarY + c_.layout().topBarH + 26.f;
+    const TextBox tb = measureVisible(c_.zh(), text.c_str(), 40, 2);
+    const float w = tb.width + 90.f;
+    const Rectangle r{540 - w / 2, y, w, 76};
+    DrawRectangleRounded({r.x, r.y + 6, r.width, r.height}, 0.9f, 12, {60, 40, 20, 90});
+    DrawRectangleRounded(r, 0.9f, 12, withAlpha({255, 214, 90, 255}, 0.92f + 0.08f * pulse));
+    DrawRectangleRoundedLinesEx(r, 0.9f, 12, 4.f, {214, 150, 40, 255});
+    drawTextCentered(c_.zh(), text.c_str(), {540, y + 38}, 40, 2, kInk);
+}
+
 bool HudView::resultVisible() const {
-    return c_.model.outcome != Outcome::Playing && c_.outcomeTick >= 0 && c_.renderTick - c_.outcomeTick >= kResultDelayTicks;
+    return !hidden_ && c_.model.outcome != Outcome::Playing && c_.outcomeTick >= 0 &&
+           c_.renderTick - c_.outcomeTick >= kResultDelayTicks;
+}
+
+float HudView::popScale() const {
+    const float t = clamp01(static_cast<float>((c_.renderTick - c_.outcomeTick - kResultDelayTicks) / kPopTicks));
+    return 0.6f + 0.4f * easeOutBack(t);
 }
 
 std::vector<PanelButton> HudView::resultButtons() const {
     if (!resultVisible()) return {};
-    const bool win = c_.model.outcome == Outcome::Win;
     std::vector<PanelButton> b;
-    const float y = 1010, w = 300, h = 104;
-    if (win && hasNext_) {
-        b.push_back({{540 - w - 20, y, w, h}, c_.str("retry"), SceneRequest::Retry, false});
-        b.push_back({{560, y, w, h}, c_.str("next"), SceneRequest::NextLevel, true});
+    if (c_.model.outcome == Outcome::Win) {
+        const float y = 1050, w = 300, h = 108;
+        if (hasNext_) {
+            b.push_back({{540 - w - 16, y, w, h}, c_.str("retry"), SceneRequest::Retry, 1});
+            b.push_back({{556, y, w, h}, c_.str("next"), SceneRequest::NextLevel, 0});
+        } else {
+            b.push_back({{540 - w / 2, y, w, h}, c_.str("retry"), SceneRequest::Retry, 0});
+        }
     } else {
-        b.push_back({{540 - w / 2, y, w, h}, c_.str("retry"), SceneRequest::Retry, true});
+        float y = 1040;
+        if (!c_.model.reviveUsed && c_.model.slots.capacity() < c_.model.slots.maxCapacity()) {
+            b.push_back({{200, y, 680, 112}, c_.str("revive_btn"), SceneRequest::Revive, 0});
+            y += 140;
+        }
+        b.push_back({{200, y, 330, 104}, c_.str("use_props"), SceneRequest::UseProps, 2});
+        b.push_back({{550, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1});
     }
     return b;
 }
 
-void HudView::drawResult() {
+void HudView::drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent) {
+    DrawRectangleRounded(r, 0.35f, 10, {250, 236, 210, 255});
+    DrawRectangleRoundedLinesEx(r, 0.35f, 10, 3.f, {226, 200, 160, 255});
+    drawTextCentered(c_.zh(), label.c_str(), {r.x + r.width / 2, r.y + 38}, 38, 2, {150, 110, 70, 255});
+    drawTextOutlined(c_.poetsen(), value.c_str(), {r.x + r.width / 2, r.y + r.height - 50}, 68, 2, accent, kOutline, 4.f);
+}
+
+void HudView::drawConfetti(float t) {
+    // deterministic particles: position is a function of time since the panel opened
+    const Color cols[6] = {{255, 90, 90, 255}, {255, 200, 60, 255}, {90, 200, 110, 255},
+                           {80, 170, 250, 255}, {200, 110, 240, 255}, {255, 150, 60, 255}};
+    uint32_t seed = 12345u;
+    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.f; };
+    for (int i = 0; i < 140; ++i) {
+        const float delay = rnd() * 40.f, x0 = 540.f + (rnd() - 0.5f) * 300.f, vx = (rnd() - 0.5f) * 22.f;
+        const float vy = -14.f - rnd() * 16.f, spin = (rnd() - 0.5f) * 0.4f, w = 10.f + rnd() * 10.f;
+        const Color col = cols[i % 6];
+        const float k = t - delay;
+        if (k < 0.f) continue;
+        const float x = x0 + vx * k, y = 700.f + vy * k + 0.35f * k * k;
+        if (y > 1960.f) continue;
+        const float wob = std::abs(std::cos(spin * k * 3.f));
+        DrawRectanglePro({x, y, w, w * 0.6f * wob + 2.f}, {w / 2, w * 0.3f}, spin * k * 57.3f, col);
+    }
+}
+
+void HudView::drawResult(int pressedButton) {
     if (!resultVisible()) return;
     const bool win = c_.model.outcome == Outcome::Win;
-    const float fade = static_cast<float>((c_.renderTick - c_.outcomeTick - kResultDelayTicks) / 12.0);
-    DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.55f * (fade < 1.f ? fade : 1.f)));
-    const Rectangle panel{120, 640, 840, 540};
-    roundedPanel(panel, 48, {255, 248, 232, 255}, {196, 168, 128, 255});
-    const Rectangle ribbon{220, 600, 640, 120};
-    roundedPanel(ribbon, 40, win ? Color{96, 186, 72, 255} : Color{226, 104, 72, 255},
-                 win ? Color{60, 130, 44, 255} : Color{160, 66, 44, 255});
-    const std::string title = c_.str(win ? "win_title" : "fail_title");
-    drawTextCentered(c_.zh(), title.c_str(), {540, 660}, 60, 4, WHITE);
-    const std::string desc = c_.str(win ? "win_desc" : "fail_desc");
-    drawTextCentered(c_.zh(), desc.c_str(), {540, 820}, win ? 44 : 34, 2, kInk);
+    const float t = static_cast<float>(c_.renderTick - c_.outcomeTick - kResultDelayTicks);
+    DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * clamp01(t / 14.f)));
+    if (win) drawConfetti(t);
+
+    const float s = popScale();
+    rlPushMatrix();
+    rlTranslatef(540.f, 900.f, 0.f);
+    rlScalef(s, s, 1.f);
+    rlTranslatef(-540.f, -900.f, 0.f);
+
+    const float top = 620.f, bottom = win ? 1200.f : 1340.f;
+    const Rectangle panel{150, top, 780, bottom - top};
+    DrawRectangleRounded({panel.x, panel.y + 14, panel.width, panel.height}, 0.12f, 16, {40, 24, 10, 90});  // shadow
+    DrawRectangleRounded({panel.x - 8, panel.y - 8, panel.width + 16, panel.height + 16}, 0.13f, 16, {226, 186, 120, 255});
+    DrawRectangleRounded(panel, 0.12f, 16, {255, 248, 232, 255});
+    // title ribbon
+    const Rectangle rib{230, top - 52, 620, 112};
+    const ButtonStyle& rs = win ? kBtnGreen : kBtnOrange;
+    drawButton3D(rib, 40, rs);
+    drawTextOutlined(c_.zh(), c_.str(win ? "win_title" : "fail_title").c_str(), {540, top + 2}, 64, 6, WHITE,
+                     win ? Color{40, 110, 30, 255} : Color{150, 60, 20, 255}, 4.f);
+
     if (win) {
-        const std::string n = std::to_string(c_.world.level.ringCount * c_.world.rings.perRing());
-        drawTextCentered(c_.hudDigits(), n.c_str(), {540, 920}, 72, 2, {226, 140, 40, 255});
+        drawTextCentered(c_.zh(), c_.str("win_desc").c_str(), {540, 730}, 42, 2, kInk);
+        const int secs = static_cast<int>(c_.outcomeTick / kTicksPerSecond);
+        char time[16];
+        std::snprintf(time, sizeof time, "%d:%02d", secs / 60, secs % 60);
+        drawStatCard({200, 790, 320, 200}, c_.str("time_used"), time, {255, 196, 60, 255});
+        drawStatCard({560, 790, 320, 200}, c_.str("props_used"), std::to_string(propsUsed_), {120, 200, 255, 255});
+    } else {
+        std::string desc = c_.str("fail_desc");
+        const auto comma = desc.find("，");
+        const std::string l1 = comma == std::string::npos ? desc : desc.substr(0, comma + 3);
+        const std::string l2 = comma == std::string::npos ? "" : desc.substr(comma + 3);
+        drawTextCentered(c_.zh(), l1.c_str(), {540, 712}, 40, 2, kInk);
+        if (!l2.empty()) drawTextCentered(c_.zh(), l2.c_str(), {540, 766}, 40, 2, kInk);
+        drawStatCard({330, 800, 420, 170}, c_.str("fruits_left"), std::to_string(c_.model.board.remaining()),
+                     {255, 140, 70, 255});
+        drawTextCentered(c_.zh(), c_.str("fail_props_hint").c_str(), {540, 1004}, 36, 2, {150, 110, 70, 255});
     }
-    for (const PanelButton& btn : resultButtons()) {
-        roundedPanel(btn.rect, 36, btn.primary ? Color{96, 186, 72, 255} : Color{240, 226, 200, 255},
-                     btn.primary ? Color{60, 130, 44, 255} : Color{200, 176, 140, 255});
-        drawTextCentered(c_.zh(), btn.label.c_str(), {btn.rect.x + btn.rect.width / 2, btn.rect.y + btn.rect.height / 2}, 46,
-                         3, btn.primary ? WHITE : kInk);
+    const auto buttons = resultButtons();
+    for (size_t i = 0; i < buttons.size(); ++i) {
+        const PanelButton& b = buttons[i];
+        const Rectangle f = drawButton3D(b.rect, 34, styleOf(b.style), pressedButton == static_cast<int>(i) ? 1.f : 0.f);
+        const bool light = b.style != 1;
+        const float size = b.label.size() > 18 ? 42.f : 48.f;
+        if (light)
+            drawTextOutlined(c_.zh(), b.label.c_str(), {f.x + f.width / 2, f.y + f.height / 2}, size, 3, WHITE,
+                             withAlpha(styleOf(b.style).edge, 1.f), 3.f, false);
+        else
+            drawTextCentered(c_.zh(), b.label.c_str(), {f.x + f.width / 2, f.y + f.height / 2}, size, 3, kInk);
     }
+    rlPopMatrix();
 }
 
 } // namespace farm::view

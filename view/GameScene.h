@@ -31,7 +31,10 @@ public:
     void setAlpha(float alpha);
     void draw();
 
-    void tap(Vec2f logical);              // a click / touch in logical coordinates
+    void tap(Vec2f logical);              // a click / touch in logical coordinates (immediate)
+    // Live pointer, every frame: buttons react on press (sink) and fire on release over the same
+    // button; cars, "+", and prop targets react on press.
+    void pointer(Vec2f logical, bool down);
     // Offline playback through the input path: click the middle of car v where it is drawn now.
     // Returns false if the click would not land on v (another car on top, or not tappable).
     bool tapVehicleOnScreen(VehicleId v);

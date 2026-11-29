@@ -37,6 +37,9 @@ struct SceneContext {
     const Font& zh() const { return res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64); }
     const Font& digits() const { return res.bmFont("fonts/fnt_bian.fnt"); }
     const Font& hudDigits() const { return res.bmFont("fonts/btn_prop_num.fnt"); }
+    // Stylized Latin fonts from the asset pack (no CJK glyphs): titles / buttons / numbers.
+    const Font& poetsen() const { return res.ttfFont("fonts/poetsen_one.ttf", "fonts/latin_charset.txt", 96); }
+    const Font& passion() const { return res.ttfFont("fonts/passion_one.ttf", "fonts/latin_charset.txt", 96); }
     const LayoutConfig& layout() const { return world.layout; }
 };
 

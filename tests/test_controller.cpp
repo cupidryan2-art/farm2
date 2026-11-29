@@ -139,3 +139,53 @@ TEST_CASE("Controller: events are published on the bus; save/load through the co
     for (int i = 0; i < 120; ++i) f.ctl->stepOnce();
     CHECK(stateHash(f.model) == later);  // the loaded game continues exactly the same way
 }
+
+TEST_CASE("Props: the UFO carries the car through the air (no zones, nobody blocked) and sets it down on the corridor") {
+    Fixture f("L2");
+    auto& m = f.model;
+    VehicleId far = kInvalidId;  // the lot car farthest from the corridor
+    float best = -1.f;
+    for (const auto& pc : m.lot.cars()) {
+        const float d = f.world.net.lotCarCenter(pc).x;
+        if (d > best) { best = d; far = pc.id; }
+    }
+    REQUIRE(f.ctl->useProp(PropType::Ufo, far));
+    f.ctl->stepOnce();
+    const auto& r = *f.ctl->rules().route(far);
+    CHECK(r.airEnd > 0.f);
+    CHECK(f.ctl->rules().airborne(far));
+    for (VehicleId z : m.zoneHolder) CHECK(z != far);  // in the air it holds no conflict zone
+    int air = 0;
+    while (f.ctl->rules().airborne(far) && air < 600) { f.ctl->stepOnce(); ++air; }
+    CHECK(air < 600);
+    for (int i = 0; i < 60 * 10 && m.vehicles[static_cast<size_t>(far)].state == VehicleState::ToEntrance; ++i) f.ctl->stepOnce();
+    CHECK(m.vehicles[static_cast<size_t>(far)].state == VehicleState::OnTrack);
+}
+
+TEST_CASE("Props rescue a failed game: after a fail a prop puts the game back into play") {
+    Fixture f("L2");
+    auto& m = f.model;
+    auto& e = f.ctl->rules();
+    // fill every quota with cars whose color is not on the inner ring, then let them park
+    for (int round = 0; round < 40 && m.outcome == Outcome::Playing; ++round) {
+        VehicleId pick = kInvalidId;
+        for (const auto& pc : m.lot.cars())
+            if (m.lot.canExit(pc.id) && !m.board.innerHasColor(pc.color) && m.vehicles[static_cast<size_t>(pc.id)].state == VehicleState::InParking)
+                pick = pc.id;
+        if (pick == kInvalidId) break;
+        f.ctl->tapVehicle(pick);
+        e.runUntilQuiet();
+    }
+    if (m.outcome != Outcome::Fail) {  // the generated lot may not allow this; nothing to rescue
+        MESSAGE("could not provoke a fail on L2 with useless cars only");
+        return;
+    }
+    VehicleId parked = kInvalidId;
+    for (const auto& v : m.vehicles)
+        if (v.state == VehicleState::Parked) parked = v.id;
+    REQUIRE(parked != kInvalidId);
+    REQUIRE(f.ctl->useProp(PropType::Claw, parked));  // frees a quota
+    f.ctl->stepOnce();
+    CHECK(m.outcome == Outcome::Playing);
+    CHECK(m.stash == parked);
+}

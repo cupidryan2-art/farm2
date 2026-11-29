@@ -76,7 +76,10 @@ json saveSnapshot(const GameModel& m) {
         j["vehicles"].push_back({{"id", v.id}, {"size", static_cast<int>(v.size)}, {"color", v.color},
                                  {"capacity", v.capacity}, {"load", v.load}, {"state", nameOf(v.state)},
                                  {"route", static_cast<int>(v.route)}, {"stall", v.stall}, {"lotPose", carJson(v.lotPose)},
-                                 {"s", v.s}, {"laps", v.laps}, {"waiting", v.waiting}});
+                                 {"s", v.s}, {"laps", v.laps}, {"waiting", v.waiting},
+                                 {"holdUntil", v.holdUntil}, {"requestTick", v.requestTick},
+                                 {"liftFrom", {v.liftFrom.x, v.liftFrom.y}}});
+    j["zoneHolder"] = m.zoneHolder;
     j["slots"] = {{"capacity", m.slots.capacity()}, {"stalls", m.slots.stalls()}};
     j["stash"] = m.stash;
     j["outcome"] = static_cast<int>(m.outcome);
@@ -122,10 +125,14 @@ bool loadSnapshot(const json& j, GameModel& out, std::string* error) {
             v.s = vj.at("s").get<float>();
             v.laps = vj.at("laps").get<int>();
             v.waiting = vj.at("waiting").get<bool>();
+            v.holdUntil = vj.value("holdUntil", 0.f);
+            v.requestTick = vj.value("requestTick", Tick{-1});
+            if (vj.contains("liftFrom")) v.liftFrom = {vj["liftFrom"][0].get<float>(), vj["liftFrom"][1].get<float>()};
             m.vehicles.push_back(v);
         }
         const auto& s = j.at("slots");
         m.slots.restore(s.at("capacity").get<int>(), s.at("stalls").get<std::vector<VehicleId>>());
+        m.zoneHolder = j.value("zoneHolder", std::vector<VehicleId>{});
         m.stash = j.at("stash").get<VehicleId>();
         m.outcome = static_cast<Outcome>(j.at("outcome").get<int>());
         m.reviveUsed = j.at("reviveUsed").get<bool>();
@@ -152,7 +159,9 @@ uint64_t stateHash(const GameModel& m) {
         h.add(c.id).add(static_cast<int>(c.size)).add(c.color).add(static_cast<int>(c.dir)).add(c.x).add(c.y);
     for (const auto& v : m.vehicles)
         h.add(v.id).add(v.color).add(v.load).add(static_cast<int>(v.state)).add(static_cast<int>(v.route)).add(v.stall)
-            .add(bits(v.s)).add(v.laps).add(v.waiting);
+            .add(bits(v.s)).add(v.laps).add(v.waiting).add(bits(v.holdUntil)).add(v.requestTick)
+            .add(bits(v.liftFrom.x)).add(bits(v.liftFrom.y));
+    for (VehicleId z : m.zoneHolder) h.add(z);
     h.add(m.slots.capacity());
     for (VehicleId s : m.slots.stalls()) h.add(s);
     h.add(m.stash).add(static_cast<int>(m.outcome)).add(m.reviveUsed).add(m.peakQuota);
