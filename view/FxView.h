@@ -19,6 +19,7 @@ public:
     void toast(const std::string& text, double atTick);
 
     void drawFlights();  // above the cars
+    void drawBursts();   // particles: a fruit lands on a roof, a car becomes full
     void drawToasts();   // above everything but panels
     bool busy() const { return !flights_.empty(); }
     int inFlight(VehicleId v) const;
@@ -32,6 +33,13 @@ private:
         double start, end;  // ticks
         int slot;           // roof position it lands on (0 = first fruit)
     };
+    struct Burst {      // deterministic particles, a function of renderTick since `start`
+        VehicleId vehicle;
+        int slot;       // roof slot (landing burst) or -1 (the car became full: around the car)
+        ColorId color;
+        double start;   // ticks
+    };
+    std::vector<Burst> bursts_;
     struct Toast {
         std::string text;
         double start;

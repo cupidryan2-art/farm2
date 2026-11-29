@@ -110,6 +110,34 @@ void HudView::drawBanner(const std::string& text, float pulse) {
     drawTextCentered(c_.zh(), text.c_str(), {540, y + 38}, 40, 2, kInk);
 }
 
+void HudView::drawHand(Vec2f tip, float t) {
+    // loop of 60 ticks: the hand moves in, presses (ripple at the fingertip), lifts off
+    const float k = std::fmod(t, 60.f) / 60.f;
+    const float press = k < 0.4f ? 1.f - k / 0.4f : k < 0.55f ? 0.f : (k - 0.55f) / 0.45f;  // 0 = touching
+    const Vec2f at = tip + Vec2f{18.f, 22.f} * press;
+    if (k > 0.35f && k < 0.9f) {  // ripple
+        const float r = (k - 0.35f) / 0.55f;
+        DrawRing(rv(tip), 18.f + 40.f * r, 24.f + 40.f * r, 0.f, 360.f, 40, withAlpha(WHITE, 0.9f * (1.f - r)));
+    }
+    rlPushMatrix();
+    rlTranslatef(at.x, at.y, 0.f);
+    rlRotatef(-28.f, 0.f, 0.f, 1.f);
+    const Color fill{255, 255, 255, 255}, edge{70, 50, 40, 255}, shade{230, 220, 210, 255};
+    auto part = [&](Rectangle r, float round) {  // outlined rounded piece
+        DrawRectangleRounded({r.x - 4, r.y - 4, r.width + 8, r.height + 8}, round, 10, edge);
+        DrawRectangleRounded(r, round, 10, fill);
+    };
+    DrawRectangleRounded({-14.f + 8.f, 4.f + 8.f, 72.f, 130.f}, 0.5f, 10, {40, 30, 20, 60});  // shadow
+    part({-12.f, 0.f, 24.f, 74.f}, 1.f);             // index finger, tip at (0, 0)
+    part({-20.f, 56.f, 66.f, 70.f}, 0.45f);          // palm
+    part({12.f, 46.f, 20.f, 34.f}, 1.f);             // folded fingers
+    part({28.f, 52.f, 20.f, 32.f}, 1.f);
+    part({-34.f, 70.f, 24.f, 40.f}, 1.f);            // thumb
+    DrawRectangleRounded({-8.f, 4.f, 8.f, 30.f}, 1.f, 6, shade);  // a little shading on the finger
+    DrawRectangleRounded({-24.f, 122.f, 74.f, 30.f}, 0.4f, 8, {90, 170, 255, 255});  // sleeve
+    rlPopMatrix();
+}
+
 bool HudView::resultVisible() const {
     return !hidden_ && c_.model.outcome != Outcome::Playing && c_.outcomeTick >= 0 &&
            c_.renderTick - c_.outcomeTick >= c_.timing.ticks(c_.timing.panelDelaySeconds);

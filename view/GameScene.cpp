@@ -38,6 +38,16 @@ struct GameScene::Impl {
     double uiClock = 0.0, overlayOpened = 0.0;  // wall seconds (menus animate while the game is frozen)
     std::string requestedLevel;
     std::deque<GameEvent> recent;  // F1: the latest contact / traffic events
+    // L1 tutorial: 0 = point at a useful car until the first dispatch, 1 = "cars collect the same
+    // color" until the first fruit is collected + 2 s, 2 = done
+    int tutorial = 2;
+    double tutorialUntil = -1.0;
+    VehicleId tutorialCar() const {  // a lot car that can leave now and collects on the inner ring
+        if (!model.slots.hasFree()) return kInvalidId;
+        for (const auto& pc : model.lot.cars())
+            if (model.lot.canExit(pc.id) && model.board.innerHasColor(model.vehicles[static_cast<size_t>(pc.id)].color)) return pc.id;
+        return kInvalidId;
+    }
 
     void openOverlay(Overlay o) {
         overlay = o;
@@ -225,6 +235,9 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
     d.ctl->bus().subscribe([&d](const GameEvent& e) {
         d.fx->onEvent(e);
         d.vehicles->onEvent(e);
+        if (d.tutorial == 0 && e.type == EventType::Dispatched) d.tutorial = 1;
+        if (d.tutorial == 1 && e.type == EventType::FruitCollected && d.tutorialUntil < 0)
+            d.tutorialUntil = static_cast<double>(e.tick) + 2.0 * kTicksPerSecond;
         if (e.type == EventType::FruitCollected || e.type == EventType::Bumped || e.type == EventType::Merged ||
             e.type == EventType::Gone || e.type == EventType::RefillCommitted) {
             d.recent.push_front(e);
@@ -243,6 +256,7 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
         levels.push_back({"L" + std::to_string(i), lj.is_discarded() ? std::string() : lj.value("name", std::string())});
     }
     d.hud->setLevels(std::move(levels));
+    if (levelId == "L1") d.tutorial = 0;
     return s;
 }
 
@@ -283,6 +297,7 @@ void GameScene::draw() {
     d.board->drawSign();
     d.vehicles->draw();
     d.fx->drawFlights();
+    d.fx->drawBursts();
     d.hud->setPropsUsed(d.propsUsed);
     if (d.select >= 0) {  // prop target selection: everything dimmed but the valid targets
         const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(d.ctx->renderTick) * 0.18f);
@@ -293,6 +308,17 @@ void GameScene::draw() {
                           pulse);
     } else if (d.model.outcome == Outcome::Fail && d.hud->hidden()) {
         d.hud->drawBanner(d.ctx->str("use_props_banner"), 0.f);
+    } else if (d.tutorial < 2 && d.model.outcome == Outcome::Playing) {  // L1 tutorial
+        if (d.tutorial == 1 && d.tutorialUntil >= 0 && d.ctx->renderTick > d.tutorialUntil) d.tutorial = 2;
+        const float t = static_cast<float>(d.ctx->renderTick);
+        if (d.tutorial == 0) {
+            if (const VehicleId v = d.tutorialCar(); v != kInvalidId) {
+                d.hud->drawBanner(d.ctx->str("tutorial_tap"), 0.5f + 0.5f * std::sin(t * 0.1f));
+                d.hud->drawHand(d.vehicles->pose(v).pos, t);
+            }
+        } else if (d.tutorial == 1) {
+            d.hud->drawBanner(d.ctx->str("tutorial_collect"), 0.f);
+        }
     }
     d.fx->drawToasts();
     d.hud->drawTopBar(d.pressedPause);

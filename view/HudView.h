@@ -42,6 +42,8 @@ public:
     // pressed: index of the prop button under a held pointer (-1 none); press in [0, 1]
     void drawProps(const std::array<PropUi, 3>& states, int pressed);
     void drawBanner(const std::string& text, float pulse);
+    // L1 tutorial: a pointing hand whose fingertip taps `tip` (t = ticks, drives the tap loop).
+    void drawHand(Vec2f tip, float t);
 
     // Result panel once the outcome is decided (after a short delay so the last fruit lands).
     void drawResult(int pressedButton);
