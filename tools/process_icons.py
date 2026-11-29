@@ -7,18 +7,95 @@ Icons that already have a real alpha channel are trimmed to their visible pixels
 padded by a few pixels and scaled so the longer side is --size (resampled in premultiplied
 alpha, so no dark or white fringe appears at the soft edge).
 
-Phase 4 step 0 needs only icon_heart.png; the six icons whose checkerboard background is
-painted into the RGB pixels are handled in step 2 (CHECKERBOARD below, not processed yet).
+Icons whose "transparent" checkerboard was painted into the RGB pixels by the image generator
+(CHECKERBOARD, no alpha channel) get a real alpha first (remove_checker):
+  1. background = light, neutral pixels (the two checker tones, ~231 and ~254) connected to the
+     image border; the thick dark outline of every icon stops this flood fill;
+  2. enclosed holes (e.g. inside the shuffle arrows) are background too when their light / dark
+     pattern flips like a checker (checker_score), not when they are smooth highlights or metal;
+  3. the 2-3 px antialiased rim between outline and checker is un-mixed: its color becomes the
+     nearest solid foreground color and its alpha comes from how far its brightness is from the
+     checker towards that color, so no light fringe is left.
+--check writes a contact sheet of every processed icon on dark, light and magenta backgrounds.
 """
 import argparse
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 TRANSPARENT = ["icon_heart", "icon_ad", "icon_claw", "icon_clock", "icon_revive", "icon_ufo", "hand_point"]
 CHECKERBOARD = ["claw_open", "claw_closed", "ufo_side", "icon_shuffle", "icon_pause", "icon_prop_count"]
+# longer side in assets/ui (in-game sprites are drawn larger than the button icons)
+SIZES = {"ufo_side": 512, "claw_open": 384, "claw_closed": 384, "hand_point": 320}
 ALPHA_MIN = 8
 PAD = 4
+
+
+def checker_score(hi: np.ndarray, comp: np.ndarray) -> float:
+    """Most negative autocorrelation of the "light" mask inside `comp` at lags of 7-24 px
+    (x and y). A painted checker flips light / dark every square (9-20 px in these images), so
+    it scores near -1; smooth highlights and silver metal score around 0 or above."""
+    v = hi.astype(np.float32)
+    best = 1.0
+    for lag in range(7, 25):
+        for m, a, b in ((comp[:, :-lag] & comp[:, lag:], v[:, :-lag], v[:, lag:]),
+                        (comp[:-lag] & comp[lag:], v[:-lag], v[lag:])):
+            x, y = a[m], b[m]
+            if len(x) < 100 or x.std() < 1e-3 or y.std() < 1e-3:
+                continue
+            best = min(best, float(np.corrcoef(x, y)[0, 1]))
+    return best
+
+
+def remove_checker(img: Image.Image) -> Image.Image:
+    a = np.asarray(img.convert("RGB")).astype(np.float32)
+    mx, mn = a.max(2), a.min(2)
+    cand = (mn >= 205) & (mx - mn <= 16)  # light and neutral: a checker tone
+    lab, n = ndimage.label(cand)
+    border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    bg = np.isin(lab, border[border > 0])
+    # enclosed holes: only when their light / dark pattern flips like a checker (glossy
+    # highlights and silver metal are light and neutral too, but smooth)
+    hi = mn >= 240
+    for k in range(1, n + 1):
+        if k in border:
+            continue
+        comp = lab == k
+        if int(comp.sum()) >= 300 and checker_score(hi, comp) <= -0.5:
+            bg |= comp
+    fg = ~bg
+    dist = ndimage.distance_transform_edt(fg)  # distance to the background
+    core = dist > 3.0
+    _, (iy, ix) = ndimage.distance_transform_edt(~core, return_indices=True)
+    near = a[iy, ix]  # nearest solid foreground color
+    lum = a @ np.array([0.299, 0.587, 0.114], np.float32)
+    lum_near = near @ np.array([0.299, 0.587, 0.114], np.float32)
+    lb = 243.0  # mean checker brightness
+    alpha = np.where(fg, 1.0, 0.0).astype(np.float32)
+    rgb = a.copy()
+    band = fg & ~core
+    contrast = lb - lum_near
+    mixable = band & (contrast > 30.0)
+    alpha[mixable] = np.clip((lb - lum[mixable]) / contrast[mixable], 0.0, 1.0)
+    rgb[band] = near[band]
+    out = np.dstack([rgb, alpha[..., None] * 255.0]).clip(0, 255).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+def contact_sheet(names, out_dir: Path, path: Path):
+    cell = 200
+    sheet = Image.new("RGBA", (cell * len(names), cell * 3), (0, 0, 0, 255))
+    for row, bgc in enumerate([(40, 40, 48, 255), (250, 246, 236, 255), (255, 0, 255, 255)]):
+        for i, n in enumerate(names):
+            tile = Image.new("RGBA", (cell, cell), bgc)
+            im = Image.open(out_dir / f"{n}.png").convert("RGBA")
+            im.thumbnail((cell - 16, cell - 16), Image.LANCZOS)
+            tile.alpha_composite(im, ((cell - im.width) // 2, (cell - im.height) // 2))
+            sheet.paste(tile, (i * cell, row * cell))
+    sheet.convert("RGB").save(path)
+    print(f"contact sheet -> {path}")
 
 
 def trim_and_scale(img: Image.Image, size: int) -> Image.Image:
@@ -42,19 +119,26 @@ def main():
     ap.add_argument("--out", default=str(root / "assets/ui"))
     ap.add_argument("--size", type=int, default=256)
     ap.add_argument("--only", nargs="*", default=None, help="process only these icon names")
+    ap.add_argument("--check", default=None, help="write a contact sheet (PNG) of the processed icons")
     a = ap.parse_args()
     raw, out = Path(a.raw), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    for name in TRANSPARENT:
+    done = []
+    for name in TRANSPARENT + CHECKERBOARD:
         if a.only and name not in a.only:
             continue
         src = raw / f"{name}.png"
         img = Image.open(src)
-        if "A" not in img.getbands():
+        if name in CHECKERBOARD:
+            img = remove_checker(img)
+        elif "A" not in img.getbands():
             raise SystemExit(f"{src}: expected a real alpha channel")
-        res = trim_and_scale(img, a.size)
+        res = trim_and_scale(img, SIZES.get(name, a.size))
         res.save(out / f"{name}.png", optimize=True)
+        done.append(name)
         print(f"{name}: {img.size} -> {res.size}")
+    if a.check:
+        contact_sheet(done, out, Path(a.check))
 
 
 if __name__ == "__main__":

@@ -114,28 +114,22 @@ void VehicleView::drawCar(const Vehicle& v, const Pose& p, ColorId color, float 
 
 void VehicleView::drawUfo(Vec2f car, float t) {
     const Vec2f u = car + Vec2f{0.f, -150.f + std::sin(t * 0.25f) * 6.f};
-    // tractor beam
-    DrawTriangle({u.x - 30, u.y + 12}, {car.x - 78, car.y + 40}, {car.x + 78, car.y + 40}, {150, 230, 255, 60});
-    DrawTriangle({u.x - 30, u.y + 12}, {car.x + 78, car.y + 40}, {u.x + 30, u.y + 12}, {150, 230, 255, 60});
-    DrawEllipse(static_cast<int>(u.x), static_cast<int>(u.y + 8), 92, 26, {120, 130, 150, 255});
-    DrawCircleSector({u.x, u.y - 2}, 40, 180, 360, 28, {130, 215, 250, 235});
-    DrawEllipse(static_cast<int>(u.x), static_cast<int>(u.y + 4), 92, 18, {200, 208, 224, 255});
-    for (int k = -2; k <= 2; ++k)
-        DrawCircleV({u.x + static_cast<float>(k) * 34.f, u.y + 8.f}, 6,
-                    (static_cast<int>(t / 6) + k) % 2 ? Color{255, 220, 80, 255} : Color{255, 140, 60, 255});
+    // tractor beam (code: its transparency pulses), then the UFO sprite (ui/ufo_side.png)
+    const auto beam = static_cast<unsigned char>(55.f + 15.f * std::sin(t * 0.3f));
+    DrawTriangle({u.x - 34, u.y + 20}, {car.x - 78, car.y + 40}, {car.x + 78, car.y + 40}, {150, 230, 255, beam});
+    DrawTriangle({u.x - 34, u.y + 20}, {car.x + 78, car.y + 40}, {u.x + 34, u.y + 20}, {150, 230, 255, beam});
+    const Texture2D& ufo = c_.res.texture("ui/ufo_side.png");
+    drawSpriteScaled(ufo, rv(u), 200.f / static_cast<float>(ufo.width));
 }
 
 void VehicleView::drawClaw(Vec2f car, float open) {
-    const Vec2f top{car.x, car.y - 230.f};
-    DrawLineEx({top.x, -20.f}, {top.x, top.y + 60.f}, 8.f, {120, 120, 132, 255});
-    DrawRectangleRounded({top.x - 34, top.y + 40, 68, 36}, 0.4f, 6, {230, 90, 70, 255});
-    const float spread = 30.f + 26.f * open;
-    for (float sgn : {-1.f, 1.f}) {
-        const Vector2 a{top.x + sgn * 20.f, top.y + 74.f}, b{top.x + sgn * spread, top.y + 150.f},
-            c{top.x + sgn * (spread - 22.f), top.y + 182.f};
-        DrawLineEx(a, b, 10.f, {150, 150, 162, 255});
-        DrawLineEx(b, c, 10.f, {150, 150, 162, 255});
-    }
+    // ui/claw_open.png / claw_closed.png hang from the rope at their top centre
+    const Texture2D& claw = c_.res.texture(open > 0.5f ? "ui/claw_open.png" : "ui/claw_closed.png");
+    const float h = 190.f, sc = h / static_cast<float>(claw.height), w = static_cast<float>(claw.width) * sc;
+    const Vec2f top{car.x, car.y - 210.f};
+    DrawLineEx({top.x, -20.f}, {top.x, top.y + 4.f}, 7.f, {170, 140, 100, 255});
+    DrawTexturePro(claw, {0, 0, static_cast<float>(claw.width), static_cast<float>(claw.height)}, {top.x, top.y, w, h},
+                   {w / 2, 0}, 0.f, WHITE);
 }
 
 void VehicleView::draw() {

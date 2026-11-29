@@ -26,6 +26,8 @@ struct PanelButton {
     SceneRequest action;
     int style;          // 0 green, 1 cream, 2 blue
     std::string level;  // GoLevel: the level id
+    std::string icon;   // optional sprite (assets/ui) left of the label
+    bool ad = false;    // the action is an ad: the ad mark sits on the button's corner
 };
 
 class HudView {
@@ -65,7 +67,7 @@ public:
 private:
     bool resultVisible() const;
     float popScale() const;
-    void drawPropIcon(int which, Vector2 c, float alpha);
+    void drawPropIcon(int which, Vector2 c, float alpha, float size = 84.f);
     void drawPropDemo(int which, Rectangle box, float seconds);  // looping usage sketch (D31)
     void drawMiniCar(const char* colorKey, Vector2 c, float height, float rotationDeg = 0.f, float squashX = 1.f,
                      Color tint = WHITE);
@@ -74,7 +76,7 @@ private:
     void drawConfetti(float t);
     void drawButtons(const std::vector<PanelButton>& buttons, int pressedButton);
     void drawPanelFrame(float top, float bottom, const std::string& title, const ButtonStyle& ribbon, Color titleEdge);
-    void drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent);
+    void drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent, const char* icon = nullptr);
 
     SceneContext& c_;
     const IGameHost& host_;

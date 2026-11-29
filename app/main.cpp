@@ -349,7 +349,7 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
             frameMs.push_back((GetTime() - t0) * 1000.0);
         }
         bool left = a.bench > 0 || !recordDone || (!a.expect.empty() && outcomeTick < 0);
-        for (const auto& st : a.saveStates) left = left || st.first > t;
+        for (const auto& st : a.saveStates) left = left || st.first >= t;  // saved after this check
         for (const Shot& s : shots) left = left || !s.done;
         if (!left) break;
         if (t >= a.maxTicks) {

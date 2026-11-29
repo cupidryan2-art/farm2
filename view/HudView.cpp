@@ -42,8 +42,9 @@ void HudView::drawTopBar(bool pausePressed) {
     drawMixed(c_.poetsen(), "LEVEL " + std::to_string(levelNumber_), c_.zh(), c_.world.level.name, {540, y + h / 2}, 44, 36,
               {255, 196, 60, 255}, kOutline);
     const Rectangle face = drawButton3D(pauseRect(), 22, kBtnCream, pausePressed ? 1.f : 0.f);
-    DrawRectangleRounded({face.x + face.width * 0.32f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
-    DrawRectangleRounded({face.x + face.width * 0.56f, face.y + face.height * 0.27f, 9, face.height * 0.46f}, 0.5f, 4, kInk);
+    const Texture2D& pause = c_.res.texture("ui/icon_pause.png");
+    drawSpriteScaled(pause, {face.x + face.width / 2, face.y + face.height / 2},
+                     face.height * 0.56f / static_cast<float>(std::max(pause.width, pause.height)));
     drawHearts();
 }
 
@@ -183,7 +184,8 @@ void HudView::drawPropDemo(int which, Rectangle box, float seconds) {
         if (in > 0 && out < 1) {
             DrawTriangle({u.x - 20, u.y + 8}, {p.x - 46, p.y + 30}, {p.x + 46, p.y + 30}, {150, 230, 255, 90});
             DrawTriangle({u.x - 20, u.y + 8}, {p.x + 46, p.y + 30}, {u.x + 20, u.y + 8}, {150, 230, 255, 90});
-            drawPropIcon(0, {u.x, u.y - 4}, 1.f);
+            const Texture2D& ufo = c_.res.texture("ui/ufo_side.png");
+            drawSpriteScaled(ufo, {u.x, u.y - 2}, 110.f / static_cast<float>(ufo.width));
         }
     } else if (which == 1) {  // claw: a waiting car goes to the stash, the quota sign drops by one
         const char* cols[3] = {"purple", "green", "blue"};
@@ -206,8 +208,13 @@ void HudView::drawPropDemo(int which, Rectangle box, float seconds) {
         drawMiniCar(cols[1], car, 96 * sc, -8.f * (1.f - e));
         const float down = seg(0.08f, 0.32f), up = seg(0.8f, 0.95f);
         const Vector2 clawAt{k < 0.4f ? from.x : car.x, (k < 0.4f ? from.y - 60 - (1.f - down) * 150.f : car.y - 60) - up * 200.f};
-        DrawLineEx({clawAt.x, box.y}, {clawAt.x, clawAt.y - 20}, 5, {150, 150, 160, 255});
-        drawPropIcon(1, {clawAt.x, clawAt.y + 14}, 1.f);
+        const bool closed = k >= 0.32f && k < 0.75f;  // holding the car
+        const Texture2D& claw = c_.res.texture(closed ? "ui/claw_closed.png" : "ui/claw_open.png");
+        const float csc = 84.f / static_cast<float>(claw.height);
+        DrawLineEx({clawAt.x, box.y}, {clawAt.x, clawAt.y - 40}, 5, {170, 140, 100, 255});
+        DrawTexturePro(claw, {0, 0, static_cast<float>(claw.width), static_cast<float>(claw.height)},
+                       {clawAt.x, clawAt.y - 40, static_cast<float>(claw.width) * csc, 84.f},
+                       {static_cast<float>(claw.width) * csc / 2, 0}, 0.f, WHITE);
     } else {  // shuffle: lot cars of the same size swap colors
         const char* a[6] = {"red", "blue", "green", "yellow", "purple", "orange"};
         const char* b[6] = {"green", "yellow", "purple", "red", "orange", "blue"};
@@ -239,7 +246,7 @@ void HudView::drawProps(const std::array<PropUi, 3>& states, int pressed) {
         const ButtonStyle& style = st == PropUi::Disabled ? kBtnGrey : st == PropUi::Active ? kBtnOrange : kBtnCream;
         const Rectangle f = drawButton3D(r, 26, style, pressed == i ? 1.f : bob);
         const float alpha = st == PropUi::Disabled ? 0.45f : 1.f;
-        drawPropIcon(i, {f.x + f.width / 2 - 8, f.y + f.height / 2 - 14}, alpha);
+        drawPropIcon(i, {f.x + f.width / 2 - 8, f.y + f.height / 2 - 16}, alpha, 80.f);
         const std::string label = c_.strings["props"][names[i]].get<std::string>();
         drawTextCentered(c_.zh(), label.c_str(), {f.x + f.width / 2 - 8, f.y + f.height - 22}, 30, 1, withAlpha(kInk, alpha));
         // badge (D31): the count while some are owned, an ad mark at 0 (tap: watch an ad for one)
@@ -258,29 +265,11 @@ void HudView::drawProps(const std::array<PropUi, 3>& states, int pressed) {
     }
 }
 
-// Placeholder vector icons (no prop art in the provided assets; see docs/AI_USAGE.md).
-void HudView::drawPropIcon(int which, Vector2 c, float a) {
-    auto col = [&](Color x) { return withAlpha(x, a); };
-    if (which == 0) {
-        DrawTriangle({c.x - 16, c.y + 12}, {c.x - 34, c.y + 40}, {c.x + 34, c.y + 40}, col({150, 230, 255, 120}));
-        DrawTriangle({c.x - 16, c.y + 12}, {c.x + 34, c.y + 40}, {c.x + 16, c.y + 12}, col({150, 230, 255, 120}));
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 8), 46, 14, col({120, 130, 150, 255}));
-        DrawCircleSector({c.x, c.y + 2}, 22, 180, 360, 24, col({120, 210, 250, 255}));
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 6), 46, 9, col({206, 212, 228, 255}));
-        for (int k = -1; k <= 1; ++k) DrawCircleV({c.x + static_cast<float>(k) * 22, c.y + 8}, 4, col({250, 210, 70, 255}));
-    } else if (which == 1) {
-        DrawLineEx({c.x, c.y - 36}, {c.x, c.y - 10}, 6, col({150, 150, 160, 255}));
-        DrawRectangleRounded({c.x - 16, c.y - 14, 32, 18}, 0.4f, 6, col({230, 90, 70, 255}));
-        for (float s : {-1.f, 1.f}) {
-            DrawLineEx({c.x + s * 10, c.y + 4}, {c.x + s * 24, c.y + 22}, 6, col({160, 160, 172, 255}));
-            DrawLineEx({c.x + s * 24, c.y + 22}, {c.x + s * 12, c.y + 34}, 6, col({160, 160, 172, 255}));
-        }
-    } else {
-        DrawRing(c, 18, 27, 20, 160, 24, col({70, 150, 230, 255}));
-        DrawRing(c, 18, 27, 200, 340, 24, col({240, 120, 60, 255}));
-        DrawTriangle({c.x + 30, c.y - 14}, {c.x + 16, c.y - 4}, {c.x + 34, c.y + 2}, col({70, 150, 230, 255}));
-        DrawTriangle({c.x - 30, c.y + 14}, {c.x - 16, c.y + 4}, {c.x - 34, c.y - 2}, col({240, 120, 60, 255}));
-    }
+// Prop icons (AI-generated by the user, assets/ui, see docs/AI_USAGE.md), `size` = longer side.
+void HudView::drawPropIcon(int which, Vector2 c, float a, float size) {
+    static const char* tex[3] = {"ui/icon_ufo.png", "ui/icon_claw.png", "ui/icon_shuffle.png"};
+    const Texture2D& t = c_.res.texture(tex[which]);
+    drawSpriteScaled(t, c, size / static_cast<float>(std::max(t.width, t.height)), 0.f, withAlpha(WHITE, a));
 }
 
 void HudView::drawBanner(const std::string& text, float pulse) {
@@ -303,23 +292,15 @@ void HudView::drawHand(Vec2f tip, float t) {
         const float r = (k - 0.35f) / 0.55f;
         DrawRing(rv(tip), 18.f + 40.f * r, 24.f + 40.f * r, 0.f, 360.f, 40, withAlpha(WHITE, 0.9f * (1.f - r)));
     }
-    rlPushMatrix();
-    rlTranslatef(at.x, at.y, 0.f);
-    rlRotatef(-28.f, 0.f, 0.f, 1.f);
-    const Color fill{255, 255, 255, 255}, edge{70, 50, 40, 255}, shade{230, 220, 210, 255};
-    auto part = [&](Rectangle r, float round) {  // outlined rounded piece
-        DrawRectangleRounded({r.x - 4, r.y - 4, r.width + 8, r.height + 8}, round, 10, edge);
-        DrawRectangleRounded(r, round, 10, fill);
-    };
-    DrawRectangleRounded({-14.f + 8.f, 4.f + 8.f, 72.f, 130.f}, 0.5f, 10, {40, 30, 20, 60});  // shadow
-    part({-12.f, 0.f, 24.f, 74.f}, 1.f);             // index finger, tip at (0, 0)
-    part({-20.f, 56.f, 66.f, 70.f}, 0.45f);          // palm
-    part({12.f, 46.f, 20.f, 34.f}, 1.f);             // folded fingers
-    part({28.f, 52.f, 20.f, 32.f}, 1.f);
-    part({-34.f, 70.f, 24.f, 40.f}, 1.f);            // thumb
-    DrawRectangleRounded({-8.f, 4.f, 8.f, 30.f}, 1.f, 6, shade);  // a little shading on the finger
-    DrawRectangleRounded({-24.f, 122.f, 74.f, 30.f}, 0.4f, 8, {90, 170, 255, 255});  // sleeve
-    rlPopMatrix();
+    // hand_point.png points up-left with its fingertip at (3.8%, 3.4%) of the image
+    const Texture2D& hand = c_.res.texture("ui/hand_point.png");
+    const float sc = 170.f / static_cast<float>(hand.height);
+    const Vector2 tipPx{0.038f * static_cast<float>(hand.width) * sc, 0.034f * static_cast<float>(hand.height) * sc};
+    const float w = static_cast<float>(hand.width) * sc, h = static_cast<float>(hand.height) * sc;
+    DrawTexturePro(hand, {0, 0, static_cast<float>(hand.width), static_cast<float>(hand.height)},
+                   {at.x - tipPx.x + 10.f, at.y - tipPx.y + 12.f, w, h}, {0, 0}, 0.f, {40, 30, 20, 70});  // shadow
+    DrawTexturePro(hand, {0, 0, static_cast<float>(hand.width), static_cast<float>(hand.height)},
+                   {at.x - tipPx.x, at.y - tipPx.y, w, h}, {0, 0}, 0.f, WHITE);
 }
 
 bool HudView::resultVisible() const {
@@ -338,35 +319,43 @@ std::vector<PanelButton> HudView::resultButtons() const {
     if (c_.model.outcome == Outcome::Win) {
         const float y = 1050, w = 300, h = 108;
         if (hasNext_) {
-            b.push_back({{540 - w - 16, y, w, h}, c_.str("retry"), SceneRequest::Retry, 1, {}});
-            b.push_back({{556, y, w, h}, c_.str("next"), SceneRequest::NextLevel, 0, {}});
+            b.push_back({{540 - w - 16, y, w, h}, c_.str("retry"), SceneRequest::Retry, 1, {}, {}, false});
+            b.push_back({{556, y, w, h}, c_.str("next"), SceneRequest::NextLevel, 0, {}, {}, false});
         } else {
-            b.push_back({{540 - w / 2, y, w, h}, c_.str("retry"), SceneRequest::Retry, 0, {}});
+            b.push_back({{540 - w / 2, y, w, h}, c_.str("retry"), SceneRequest::Retry, 0, {}, {}, false});
         }
     } else if (c_.model.failCause == FailCause::Hearts) {
         // hearts fail: only the revive (all hearts back) or a retry; props cannot rescue it
         float y = 1040;
         if (!c_.model.reviveUsed) {
-            b.push_back({{200, y, 680, 112}, c_.str("revive_hearts_btn"), SceneRequest::Revive, 0, {}});
+            b.push_back({{200, y, 680, 112}, c_.str("revive_hearts_btn"), SceneRequest::Revive, 0, {}, "ui/icon_revive.png", true});
             y += 140;
         }
-        b.push_back({{375, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}});
+        b.push_back({{375, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}, {}, false});
     } else {
         float y = 1040;
         if (!c_.model.reviveUsed && c_.model.slots.capacity() < c_.model.slots.maxCapacity()) {
-            b.push_back({{200, y, 680, 112}, c_.str("revive_btn"), SceneRequest::Revive, 0, {}});
+            b.push_back({{200, y, 680, 112}, c_.str("revive_btn"), SceneRequest::Revive, 0, {}, "ui/icon_revive.png", true});
             y += 140;
         }
-        b.push_back({{200, y, 330, 104}, c_.str("use_props"), SceneRequest::UseProps, 2, {}});
-        b.push_back({{550, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}});
+        b.push_back({{200, y, 330, 104}, c_.str("use_props"), SceneRequest::UseProps, 2, {}, {}, false});
+        b.push_back({{550, y, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}, {}, false});
     }
     return b;
 }
 
-void HudView::drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent) {
+void HudView::drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent, const char* icon) {
     DrawRectangleRounded(r, 0.35f, 10, {250, 236, 210, 255});
     DrawRectangleRoundedLinesEx(r, 0.35f, 10, 3.f, {226, 200, 160, 255});
-    drawTextCentered(c_.zh(), label.c_str(), {r.x + r.width / 2, r.y + 38}, 38, 2, {150, 110, 70, 255});
+    float lx = r.x + r.width / 2;
+    if (icon) {  // icon + label centred together
+        const Texture2D& t = c_.res.texture(icon);
+        const float lw = measureVisible(c_.zh(), label.c_str(), 38, 2).width, iw = 50.f, gap = 10.f;
+        const float x0 = r.x + r.width / 2 - (iw + gap + lw) / 2;
+        drawSpriteScaled(t, {x0 + iw / 2, r.y + 38}, iw / static_cast<float>(std::max(t.width, t.height)));
+        lx = x0 + iw + gap + lw / 2;
+    }
+    drawTextCentered(c_.zh(), label.c_str(), {lx, r.y + 38}, 38, 2, {150, 110, 70, 255});
     drawTextOutlined(c_.poetsen(), value.c_str(), {r.x + r.width / 2, r.y + r.height - 50}, 68, 2, accent, kOutline, 4.f);
 }
 
@@ -412,8 +401,9 @@ void HudView::drawResult(int pressedButton) {
         const int secs = static_cast<int>(c_.outcomeTick / kTicksPerSecond);
         char time[16];
         std::snprintf(time, sizeof time, "%d:%02d", secs / 60, secs % 60);
-        drawStatCard({200, 790, 320, 200}, c_.str("time_used"), time, {255, 196, 60, 255});
-        drawStatCard({560, 790, 320, 200}, c_.str("props_used"), std::to_string(propsUsed_), {120, 200, 255, 255});
+        drawStatCard({200, 790, 320, 200}, c_.str("time_used"), time, {255, 196, 60, 255}, "ui/icon_clock.png");
+        drawStatCard({560, 790, 320, 200}, c_.str("props_used"), std::to_string(propsUsed_), {120, 200, 255, 255},
+                     "ui/icon_prop_count.png");
     } else {
         std::string desc = c_.str(hearts ? "fail_hearts_desc" : "fail_desc");
         const auto comma = desc.find("，");
@@ -445,11 +435,23 @@ void HudView::drawButtons(const std::vector<PanelButton>& buttons, int pressedBu
         const Rectangle f = drawButton3D(b.rect, 34, styleOf(b.style), pressedButton == static_cast<int>(i) ? 1.f : 0.f);
         const bool light = b.style != 1;
         const float size = b.label.size() > 18 ? 42.f : 48.f;
+        float cx = f.x + f.width / 2;
+        if (!b.icon.empty()) {  // icon + label centred together
+            const Texture2D& t = c_.res.texture(b.icon);
+            const float iw = f.height * 0.72f, gap = 14.f, lw = measureVisible(c_.zh(), b.label.c_str(), size, 3).width;
+            const float x0 = cx - (iw + gap + lw) / 2;
+            drawSpriteScaled(t, {x0 + iw / 2, f.y + f.height / 2}, iw / static_cast<float>(std::max(t.width, t.height)));
+            cx = x0 + iw + gap + lw / 2;
+        }
         if (light)
-            drawTextOutlined(c_.zh(), b.label.c_str(), {f.x + f.width / 2, f.y + f.height / 2}, size, 3, WHITE,
+            drawTextOutlined(c_.zh(), b.label.c_str(), {cx, f.y + f.height / 2}, size, 3, WHITE,
                              withAlpha(styleOf(b.style).edge, 1.f), 3.f, false);
         else
-            drawTextCentered(c_.zh(), b.label.c_str(), {f.x + f.width / 2, f.y + f.height / 2}, size, 3, kInk);
+            drawTextCentered(c_.zh(), b.label.c_str(), {cx, f.y + f.height / 2}, size, 3, kInk);
+        if (b.ad) {
+            const Texture2D& ad = c_.res.texture("ui/icon_ad.png");
+            drawSpriteScaled(ad, {f.x + f.width - 8, f.y + 4}, 54.f / static_cast<float>(std::max(ad.width, ad.height)));
+        }
     }
 }
 
@@ -458,17 +460,17 @@ void HudView::drawButtons(const std::vector<PanelButton>& buttons, int pressedBu
 std::vector<PanelButton> HudView::overlayButtons(Overlay o) const {
     std::vector<PanelButton> b;
     if (o == Overlay::Pause) {
-        b.push_back({{200, 730, 680, 112}, c_.str("resume"), SceneRequest::Resume, 0, {}});
-        b.push_back({{200, 870, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}});
-        b.push_back({{550, 870, 330, 104}, c_.str("select_level"), SceneRequest::Levels, 2, {}});
-        b.push_back({{200, 1000, 330, 104}, c_.str("save_game"), SceneRequest::Save, 1, {}});
-        b.push_back({{550, 1000, 330, 104}, c_.str("load_game"), SceneRequest::Load, 1, {}});
+        b.push_back({{200, 730, 680, 112}, c_.str("resume"), SceneRequest::Resume, 0, {}, {}, false});
+        b.push_back({{200, 870, 330, 104}, c_.str("retry"), SceneRequest::Retry, 1, {}, {}, false});
+        b.push_back({{550, 870, 330, 104}, c_.str("select_level"), SceneRequest::Levels, 2, {}, {}, false});
+        b.push_back({{200, 1000, 330, 104}, c_.str("save_game"), SceneRequest::Save, 1, {}, {}, false});
+        b.push_back({{550, 1000, 330, 104}, c_.str("load_game"), SceneRequest::Load, 1, {}, {}, false});
     } else if (o == Overlay::PropInfo) {
         // D31: owned -> "use"; none left -> watch an ad for one (then straight into using it)
         const bool owned = host_.propCount(static_cast<PropType>(propInfo_)) > 0;
-        b.push_back({{200, 1150, 330, 104}, c_.str("cancel"), SceneRequest::Resume, 1, {}});
+        b.push_back({{200, 1150, 330, 104}, c_.str("cancel"), SceneRequest::Resume, 1, {}, {}, false});
         b.push_back({{550, 1150, 330, 104}, c_.str(owned ? "prop_use" : "prop_get_ad"), owned ? SceneRequest::PropUse : SceneRequest::PropAd,
-                     0, {}});
+                     0, {}, {}, !owned});
     } else if (o == Overlay::Levels) {
         float y = 730;
         for (const LevelEntry& l : levels_) {
@@ -476,10 +478,10 @@ std::vector<PanelButton> HudView::overlayButtons(Overlay o) const {
             const int n = std::atoi(l.id.c_str() + 1);
             std::string label = c_.str("level");
             if (const auto k = label.find("{n}"); k != std::string::npos) label.replace(k, 3, std::to_string(n));
-            b.push_back({{200, y, 680, 108}, label + " · " + l.name, SceneRequest::GoLevel, current ? 0 : 2, l.id});
+            b.push_back({{200, y, 680, 108}, label + " · " + l.name, SceneRequest::GoLevel, current ? 0 : 2, l.id, {}, false});
             y += 132;
         }
-        b.push_back({{200, y + 8, 680, 100}, c_.str("home"), SceneRequest::Back, 1, {}});
+        b.push_back({{200, y + 8, 680, 100}, c_.str("home"), SceneRequest::Back, 1, {}, {}, false});
     }
     return b;
 }
@@ -505,7 +507,7 @@ void HudView::drawOverlay(Overlay o, float seconds, int pressedButton) {
         DrawRectangleRounded(box, 0.12f, 12, {244, 230, 204, 255});
         DrawRectangleRoundedLinesEx(box, 0.12f, 12, 3.f, {226, 200, 160, 255});
         drawPropDemo(propInfo_, box, seconds);
-        drawPropIcon(propInfo_, {box.x + 62, box.y + 62}, 1.f);  // the prop button's icon, top left
+        drawPropIcon(propInfo_, {box.x + 66, box.y + 66}, 1.f, 96.f);  // the prop button's icon, top left
         const auto& lines = c_.strings["prop_desc"][key];
         float y = 985;
         for (const auto& l : lines) {
@@ -516,13 +518,6 @@ void HudView::drawOverlay(Overlay o, float seconds, int pressedButton) {
         if (const auto k = owned.find("{n}"); k != std::string::npos)
             owned.replace(k, 3, std::to_string(host_.propCount(static_cast<PropType>(propInfo_))));
         drawTextCentered(c_.zh(), owned.c_str(), {540, y + 8}, 32, 2, {150, 110, 70, 255});
-        const auto buttons2 = overlayButtons(o);
-        // the ad mark on "watch an ad"
-        if (host_.propCount(static_cast<PropType>(propInfo_)) == 0) {
-            const Texture2D& ad = c_.res.texture("ui/icon_ad.png");
-            const Rectangle r = buttons2.back().rect;
-            drawSpriteScaled(ad, {r.x + r.width - 8, r.y + 4}, 54.f / static_cast<float>(std::max(ad.width, ad.height)));
-        }
     } else {
         drawPanelFrame(620, bottom, c_.str("select_level"), kBtnBlue, {40, 80, 150, 255});
     }
