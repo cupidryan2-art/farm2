@@ -49,14 +49,14 @@ TEST_CASE("Refill (D14): every move keeps its radial index, on random boards") {
     }
 }
 
-TEST_CASE("Refill (D14): played-out L1 / L2 solutions only refill along radials, never across the road") {
+TEST_CASE("Refill (D14): played-out L1-L3 fast wins (with the supply pool) only refill along radials, never across the road") {
     for (const char* id : {"L1", "L2", "L3"}) {
         std::string err;
         auto w = loadWorld(kAssets, id, &err);
         REQUIRE_MESSAGE(w.has_value(), err);
         GameModel m;
         REQUIRE(newGame(*w, m, &err));
-        std::ifstream in(kData + "/" + id + "_solution.json");
+        std::ifstream in(kData + "/" + id + "_fast_win.json");  // D39: also exercises the supply pool
         auto rep = replayFromJson(nlohmann::json::parse(in));
         REQUIRE(rep.has_value());
         RuleEngine e(*w, m);

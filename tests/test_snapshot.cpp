@@ -85,8 +85,10 @@ TEST_CASE("Replay: every shipped solution / fast win played twice wins with the 
     // <id>_solution.json: the solver's shortest solution, acting only at rest (D40: it proves the
     // lot can be cleared, so it runs without the clock); <id>_fast_win.json: a fast-policy win
     // within the level's time limit (the GameScene ctests play these)
+    // (D39: no L3 solution until C: the solver does not solve L3 with the pool in the ctest budget)
     for (const char* file : {"solution", "fast_win"})
     for (const char* id : {"L1", "L2", "L3"}) {
+        if (std::string(file) == "solution" && std::string(id) == "L3") continue;
         CAPTURE(file);
         std::string err;
         auto w = loadWorld(kAssets, id, &err);

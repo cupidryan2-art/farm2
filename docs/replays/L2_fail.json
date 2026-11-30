@@ -1,68 +1,38 @@
 {
  "commands": [
   {
-   "target": 19,
+   "target": 11,
    "tick": 1,
    "type": "TapLotCar"
   },
   {
-   "target": 10,
+   "target": 8,
    "tick": 223,
    "type": "TapLotCar"
   },
   {
-   "target": 13,
-   "tick": 532,
+   "target": 5,
+   "tick": 549,
    "type": "TapLotCar"
   },
   {
-   "target": 15,
-   "tick": 844,
+   "target": 2,
+   "tick": 894,
    "type": "TapLotCar"
   },
   {
-   "target": 11,
-   "tick": 1134,
+   "target": 6,
+   "tick": 1279,
    "type": "TapLotCar"
   },
   {
-   "target": 21,
-   "tick": 1390,
+   "target": 1,
+   "tick": 1559,
    "type": "TapLotCar"
   },
   {
-   "target": 10,
-   "tick": 1660,
-   "type": "TapStallCar"
-  },
-  {
-   "target": 8,
-   "tick": 1909,
-   "type": "TapLotCar"
-  },
-  {
-   "target": 12,
-   "tick": 2224,
-   "type": "TapLotCar"
-  },
-  {
-   "target": 3,
-   "tick": 2574,
-   "type": "TapLotCar"
-  },
-  {
-   "target": 13,
-   "tick": 2897,
-   "type": "TapStallCar"
-  },
-  {
-   "target": 14,
-   "tick": 3152,
-   "type": "TapLotCar"
-  },
-  {
-   "target": 9,
-   "tick": 3457,
+   "target": 22,
+   "tick": 1848,
    "type": "TapLotCar"
   }
  ],
