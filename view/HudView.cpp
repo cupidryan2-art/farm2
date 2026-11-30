@@ -135,7 +135,7 @@ void HudView::drawHeartPops() {
         const float pop = t < 0.2f ? easeOutBack(t / 0.2f) : 1.f;
         const Vector2 at{l.car.x - 22.f, l.car.y - 40.f - rise};
         drawSpriteScaled(tex, at, 46.f / static_cast<float>(std::max(tex.width, tex.height)) * pop, 0.f, withAlpha(WHITE, a));
-        drawTextOutlined(c_.poetsen(), "-1", {at.x + 46.f, at.y + 2.f}, 50.f * pop, 1, withAlpha({255, 80, 90, 255}, a),
+        drawTextOutlined(c_.zh(), "-1", {at.x + 46.f, at.y + 2.f}, 50.f * pop, 1, withAlpha({255, 80, 90, 255}, a),
                          withAlpha(WHITE, a), 4.f);
     }
 }
@@ -192,7 +192,7 @@ void HudView::drawPropDemo(int which, Rectangle box, float seconds) {
         const bool moved = k >= 0.75f;
         const std::string sign = std::string(moved ? "2" : "3") + "/5";
         DrawRectangleRounded({box.x + 140, box.y + 24, 120, 56}, 0.3f, 8, {40, 60, 110, 255});
-        drawTextOutlined(c_.passion(), sign.c_str(), {box.x + 200, box.y + 52}, 44, 0, WHITE, {20, 30, 60, 255}, 2.f, false);
+        drawTextOutlined(c_.zh(), sign.c_str(), {box.x + 200, box.y + 52}, 44, 0, WHITE, {20, 30, 60, 255}, 2.f, false);
         for (int i = 0; i < 3; ++i) {
             if (i == 1) continue;
             drawMiniCar(cols[i], {box.x + 110 + 120 * static_cast<float>(i), box.y + 210}, 96, -8.f);
@@ -265,7 +265,7 @@ void HudView::drawProps(const std::array<PropUi, 3>& states, int pressed) {
         const Vector2 b{f.x + f.width - 14, f.y + 12};
         if (n > 0) {
             skin_.badge(b, 56);
-            drawTextOutlined(c_.passion(), std::to_string(n).c_str(), {b.x, b.y - 1}, 38, 0, WHITE, {120, 20, 20, 255}, 2.f, false);
+            drawTextOutlined(c_.zh(), std::to_string(n).c_str(), {b.x, b.y - 1}, 38, 0, WHITE, {120, 20, 20, 255}, 2.f, false);
         } else {
             DrawCircleV({b.x, b.y + 3}, 27, {40, 24, 10, 60});
             DrawCircleV(b, 26, WHITE);
@@ -400,7 +400,7 @@ void HudView::drawStatCard(Rectangle r, const std::string& label, const std::str
         lx = x0 + iw + gap + lw / 2;
     }
     drawTextCentered(c_.zh(), label.c_str(), {lx, r.y + 38}, 38, 2, {150, 110, 70, 255});
-    drawTextOutlined(c_.poetsen(), value.c_str(), {r.x + r.width / 2, r.y + r.height - 50}, 68, 2, accent, kOutline, 4.f);
+    drawTextOutlined(c_.zh(), value.c_str(), {r.x + r.width / 2, r.y + r.height - 50}, 68, 2, accent, kOutline, 4.f);
 }
 
 void HudView::drawConfetti(float t) {

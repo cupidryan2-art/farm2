@@ -20,10 +20,13 @@ public:
     std::string path(const std::string& rel) const { return root_ + "/" + rel; }
 
     const Texture2D& texture(const std::string& rel);
-    // BMFont (.fnt + page png), e.g. "fonts/fnt_bian.fnt".
+    // BMFont (.fnt + page png). Unused since the UI font switch (step 3); kept for tools.
     const Font& bmFont(const std::string& rel);
     // Subset TTF/OTF with an explicit charset file (UTF-8 text of every glyph needed).
     const Font& ttfFont(const std::string& rel, const std::string& charsetRel, int pixelSize);
+    // The one UI font (ZCOOL KuaiLe subset, tools/subset_font.py): every title, button, hint and
+    // number. Glyphs are rasterized at 128 px so 190 px titles stay sharp on 3x screens.
+    const Font& uiFont() { return ttfFont("fonts/ui_zh.ttf", "fonts/ui_zh_charset.txt", 128); }
 
 private:
     std::string root_;

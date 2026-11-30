@@ -258,7 +258,7 @@ struct AdDialog {
         const char* desc = k == Ad::Revive ? "revive_ad_desc" : k == Ad::Prop ? "prop_ad_desc" : "extra_slot_desc";
         const float t = open ? static_cast<float>(std::min(1.0, (now - openedAt) / 0.3)) : 1.f;
         const float ck = static_cast<float>(closeK);
-        const Font& zh = res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64);
+        const Font& zh = res.uiFont();
         const Skin skin(res);
         DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * (open ? std::min(1.f, t * 2.f) : 1.f - ck)));
         const float s = open ? 0.6f + 0.4f * easeOutBack(t) : 1.f - 0.25f * easeOutCubic(ck);

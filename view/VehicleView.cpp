@@ -202,7 +202,7 @@ void VehicleView::drawBadge(Vec2f center, Vec2f heading, VehicleSize size, int r
     const Vec2f p = center - heading * (length * 0.5f - 12.f * scale) + side * (width * 0.5f + 2.f);
     DrawCircleV(rv(p), 23 * scale, {40, 52, 110, 255});
     DrawCircleV(rv(p), 19 * scale, {72, 92, 170, 255});
-    drawTextCentered(c_.digits(), std::to_string(remaining).c_str(), rv(p), 38 * scale, 0, WHITE);
+    drawTextCentered(c_.zh(), std::to_string(remaining).c_str(), rv(p), 40 * scale, 0, WHITE);
 }
 
 VehicleId VehicleView::hitAny(Vec2f p, bool (*accept)(const Vehicle&)) const {

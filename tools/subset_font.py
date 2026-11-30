@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Subset Noto Sans CJK SC (SIL OFL 1.1) to the characters used by the UI.
+"""Subset ZCOOL KuaiLe (站酷快乐体, SIL OFL 1.1) to the characters used by the UI: the one font of
+every title, button, hint and number (Phase 4 step 3).
 
-Usage: python3 tools/subset_font.py [--src <NotoSansCJKsc-Bold.otf>]
+Usage: python3 tools/subset_font.py [--src <ZCOOLKuaiLe-Regular.ttf>]
 
-Inputs : assets/i18n/strings_zh.json (every UI string) + printable ASCII.
-Outputs: assets/fonts/ui_zh.otf          subset font loaded by the view layer
+Inputs : assets/i18n/strings_zh.json (every UI string) + printable ASCII; the font from
+         assets_raw/zcool_kuaile/ (Google Fonts: ofl/zcoolkuaile, see docs/AI_USAGE.md).
+Outputs: assets/fonts/ui_zh.ttf          subset font loaded by the view layer
          assets/fonts/ui_zh_charset.txt  the exact characters (view passes them to raylib as codepoints)
+         assets/fonts/OFL_ZCOOLKuaiLe.txt the font's license (OFL: shipped with the font)
 """
 import argparse
 import json
@@ -14,11 +17,7 @@ from pathlib import Path
 
 from fontTools import subset
 
-CANDIDATES = [
-    Path.home() / "Library/Fonts/NotoSansCJKsc-Bold.otf",
-    Path("/Library/Fonts/NotoSansCJKsc-Bold.otf"),
-    Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
-]
+CANDIDATES = [Path(__file__).resolve().parent.parent / "assets_raw/zcool_kuaile/ZCOOLKuaiLe-Regular.ttf"]
 
 
 def collect(node, out: set):
@@ -40,7 +39,7 @@ def main():
     args = ap.parse_args()
     src = Path(args.src) if args.src else next((p for p in CANDIDATES if p.exists()), None)
     if src is None or not src.exists():
-        print("Noto Sans CJK SC Bold not found; pass --src", file=sys.stderr)
+        print("ZCOOLKuaiLe-Regular.ttf not found in assets_raw/zcool_kuaile/; pass --src", file=sys.stderr)
         return 1
 
     chars = set(chr(c) for c in range(0x20, 0x7F))
@@ -58,10 +57,19 @@ def main():
     sub = subset.Subsetter(opts)
     sub.populate(text=text)
     sub.subset(font)
-    subset.save_font(font, str(out_dir / "ui_zh.otf"), opts)
+    missing = [c for c in text if c != " " and ord(c) not in font.getBestCmap()]
+    if missing:
+        print(f"warning: {src.name} has no glyph for {''.join(missing)}", file=sys.stderr)
+    subset.save_font(font, str(out_dir / "ui_zh.ttf"), opts)
     (out_dir / "ui_zh_charset.txt").write_text(text, "utf-8")
-    size = (out_dir / "ui_zh.otf").stat().st_size
-    print(f"ok: {len(text)} chars from {src.name} -> ui_zh.otf ({size // 1024} KB)")
+    lic = src.parent / "OFL.txt"
+    if lic.exists():
+        (out_dir / "OFL_ZCOOLKuaiLe.txt").write_text(lic.read_text("utf-8"), "utf-8")
+    old = out_dir / "ui_zh.otf"
+    if old.exists():
+        old.unlink()  # the former Noto Sans CJK subset
+    size = (out_dir / "ui_zh.ttf").stat().st_size
+    print(f"ok: {len(text)} chars from {src.name} -> ui_zh.ttf ({size // 1024} KB)")
     return 0
 
 

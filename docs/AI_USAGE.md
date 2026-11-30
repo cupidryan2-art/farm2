@@ -20,12 +20,13 @@
 - **水果**：`水果资源_1…9.png` 没有名称，按图像内容对应为：1 桃子、2 李子、3 火龙果、4 柠檬、5 蓝莓、6 橙子、7 西瓜、8 草莓、9 青苹果。重命名为 `fruits/fruit_<英文名>.png`。
 - **车辆**：240 张 `Gameitems_盒子_{小|中|大}_{8 方向}_{10 色}.png`，重命名为 `cars/car_{s|m|l}_{方向}_{颜色}.png`，图片内容未做任何修改。
 - **轨道**：`路线.png` 原样使用，存为 `track/route.png`。中心线由 `tools/extract_route.py` 从图中提取，保存为 `route_centerline.json`。
-- **数字字体**：BMFont `fnt_bian`（车身数字）和 `btn_prop_num`（HUD 文本，如 "2/5"）。`fnt_bian.fnt` 头部声明的字符数（13）与实际字符（12）不一致，处理脚本只把这个计数改成实际值，字形数据没有改动。
+- **数字字体**（已停用，Phase 4 第 3 步）：资源包的 BMFont `fnt_bian`（车身数字）和 `btn_prop_num`（"2/5"）原先用于数字；现在数字也统一用站酷快乐体，这两个 BMFont 不再随游戏发布。
 
 ### 2.2 第三方资源
-- **中文字体**：Noto Sans CJK SC Bold（SIL Open Font License 1.1，© Adobe / Google），取自本机已安装的字体文件，没有另外下载。用 fontTools 只保留界面用到的 226 个字符，输出为 `assets/fonts/ui_zh.otf`，字体内的版权与授权信息保留不删。
+- **界面字体**（Phase 4 第 3 步起，唯一字体）：站酷快乐体 ZCOOL KuaiLe（SIL Open Font License 1.1，© The ZCOOL KuaiLe Project Authors）。经用户同意，从 Google Fonts 官方仓库下载：`https://github.com/google/fonts/raw/main/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf`（1.5 MB）和同目录的 `OFL.txt`，放在 `assets_raw/zcool_kuaile/`（不进仓库）。`tools/subset_font.py` 用 fontTools 只保留界面用到的 291 个字符（含数字和标点），输出 `assets/fonts/ui_zh.ttf`（38 KB），字体内的版权与授权记录保留，授权全文随字体发布为 `assets/fonts/OFL_ZCOOLKuaiLe.txt`。标题、按钮、提示、数字都用它。
+- **曾用字体**（已停用）：Noto Sans CJK SC Bold（SIL OFL 1.1，取自本机），Phase 0–4 第 2 步的中文字体。
   - 待办（Phase 4）：在仓库中附上 OFL 1.1 全文。
-- **风格化拉丁字体**（资源包 `font.zip` 自带）：PoetsenOne（`poetsen_one.ttf`）用于 "LEVEL 1"、面板里的数字；Passion One（`passion_one.ttf`）用于道具数量角标。两者都是 Google Fonts 上以 SIL OFL 1.1 发布的字体，原样复制，只改了文件名。它们没有中文字形，所以中文标题和按钮仍用 Noto Sans SC，靠描边和投影做出风格感。
+- **风格化拉丁字体**（已停用）：资源包 `font.zip` 里的 PoetsenOne、Passion One（SIL OFL 1.1）曾用于 "LEVEL 1" 和数字；第 3 步去掉中英混搭后不再发布。
   - 待办（Phase 4）：在仓库中附上 OFL 1.1 全文。
 - **代码依赖**（CMake FetchContent 在构建时拉取，不提交进仓库）：raylib 5.5（zlib）、nlohmann/json 3.11.3（MIT）、doctest 2.4.11（MIT）。
 

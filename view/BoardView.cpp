@@ -53,20 +53,49 @@ void BoardView::bakeGround() {
         const float x = rnd() * 1080.f, y = rnd() * 1920.f, r = 1.5f + rnd() * 3.f;
         DrawCircleV({x, y}, r, rnd() < 0.5f ? Color{255, 255, 255, 22} : Color{150, 110, 60, 18});
     }
-    // paved lane + corridors (under the track texture, which covers the corridor ends)
-    const Color pave{214, 196, 166, 255}, edge{250, 244, 230, 255}, dash{250, 244, 230, 200};
+    // the waiting plaza between the corridors (step 3): a paved platform with a curb, not an
+    // empty patch of ground; the legs of the track cover its top
     const float hw = L.laneWidth * 0.5f;
+    {
+        const Rectangle plaza{L.leftCorridorX + hw + 4.f, 930.f, L.rightCorridorX - L.leftCorridorX - L.laneWidth - 8.f,
+                              L.laneY - hw - 930.f - 4.f};
+        DrawRectangleRounded({plaza.x - 4, plaza.y - 4, plaza.width + 8, plaza.height + 10}, 0.08f, 12, {196, 178, 146, 255});  // curb
+        DrawRectangleRounded(plaza, 0.08f, 12, {238, 229, 210, 255});
+        DrawRectangleGradientV(static_cast<int>(plaza.x + 6), static_cast<int>(plaza.y + plaza.height - 26), static_cast<int>(plaza.width - 12),
+                               20, {238, 229, 210, 0}, {214, 200, 172, 120});  // soft shade along the curb
+        for (float x = plaza.x + 70.f; x < plaza.x + plaza.width - 20.f; x += 70.f)  // paving joints
+            DrawLineEx({x, plaza.y + 8}, {x, plaza.y + plaza.height - 8}, 2.f, {214, 202, 178, 110});
+        for (float y = plaza.y + 70.f; y < plaza.y + plaza.height - 20.f; y += 70.f)
+            DrawLineEx({plaza.x + 8, y}, {plaza.x + plaza.width - 8, y}, 2.f, {214, 202, 178, 110});
+    }
+    // corridors + lane in the track's own road colour, with its white edge lines, a dashed
+    // centre line and flow chevrons (step 3: they were beige strips that read as a sketch)
+    const Color road{120, 136, 164, 255}, roadEdge{96, 108, 134, 255}, white{255, 255, 255, 150}, chevron{255, 255, 255, 70};
     const float leftTopY = 900.f, rightTopY = 930.f;
     const Vec2f segs[3][2] = {{{L.leftCorridorX, L.laneY + hw}, {L.leftCorridorX, leftTopY}},
                               {{L.rightCorridorX, L.laneY + hw}, {L.rightCorridorX, rightTopY}},
                               {{-60.f, L.laneY}, {1140.f, L.laneY}}};
-    for (const auto& sg : segs) DrawLineEx(rv(sg[0]), rv(sg[1]), L.laneWidth + 10.f, edge);  // all edges first,
-    for (const auto& sg : segs) DrawLineEx(rv(sg[0]), rv(sg[1]), L.laneWidth, pave);         // then the paving
-    for (float x = 120.f; x < 960.f; x += 52.f) DrawLineEx({x, L.laneY}, {x + 24.f, L.laneY}, 4.f, dash);
-    for (float x = 1000.f; x > 140.f; x -= 210.f) {  // flow arrows on the lane (leftwards)
-        DrawLineEx({x, L.laneY}, {x + 16.f, L.laneY - 14.f}, 5.f, {255, 255, 255, 90});
-        DrawLineEx({x, L.laneY}, {x + 16.f, L.laneY + 14.f}, 5.f, {255, 255, 255, 90});
-    }
+    for (const auto& sg : segs) DrawLineEx(rv(sg[0]), rv(sg[1]), L.laneWidth + 6.f, roadEdge);  // all edges first,
+    for (const auto& sg : segs) DrawLineEx(rv(sg[0]), rv(sg[1]), L.laneWidth, road);            // then the asphalt
+    const float in = hw - 7.f;  // white edge lines 7 px inside the edge, like the track
+    DrawLineEx({-60.f, L.laneY - in}, {L.leftCorridorX - in, L.laneY - in}, 4.f, white);
+    DrawLineEx({L.leftCorridorX + in, L.laneY - in}, {L.rightCorridorX - in, L.laneY - in}, 4.f, white);
+    DrawLineEx({L.rightCorridorX + in, L.laneY - in}, {1140.f, L.laneY - in}, 4.f, white);
+    DrawLineEx({-60.f, L.laneY + in}, {1140.f, L.laneY + in}, 4.f, white);
+    for (float x : {L.leftCorridorX - in, L.leftCorridorX + in}) DrawLineEx({x, leftTopY}, {x, L.laneY - in}, 4.f, white);
+    for (float x : {L.rightCorridorX - in, L.rightCorridorX + in}) DrawLineEx({x, rightTopY}, {x, L.laneY - in}, 4.f, white);
+    for (float x = 120.f; x < 960.f; x += 52.f) DrawLineEx({x, L.laneY}, {x + 24.f, L.laneY}, 4.f, {255, 255, 255, 110});
+    auto chev = [&](Vec2f tip, Vec2f d) {  // a double chevron pointing along d (as on the track)
+        const Vec2f n{-d.y, d.x};
+        for (float k : {0.f, -16.f}) {
+            const Vec2f a = tip + d * k, l = a - d * 16.f + n * 15.f, r = a - d * 16.f - n * 15.f;
+            DrawLineEx(rv(l), rv(a), 6.f, chevron);
+            DrawLineEx(rv(r), rv(a), 6.f, chevron);
+        }
+    };
+    for (float x = 1000.f; x > 140.f; x -= 210.f) chev({x - 10.f, L.laneY}, {-1.f, 0.f});           // lane: leftwards
+    for (float y = 1180.f; y > 1000.f; y -= 150.f) chev({L.leftCorridorX, y - 10.f}, {0.f, -1.f});   // left corridor: up
+    for (float y = 1010.f; y < 1200.f; y += 150.f) chev({L.rightCorridorX, y + 10.f}, {0.f, 1.f});   // right corridor: down
     // parking floor: striped border, faint bay grid
     const float hc = L.halfCell(), gx = L.parkingOriginX(), gy = L.parkingOriginY;
     const float gw = static_cast<float>(L.parkingCols) * hc, gh = static_cast<float>(L.parkingRows) * hc;
@@ -86,17 +115,38 @@ void BoardView::bakeGround() {
 void BoardView::drawGround() {
     const LayoutConfig& L = c_.layout();
     DrawTexturePro(ground_.texture, {0, 0, 1080, -1920}, {0, 0, 1080, 1920}, {0, 0}, 0.f, WHITE);
-    // two faint lines per unlocked stall, shared between neighbours
-    const Vec2f u = c_.world.net.stallHeading();
-    const float half = L.stallLineLength * 0.5f;
-    const Color line{static_cast<unsigned char>(L.stallLineColor[0]), static_cast<unsigned char>(L.stallLineColor[1]),
-                     static_cast<unsigned char>(L.stallLineColor[2]), static_cast<unsigned char>(255.f * L.stallLineAlpha)};
-    for (int i = 0; i <= c_.model.slots.capacity(); ++i) {
+    // painted bays on the plaza (step 3): white lines with round caps shared between neighbours
+    // and a wheel stop at the nose end of every unlocked bay; the bays "+" can still unlock are
+    // dashed and faint. Positions and sizes stay those of layout.json (stalls).
+    const Vec2f u = c_.world.net.stallHeading(), n{-u.y, u.x};
+    const float half = L.stallLineLength * 0.5f, lw = L.stallLineWidth;
+    const Color line{255, 255, 255, 215}, dashed{255, 255, 255, 90};
+    const int open = c_.model.slots.capacity(), all = c_.model.slots.maxCapacity();
+    for (int i = 0; i <= all; ++i) {
         const Vec2f m = L.stallCenter(i) - Vec2f{L.stallPitch * 0.5f, 0.f};
         const Vec2f p0 = m - u * half, p1 = m + u * half;
-        DrawLineEx(rv(p0), rv(p1), L.stallLineWidth, line);
-        DrawCircleV(rv(p0), L.stallLineWidth * 0.5f, line);
-        DrawCircleV(rv(p1), L.stallLineWidth * 0.5f, line);
+        if (i <= open) {
+            DrawLineEx(rv(p0 + Vec2f{1.5f, 2.f}), rv(p1 + Vec2f{1.5f, 2.f}), lw, {150, 130, 100, 50});  // faint shadow
+            DrawLineEx(rv(p0), rv(p1), lw, line);
+            DrawCircleV(rv(p0), lw * 0.5f, line);
+            DrawCircleV(rv(p1), lw * 0.5f, line);
+        } else {
+            for (float k = 0.f; k < 1.f; k += 0.16f) {
+                const Vec2f a = p0 + (p1 - p0) * k, b = p0 + (p1 - p0) * std::min(1.f, k + 0.09f);
+                DrawLineEx(rv(a), rv(b), lw, dashed);
+            }
+        }
+    }
+    for (int i = 0; i < all; ++i) {  // wheel stops
+        const Vec2f stop = L.stallCenter(i) + u * (half - 16.f);
+        const Vec2f a = stop - n * 24.f, b = stop + n * 24.f;
+        if (i < open) {
+            DrawLineEx(rv(a + Vec2f{0, 4}), rv(b + Vec2f{0, 4}), 11.f, {120, 100, 70, 70});
+            DrawLineEx(rv(a), rv(b), 11.f, {214, 196, 160, 255});
+            DrawLineEx(rv(a + Vec2f{0, -2}), rv(b + Vec2f{0, -2}), 4.f, {240, 228, 204, 255});
+        } else {
+            DrawLineEx(rv(a), rv(b), 9.f, {214, 196, 160, 90});
+        }
     }
 }
 
@@ -182,10 +232,10 @@ void BoardView::drawSign() {
     DrawRectangleRounded({c.x - w / 2 + 7, c.y - h / 2 + 7, w - 14, h - 14}, 0.35f, 8, {232, 238, 250, 255});
     const std::string text = std::to_string(c_.model.slots.used()) + "/" + std::to_string(c_.model.slots.capacity());
     const Rectangle plus = plusRect();
-    drawTextCentered(c_.hudDigits(), text.c_str(), {plus.width > 0 ? c.x - 28 : c.x, c.y}, 58, 1, {40, 52, 110, 255});
+    drawTextOutlined(c_.zh(), text.c_str(), {plus.width > 0 ? c.x - 28 : c.x, c.y}, 62, 2, {40, 52, 110, 255}, {40, 52, 110, 255}, 1.6f, false);
     if (plus.width > 0) {
         DrawRectangleRounded(plus, 0.3f, 6, {82, 190, 70, 255});
-        drawTextCentered(c_.hudDigits(), "+", {plus.x + plus.width / 2, c.y}, 56, 0, WHITE);
+        drawTextCentered(c_.zh(), "+", {plus.x + plus.width / 2, c.y}, 56, 0, WHITE);
     }
 }
 

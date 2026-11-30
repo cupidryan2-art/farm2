@@ -1,6 +1,6 @@
 #pragma once
-// Text helpers that center on the *visible* glyph box rather than the line box, so BMFonts
-// with unusual metrics (fnt_bian: lineHeight 80, glyphs at y 35..80) sit exactly where asked.
+// Text helpers that center on the *visible* glyph box rather than the line box, so fonts
+// with unusual metrics (tall line boxes, glyphs low in the box) sit exactly where asked.
 #include <raylib.h>
 
 namespace farm::view {

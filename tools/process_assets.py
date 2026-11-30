@@ -37,9 +37,13 @@ CAR_COLORS = {
     "紫": "purple", "粉": "pink", "黄": "yellow", "蓝": "blue", "橙": "orange",
     "绿": "green", "红": "red", "青": "cyan", "咖": "brown", "彩色": "rainbow",
 }
-FONTS_USED = ["fnt_bian", "btn_prop_num"]
-# Stylized Latin TTFs from the asset pack (titles, buttons, numbers; no CJK glyphs) -> fonts/
-TTF_USED = {"PoetsenOne-Regular-1.ttf": "poetsen_one.ttf", "Passion One.ttf": "passion_one.ttf"}
+# Fonts from the asset pack: none any more. Every text, numbers included, uses one font,
+# ZCOOL KuaiLe (tools/subset_font.py -> fonts/ui_zh.ttf, Phase 4 step 3); the pack's BMFonts
+# (fnt_bian, btn_prop_num) and Latin TTFs (Poetsen One, Passion One) are no longer shipped.
+FONTS_USED = []
+TTF_USED = {}
+RETIRED_FONTS = ["fnt_bian.fnt", "fnt_bian.png", "btn_prop_num.fnt", "btn_prop_num.png", "poetsen_one.ttf",
+                 "passion_one.ttf", "latin_charset.txt"]
 
 # ColorId is the index in this list. Only enabled entries may appear in levels.
 COLOR_TABLE = [
@@ -108,6 +112,8 @@ def main():
     for stem in FONTS_USED:
         for ext in ("fnt", "png"):
             (out / "fonts" / f"{stem}.{ext}").unlink(missing_ok=True)
+    for name in RETIRED_FONTS:
+        (out / "fonts" / name).unlink(missing_ok=True)
 
     manifest = {}
     counts = {"fruit": 0, "car": 0, "track": 0, "font": 0, "ttf": 0}

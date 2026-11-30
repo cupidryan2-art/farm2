@@ -2399,26 +2399,6 @@
   ],
   "w": 72
  },
- "fonts/btn_prop_num.png": {
-  "h": 543,
-  "opaque": [
-   1,
-   0,
-   379,
-   507
-  ],
-  "w": 388
- },
- "fonts/fnt_bian.png": {
-  "h": 256,
-  "opaque": [
-   1,
-   0,
-   72,
-   232
-  ],
-  "w": 128
- },
  "fruits/fruit_blueberry.png": {
   "h": 77,
   "opaque": [

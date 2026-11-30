@@ -20,7 +20,7 @@ const char* kCars[] = {"green", "yellow", "red", "blue", "purple", "orange"};
 StartScreen::StartScreen(ResourceManager& res, nlohmann::json strings, std::vector<LevelEntry> levels)
     : res_(res), strings_(std::move(strings)), levels_(std::move(levels)), skin_(res) {}
 
-const Font& StartScreen::zh() const { return res_.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64); }
+const Font& StartScreen::zh() const { return res_.uiFont(); }
 std::string StartScreen::str(const char* key) const {
     return strings_.contains(key) && strings_[key].is_string() ? strings_[key].get<std::string>() : std::string(key);
 }
@@ -165,7 +165,7 @@ void LevelTransition::draw(ResourceManager& res, double now) {
                   : t < kClose + kHold ? 1.f
                   : 1.f - clamp01(static_cast<float>((t - kClose - kHold) / (kOpen * 0.5)));
     if (a <= 0.f || title_.empty()) return;
-    const Font& zh = res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64);
+    const Font& zh = res.uiFont();
     uiAlpha() = a;
     const Skin skin(res);
     skin.ribbon({540, 900}, 720);

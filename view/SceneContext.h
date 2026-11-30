@@ -69,12 +69,7 @@ struct SceneContext {
     std::string str(const char* key) const {
         return strings.contains(key) && strings[key].is_string() ? strings[key].get<std::string>() : std::string(key);
     }
-    const Font& zh() const { return res.ttfFont("fonts/ui_zh.otf", "fonts/ui_zh_charset.txt", 64); }
-    const Font& digits() const { return res.bmFont("fonts/fnt_bian.fnt"); }
-    const Font& hudDigits() const { return res.bmFont("fonts/btn_prop_num.fnt"); }
-    // Stylized Latin fonts from the asset pack (no CJK glyphs): titles / buttons / numbers.
-    const Font& poetsen() const { return res.ttfFont("fonts/poetsen_one.ttf", "fonts/latin_charset.txt", 96); }
-    const Font& passion() const { return res.ttfFont("fonts/passion_one.ttf", "fonts/latin_charset.txt", 96); }
+    const Font& zh() const { return res.uiFont(); }  // the one UI font (ZCOOL KuaiLe), numbers too
     const LayoutConfig& layout() const { return world.layout; }
 };
 
