@@ -94,6 +94,7 @@ private:
     void drawConfetti(float t);
     void drawButtons(const std::vector<PanelButton>& buttons, int pressedButton, int keyBase);
     void drawPanelFrame(float top, float bottom, const std::string& title);
+    void drawStars(float cy, float t);
     std::vector<PanelButton> resultButtonsFor(Outcome o, FailCause cause) const;
     float resultTop(Outcome o) const;
     float overlayTop(Overlay o) const;

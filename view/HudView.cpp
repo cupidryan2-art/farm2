@@ -396,7 +396,7 @@ std::vector<PanelButton> HudView::resultButtonsFor(Outcome o, FailCause cause) c
     std::vector<PanelButton> b;
     float y = resultTop(o);
     if (o == Outcome::Win) {
-        y += 430.f;
+        y += 500.f;  // below the stars and the stat cards
         if (hasNext_) addRow(b, y, {btn(c_.str("retry"), SceneRequest::Retry, kStyleGray), btn(c_.str("next"), SceneRequest::NextLevel, kStyleGreen)});
         else addRow(b, y, {btn(c_.str("retry"), SceneRequest::Retry, kStyleGreen)});
     } else if (cause == FailCause::Hearts) {
@@ -423,8 +423,7 @@ void HudView::beginResultClose() {
 }
 
 void HudView::drawStatCard(Rectangle r, const std::string& label, const std::string& value, Color accent, const char* icon) {
-    DrawRectangleRounded(r, 0.35f, 10, ua({250, 236, 210, 255}));
-    DrawRectangleRoundedLinesEx(r, 0.35f, 10, 3.f, ua({226, 200, 160, 255}));
+    skin_.tile(r);  // (D37 #10) the small panel skin, like the prop buttons
     float lx = r.x + r.width / 2;
     if (icon) {  // icon + label centred together
         const Texture2D& t = c_.res.texture(icon);
@@ -484,12 +483,13 @@ void HudView::drawResult(int pressedButton) {
     const float top = resultTop(outcome);
     drawPanelFrame(top, panelBottom(buttons), c_.str(win ? "win_title" : hearts ? "fail_hearts_title" : "fail_title"));
     if (win) {
-        drawTextCentered(c_.zh(), c_.str("win_desc").c_str(), {540, top + 110}, 42, 2, kInk);
+        drawTextCentered(c_.zh(), c_.str("win_desc").c_str(), {540, top + 106}, 42, 2, kInk);
+        drawStars(top + 186, open ? t : 1e6f);
         const int secs = static_cast<int>(c_.outcomeTick / kTicksPerSecond);
         char time[16];
         std::snprintf(time, sizeof time, "%d:%02d", secs / 60, secs % 60);
-        drawStatCard({200, top + 170, 328, 200}, c_.str("time_used"), time, {255, 196, 60, 255}, "ui/icon_clock.png");
-        drawStatCard({552, top + 170, 328, 200}, c_.str("props_used"), std::to_string(propsUsed_), {120, 200, 255, 255},
+        drawStatCard({200, top + 262, 328, 200}, c_.str("time_used"), time, {255, 196, 60, 255}, "ui/icon_clock.png");
+        drawStatCard({552, top + 262, 328, 200}, c_.str("props_used"), std::to_string(propsUsed_), {120, 200, 255, 255},
                      "ui/icon_prop_count.png");
     } else {
         std::string desc = c_.str(hearts ? "fail_hearts_desc" : "fail_desc");
@@ -506,6 +506,34 @@ void HudView::drawResult(int pressedButton) {
     drawButtons(buttons, open ? pressedButton : -1, kKeyResult);
     rlPopMatrix();
     uiAlpha() = 1.f;
+}
+
+// (D37 #10) win stars: one per heart left (no mistap = 3 stars), popping in one after another
+// with a sparkle once the panel is up; the stars not earned are grey sockets. Display only.
+void HudView::drawStars(float cy, float t) {
+    const int max = c_.world.level.hearts, earned = std::clamp(c_.model.hearts, 0, max);
+    auto star = [](Vector2 c, float r, float rot, Color fill, Color edge) {
+        Vector2 pts[10];
+        for (int k = 0; k < 10; ++k) {
+            const float a = rot + static_cast<float>(k) * kPi / 5.f - kPi / 2.f, rr = k % 2 ? r * 0.48f : r;
+            pts[k] = {c.x + std::cos(a) * rr, c.y + std::sin(a) * rr};
+        }
+        for (int k = 0; k < 10; ++k) DrawTriangle(c, pts[(k + 1) % 10], pts[k], edge);
+        Vector2 in[10];
+        for (int k = 0; k < 10; ++k) in[k] = {c.x + (pts[k].x - c.x) * 0.8f, c.y + (pts[k].y - c.y) * 0.8f};
+        for (int k = 0; k < 10; ++k) DrawTriangle(c, in[(k + 1) % 10], in[k], fill);
+    };
+    for (int i = 0; i < max; ++i) {
+        const Vector2 c{540.f + 120.f * static_cast<float>(i - (max - 1) / 2.f) , cy + (i == 1 ? -14.f : 0.f)};
+        const float r = i == 1 ? 50.f : 42.f;
+        star(c, r, 0.f, ua({214, 200, 180, 255}), ua({176, 156, 128, 255}));  // socket
+        if (i >= earned) continue;
+        const float k = clamp01((t - 18.f - 14.f * static_cast<float>(i)) / 16.f);  // ticks after the panel pops in
+        if (k <= 0.f) continue;
+        const float s = easeOutBack(k);
+        star(c, r * s, (1.f - k) * 1.2f, ua({255, 208, 60, 255}), ua({214, 120, 20, 255}));
+        if (k < 1.f) DrawRing(c, r * (1.f + k), r * (1.f + k) + 6.f, 0, 360, 32, ua(withAlpha({255, 240, 160, 255}, 1.f - k)));
+    }
 }
 
 void HudView::drawPanelFrame(float top, float bottom, const std::string& title) {
