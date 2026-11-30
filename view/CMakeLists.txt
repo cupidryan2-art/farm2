@@ -9,6 +9,7 @@ add_library(farm_view STATIC
   FxView.cpp
   HudView.cpp
   Skin.cpp
+  StartScreen.cpp
   GameScene.cpp
 )
 target_include_directories(farm_view PUBLIC ${CMAKE_SOURCE_DIR})

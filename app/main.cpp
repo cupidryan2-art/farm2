@@ -61,6 +61,7 @@
 #include "view/TextUtil.h"
 #include "view/GameScene.h"
 #include "view/Skin.h"
+#include "view/StartScreen.h"
 #include "view/ResourceManager.h"
 #include "view/Viewport.h"
 
@@ -83,6 +84,7 @@ struct Shot {
 struct Args {
     std::string assets;
     std::string level = "L1";
+    bool levelGiven = false;  // --level: skip the start screen
     bool debug = false;
     std::string replay;
     std::vector<Shot> shots;
@@ -125,7 +127,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         const std::string k = argv[i];
         auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : std::string(); };
         if (k == "--assets") a.assets = next();
-        else if (k == "--level") a.level = next();
+        else if (k == "--level") { a.level = next(); a.levelGiven = true; }
         else if (k == "--debug") a.debug = true;
         else if (k == "--replay") a.replay = next();
         else if (k == "--screenshot") a.screenshot = next();
@@ -667,37 +669,94 @@ int main(int argc, char** argv) {
         app::AudioGate audio;
         audio.startup();
         app::installInput();
+        // Start screen first (unless --level was given), and every level change through the iris
+        // transition: the scene is swapped while the screen is covered (step 3).
+        std::vector<LevelEntry> levels;
+        for (int i = 1; FileExists(res.path("levels/L" + std::to_string(i) + ".json").c_str()); ++i) {
+            const nlohmann::json lj = readJsonFile(res.path("levels/L" + std::to_string(i) + ".json"));
+            levels.push_back({"L" + std::to_string(i), lj.is_object() ? lj.value("name", std::string()) : std::string()});
+        }
+        auto startScreen = std::make_unique<StartScreen>(res, strings, levels);
+        bool onStart = !args.levelGiven && startState.is_null();
+        const double startedAt = GetTime();
+        LevelTransition transition;
+        std::string nextLevel;  // "" + transition: back to the start screen
+        auto levelTitle = [&](const std::string& id) {
+            std::string t = strings.value("level_title", std::string("{n}"));
+            for (const auto& l : levels)
+                if (l.id == id) {
+                    if (const auto k = t.find("{n}"); k != std::string::npos) t.replace(k, 3, id.substr(1));
+                    if (const auto k = t.find("{name}"); k != std::string::npos) t.replace(k, 6, l.name);
+                }
+            return t;
+        };
+        auto goLevel = [&](const std::string& id) {
+            if (id.empty() || transition.active()) return;
+            nextLevel = id;
+            transition.start(GetTime(), levelTitle(id));
+        };
+        auto goHome = [&] {
+            if (transition.active()) return;
+            nextLevel.clear();
+            transition.start(GetTime(), "");
+        };
         auto frame = [&] {
             const app::Insets safe = app::fitWindow();
             viewport.setInsets(safe.l, safe.t, safe.r, safe.b);
-            if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
-            if (IsKeyPressed(KEY_R)) load(scene->levelId());
-            if (IsKeyPressed(KEY_P)) scene->setPaused(!scene->paused());
-            if (IsKeyPressed(KEY_S)) saveGame();
-            if (IsKeyPressed(KEY_L)) loadGame();
+            const double now = GetTime();
+            if (transition.takeSwap(now)) {  // covered: swap what is shown underneath
+                if (nextLevel.empty()) {
+                    if (scene) scene->setPaused(false);
+                    onStart = true;
+                } else {
+                    load(nextLevel);
+                    onStart = false;
+                }
+            }
             const app::Pointer ptr = app::pointer();
             const Vec2f mouse = fv(viewport.screenToLogical(ptr.pos));
             const bool down = ptr.down;
             if (down && !wasDown) audio.onPress();
-            if (host->dialogOpen()) {  // modal: the game keeps running underneath
-                if (down && !wasDown)
-                    for (int i = 0; i < 3; ++i)
-                        if (CheckCollisionPointRec(rv(mouse), AdDialog::button(i))) dialog.pressed = i;
-                if (!down && wasDown) {
-                    if (dialog.pressed >= 0 && CheckCollisionPointRec(rv(mouse), AdDialog::button(dialog.pressed))) {
-                        dialog.answered(GetTime());
-                        host->answerDialog(dialog.pressed == 0);
+            if (onStart) {
+                const std::string chosen = transition.active() ? std::string() : startScreen->pointer(mouse, down, now);
+                wasDown = down;
+                if (!chosen.empty()) goLevel(chosen);
+                viewport.beginLogical();
+                startScreen->draw(now - startedAt);
+                transition.draw(res, now);
+                viewport.endLogical();
+                BeginDrawing();
+                viewport.present({40, 32, 24, 255});
+                EndDrawing();
+                return;
+            }
+            if (!transition.active()) {
+                if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
+                if (IsKeyPressed(KEY_R)) goLevel(scene->levelId());
+                if (IsKeyPressed(KEY_P)) scene->setPaused(!scene->paused());
+                if (IsKeyPressed(KEY_S)) saveGame();
+                if (IsKeyPressed(KEY_L)) loadGame();
+                if (host->dialogOpen()) {  // modal: the game keeps running underneath
+                    if (down && !wasDown)
+                        for (int i = 0; i < 3; ++i)
+                            if (CheckCollisionPointRec(rv(mouse), AdDialog::button(i))) dialog.pressed = i;
+                    if (!down && wasDown) {
+                        if (dialog.pressed >= 0 && CheckCollisionPointRec(rv(mouse), AdDialog::button(dialog.pressed))) {
+                            dialog.answered(GetTime());
+                            host->answerDialog(dialog.pressed == 0);
+                        }
+                        dialog.pressed = -1;
                     }
-                    dialog.pressed = -1;
+                } else {
+                    scene->pointer(mouse, down);
                 }
-            } else {
-                scene->pointer(mouse, down);
             }
             wasDown = down;
             switch (scene->takeRequest()) {
-                case SceneRequest::Retry: load(scene->levelId()); break;
-                case SceneRequest::NextLevel: load(scene->nextLevelId()); break;
-                case SceneRequest::GoLevel: load(scene->requestedLevel()); break;
+                case SceneRequest::Retry: goLevel(scene->levelId()); break;
+                case SceneRequest::NextLevel: goLevel(scene->nextLevelId()); break;
+                case SceneRequest::GoLevel: goLevel(scene->requestedLevel()); break;
+                case SceneRequest::Home: goHome(); break;
                 case SceneRequest::Save: saveGame(); break;
                 case SceneRequest::Load: loadGame(); break;
                 default: break;
@@ -706,6 +765,7 @@ int main(int argc, char** argv) {
             saver.save(*scene);
             renderFrame(viewport, *scene, [&] {
                 dialog.draw(res, strings, GetTime(), host->dialogOpen(), host->dialogKind());
+                transition.draw(res, now);
             });
         };
 #ifdef __EMSCRIPTEN__

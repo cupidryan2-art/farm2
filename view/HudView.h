@@ -13,7 +13,7 @@
 namespace farm::view {
 
 enum class SceneRequest : uint8_t { None, Retry, NextLevel, Revive, UseProps, Resume, Levels, Back, GoLevel, Save, Load,
-                                    PropAd, PropUse };
+                                    PropAd, PropUse, Home };
 // Menus drawn over a paused game (Phase 3); PropInfo = the prop explanation panel (D31).
 enum class Overlay : uint8_t { None, Pause, Levels, PropInfo };
 struct LevelEntry {

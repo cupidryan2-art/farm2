@@ -15,14 +15,6 @@ namespace {
 constexpr Color kInk{110, 72, 40, 255};
 constexpr Color kOutline{92, 52, 22, 255};
 
-// Mixed run: Latin part in a stylized font, CJK part in Noto, centred together.
-void drawMixed(const Font& latin, const std::string& a, const Font& cjk, const std::string& b, Vector2 c, float sizeA,
-               float sizeB, Color fill, Color outline) {
-    const float wa = measureVisible(latin, a.c_str(), sizeA, 1).width, wb = measureVisible(cjk, b.c_str(), sizeB, 2).width;
-    const float gap = 18.f, x0 = c.x - (wa + gap + wb) * 0.5f;
-    drawTextOutlined(latin, a.c_str(), {x0 + wa * 0.5f, c.y}, sizeA, 1, fill, outline, 3.f, false);
-    drawTextCentered(cjk, b.c_str(), {x0 + wa + gap + wb * 0.5f, c.y}, sizeB, 2, kInk);
-}
 } // namespace
 
 Rectangle HudView::pauseRect() const {
@@ -36,8 +28,11 @@ void HudView::drawTopBar(bool pausePressed) {
     const Rectangle pill{300, y, 480, h};
     DrawRectangleRounded({pill.x + 4, pill.y + 7, pill.width - 8, pill.height}, 0.9f, 12, {120, 80, 30, 60});
     skin_.pill(pill);
-    drawMixed(c_.poetsen(), "LEVEL " + std::to_string(levelNumber_), c_.zh(), c_.world.level.name, {540, y + h / 2}, 44, 36,
-              {255, 196, 60, 255}, kOutline);
+    // "第1关 · 教学": one font, no Chinese / English mix (step 3)
+    std::string title = c_.str("level_title");
+    if (const auto k = title.find("{n}"); k != std::string::npos) title.replace(k, 3, std::to_string(levelNumber_));
+    if (const auto k = title.find("{name}"); k != std::string::npos) title.replace(k, 6, c_.world.level.name);
+    drawTextOutlined(c_.zh(), title.c_str(), {540, y + h / 2}, 40, 3, {255, 196, 60, 255}, kOutline, 3.f, false);
     const Rectangle r = pauseRect();
     const float press = pressOf(kKeyPause, pausePressed);
     skin_.pill({r.x + 2, r.y + 9, r.width - 4, r.height}, {40, 24, 10, 60});  // shadow
@@ -549,6 +544,7 @@ std::vector<PanelButton> HudView::overlayButtons(Overlay o) const {
         addRow(b, y, {btn(c_.str("resume"), SceneRequest::Resume, kStyleGreen)});
         addRow(b, y, {btn(c_.str("retry"), SceneRequest::Retry, kStyleGray), btn(c_.str("select_level"), SceneRequest::Levels, kStyleBlue)});
         addRow(b, y, {btn(c_.str("save_game"), SceneRequest::Save, kStyleGray), btn(c_.str("load_game"), SceneRequest::Load, kStyleGray)});
+        addRow(b, y, {btn(c_.str("home_page"), SceneRequest::Home, kStyleGray)});
     } else if (o == Overlay::PropInfo) {
         const bool owned = host_.propCount(static_cast<PropType>(propInfo_)) > 0;
         b.push_back(closeBtn(top, SceneRequest::Resume));
