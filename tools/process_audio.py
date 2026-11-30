@@ -36,8 +36,8 @@ SOUNDS = {
     "fail_timeout": (JINGLE + "jingles_PIZZI14.ogg", None),
     "fail_deadlock": (JINGLE + "jingles_PIZZI01.ogg", None),
     "win": (JINGLE + "jingles_PIZZI02.ogg", None),
-    "speed_x2": (IFACE + "toggle_001.ogg", None),
-    "speed_x1": (IFACE + "toggle_002.ogg", None),
+    "speed_x2": (IFACE + "switch_007.ogg", None),  # D44 playtest: the toggles were too sharp
+    "speed_x1": (IFACE + "switch_006.ogg", None),
     "button": (IFACE + "click_001.ogg", None),
 }
 MUSIC = {"music_happy_clappy": "HappyClappyLoop.wav"}

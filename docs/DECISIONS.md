@@ -601,10 +601,11 @@
 | 超时（`OutcomeChanged` Fail / Timeout） | fail_timeout.ogg |
 | 死局（`OutcomeChanged` Fail / Deadlock） | fail_deadlock.ogg |
 | 胜利（`OutcomeChanged` Win） | win.ogg |
-| ×1 / ×2 切换（`UiEvent::SpeedX1 / X2`） | speed_x1.ogg / speed_x2.ogg |
+| ×1 / ×2 切换（`UiEvent::SpeedX1 / X2`） | speed_x1.ogg / speed_x2.ogg（试玩后换成 switch_006 / 007） |
 | 按钮点击（`UiEvent::Button`：菜单、结算、暂停、道具按钮、开始页） | button.ogg |
 | 背景音乐（循环） | music_happy_clappy.ogg |
 
+- **试玩**（我，2026-12-01）：整体没问题，倒计时的紧张感够；只有 ×1/×2 切换音太刺耳。改为 Interface Sounds 里更柔和的 switch_006（×1）/ switch_007（×2）（频谱重心约 2.2 / 1.9 kHz、平均响度 −26 / −25 dB；原来的 toggle 约 4.5 / 4.0 kHz、−12 / −14 dB），音量 0.6 → 0.4。提出者：我；选文件：AI（按频谱重心和响度，没有试听）。
 - **状态**：✅ 单元测试 "Sound events (D44): …"（3 个）；ctest `sound_check_L2_win`、`sound_check_L2_timeout`、`sound_check_L3_deadlock`（文件都能解码，胜利 / 超时 / 死局回放里每个要发声的事件都有文件）；ctest 24/24；截图 `docs/images/phase45_f_pause.png`。音色和音量 AI 没有试听，等我试玩。
 
 ## D45 网页版不再维护 ✅（范围调整）

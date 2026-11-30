@@ -46,7 +46,7 @@
 | fail_timeout | Kenney Music Jingles / Pizzicato jingles / jingles_PIZZI14.ogg（`https://kenney.nl/assets/music-jingles`） | Kenney | CC0 |
 | fail_deadlock | Kenney Music Jingles / jingles_PIZZI01.ogg | Kenney | CC0 |
 | win | Kenney Music Jingles / jingles_PIZZI02.ogg | Kenney | CC0 |
-| speed_x2 / speed_x1 | Kenney Interface Sounds / toggle_001.ogg / toggle_002.ogg | Kenney | CC0 |
+| speed_x2 / speed_x1 | Kenney Interface Sounds / switch_007.ogg / switch_006.ogg（试玩后由 toggle_001 / 002 换来：原来的太刺耳） | Kenney | CC0 |
 | button | Kenney Interface Sounds / click_001.ogg | Kenney | CC0 |
 | music_happy_clappy | OpenGameArt "Happy Clappy Loop" / HappyClappyLoop.wav（`https://opengameart.org/content/happy-clappy-loop`） | OwlishMedia | CC0 |
 

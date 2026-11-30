@@ -14,8 +14,8 @@
     "fail_timeout": 0.8,
     "fail_deadlock": 0.8,
     "win": 0.8,
-    "speed_x2": 0.6,
-    "speed_x1": 0.6,
+    "speed_x2": 0.4,
+    "speed_x1": 0.4,
     "button": 1.0
   },
   "throttle": { "fruit_load": 0.06, "refill": 0.25, "car_bump": 0.08 }
