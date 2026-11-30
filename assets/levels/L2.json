@@ -1,17 +1,17 @@
 {
   "id": "L2",
   "name": "普通",
-  "seed": 20105,
+  "seed": 20100,
   "slots": 5,
-  "timeLimit": 135,
+  "timeLimit": 145,
   "introHint": "timer_intro",
-  "comment": "Normal: 2-3 contiguous color segments per ring, 5 colors. Maze chains of 4-5, urgent colors buried 2-3 deep. Difficulty by candidate selection (D18, D28): tools/tune_level.sh L2 20000 20399 200 measured every generator seed; this one gives a heuristic+1 fail rate inside the 40-55% target band (RULES.md 4.3). rings[k] = runs of [color, count] in travel order (left end -> clockwise -> right end); k = 0 is innermost.",
+  "comment": "Normal: 2 contiguous color segments of 9 per ring, 5 colors; capacity-8 cars allowed (D47). Maze chains of 4-5, urgent colors buried 2-3 deep. Difficulty by candidate selection (D18, D28): C' (D48): seeds 20100-20123 scanned with the fast player (1 s reaction, timed, 100 games); this one is inside the 35-50% band (RULES.md 4.3). rings[k] = runs of [color, count] in travel order (left end -> clockwise -> right end); k = 0 is innermost.",
   "rings": [
-    [["green", 6], ["yellow", 6], ["orange", 6]],
-    [["red", 6], ["purple", 6], ["green", 6]],
-    [["orange", 6], ["yellow", 6], ["red", 6]]
+    [["green", 9], ["yellow", 9]],
+    [["red", 9], ["purple", 9]],
+    [["orange", 9], ["green", 9]]
   ],
-  "supply": { "comment": "D39 supply pool off screen (same color mix as the rings); urgentPos: 0 = the most deeply buried color at the head of the queue, 1 = at its tail", "fruits": [["green", 12], ["yellow", 12], ["orange", 12], ["red", 12], ["purple", 6]], "urgentPos": 0.5, "segment": [3, 6] },
+  "supply": { "comment": "D39 supply pool off screen (same color mix as the rings); urgentPos: 0 = the most deeply buried color at the head of the queue, 1 = at its tail", "fruits": [["green", 18], ["yellow", 9], ["orange", 9], ["red", 9], ["purple", 9]], "urgentPos": 1.0, "segment": [3, 6] },
   "parking": { "minDepth": 4, "maxDepth": 5, "verticalChance": 0.35, "inwardBias": 0.6, "minUrgentDepth": 2, "maxUrgentDepth": 3, "urgentBurial": 1.0,
-               "mix": { "small": 5, "medium": 2, "large": 0 } }
+               "mix": { "small": 5, "medium": 2, "large": 1 } }
 }

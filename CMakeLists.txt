@@ -40,8 +40,10 @@ if(FARM2_BUILD_TESTS)
   # Rule 1 of CLAUDE.md: core must never include raylib / engine headers.
   # Every shipped level must be solvable by the headless solver (small budget: finds a solution,
   # does not try to prove it shortest).
-  # (D39: L3 with the supply pool is not solved within this budget; it is re-checked after C
-  # regenerates the lots. Until then levels_winnable_in_time covers L3.)
+  # (D48: L3 with the supply pool is beyond the solver's budget; its solvability is proved
+  # constructively instead: a winning game within the time limit is kept in
+  # tests/data/L3_fast_win.json and gamescene_plays_L3 replays it through the click path;
+  # levels_winnable_in_time also checks that the fast policy still wins L3.)
   add_test(NAME levels_are_solvable COMMAND farm_sim --level L1 --level L2 --solve --budget 60000 --max-resends 12)
   # D40: the solver proves the lot can be cleared (without the clock); this proves each timed
   # level (L2, L3; L1 has no limit, D46) can also be won within its time limit (the fast policy

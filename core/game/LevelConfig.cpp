@@ -46,6 +46,20 @@ std::vector<int> LevelConfig::fruitCountByColor(size_t colorCount) const {
     return n;
 }
 
+std::vector<int> LevelConfig::shortestRunByColor(size_t colorCount) const {
+    std::vector<int> best(colorCount, 0);
+    for (const auto& ring : rings)
+        for (size_t i = 0; i < ring.size();) {
+            size_t k = i;
+            while (k < ring.size() && ring[k] == ring[i]) ++k;  // runs do not wrap (the ring ends at the legs)
+            int& b = best[static_cast<size_t>(ring[i])];
+            const int n = static_cast<int>(k - i);
+            b = b == 0 ? n : std::min(b, n);
+            i = k;
+        }
+    return best;
+}
+
 std::vector<float> LevelConfig::colorUrgency(size_t colorCount) const {
     std::vector<int> firstSeen(colorCount, -1);
     int order = 0;
@@ -132,7 +146,7 @@ std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorT
 
 std::vector<CarRequest> carsForLevel(const LevelConfig& level, size_t colorCount) {
     return carsForFruits(level.fruitCountByColor(colorCount), level.seed, level.mixSmall, level.mixMedium,
-                         level.mixLarge, level.colorUrgency(colorCount));
+                         level.mixLarge, level.colorUrgency(colorCount), level.shortestRunByColor(colorCount));
 }
 
 std::vector<ColorId> buildSupply(const LevelConfig& level, const ParkingLot& lot, size_t colorCount, ColorId* urgentOut) {
@@ -192,7 +206,8 @@ int urgentColorDepth(const LevelConfig& level, const ParkingLot& lot, size_t col
 
 std::vector<CarRequest> carsForFruits(const std::vector<int>& countByColor, uint64_t seed,
                                       float mixSmall, float mixMedium, float mixLarge,
-                                      const std::vector<float>& urgencyByColor) {
+                                      const std::vector<float>& urgencyByColor,
+                                      const std::vector<int>& maxCapByColor) {
     Rng rng(seed ^ 0xC0FFEEull);
     std::vector<CarRequest> out;
     const VehicleSize sizes[3] = {VehicleSize::Small, VehicleSize::Medium, VehicleSize::Large};
@@ -207,7 +222,8 @@ std::vector<CarRequest> carsForFruits(const std::vector<int>& countByColor, uint
             for (int i = 0; i < 3; ++i) {
                 const int cap = carSpec(sizes[i]).capacity;
                 const int rest = left - cap;
-                w[i] = (rest == 0 || rest >= minCap) ? weights[i] : 0.f;  // never leave less than one small car
+                const bool fits = maxCapByColor.empty() || maxCapByColor[color] == 0 || cap <= maxCapByColor[color];  // D47
+                w[i] = fits && (rest == 0 || rest >= minCap) ? weights[i] : 0.f;  // never leave less than one small car
                 total += w[i];
             }
             FARM_ASSERT(total > 0.f, "carsForFruits: no capacity fits");

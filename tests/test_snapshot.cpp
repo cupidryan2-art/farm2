@@ -43,6 +43,18 @@ Replay play(const World& w, int ticks) {
     return r;
 }
 
+// C' (D47/D48): on the 2-segments-of-9 L2 the naive player above deadlocks within its first
+// few taps, so L2 inputs come from the shipped fast-policy win instead
+Replay inputFor(const World& w, int ticks) {
+    if (w.level.id != "L2") return play(w, ticks);
+    std::ifstream in(std::string(FARM2_TEST_DATA_DIR) + "/L2_fast_win.json");
+    REQUIRE(in);
+    std::string err;
+    auto r = replayFromJson(nlohmann::json::parse(in), &err);
+    REQUIRE_MESSAGE(r.has_value(), err);
+    return *r;
+}
+
 uint64_t runReplay(const World& w, const Replay& r, int ticks, GameModel* out = nullptr) {
     GameModel m;
     REQUIRE(newGame(w, m));
@@ -59,14 +71,14 @@ uint64_t runReplay(const World& w, const Replay& r, int ticks, GameModel* out = 
 
 TEST_CASE("Replay: the same input twice gives the same state hash (L1, L2)") {
     // a naive player (useful car first, else the first car that can leave) makes progress on
-    // L1 / L2; on L3 it parks five useless cars and deadlocks before collecting anything (the
+    // L1 (L2 uses its shipped fast win, see inputFor); on L3 it parks five useless cars and deadlocks before collecting anything (the
     // inner colors are buried 3-4 deep, D28), so L3 is covered by the full-game case below
     for (const char* id : {"L1", "L2"}) {
         std::string err;
         auto w = loadWorld(kAssets, id, &err);
         REQUIRE_MESSAGE(w.has_value(), err);
         const int ticks = 60 * 40;
-        const Replay r = play(*w, ticks);
+        const Replay r = inputFor(*w, ticks);
         CHECK(r.commands.size() > 5);
         // through JSON, to check the file format round-trips too
         auto parsed = replayFromJson(replayToJson(r));
@@ -85,7 +97,8 @@ TEST_CASE("Replay: every shipped solution / fast win played twice wins with the 
     // <id>_solution.json: the solver's shortest solution, acting only at rest (D40: it proves the
     // lot can be cleared, so it runs without the clock); <id>_fast_win.json: a fast-policy win
     // within the level's time limit (the GameScene ctests play these)
-    // (D39: no L3 solution until C: the solver does not solve L3 with the pool in the ctest budget)
+    // (no L3 solution: the solver does not solve L3 with the pool in the ctest budget; L3's
+    // constructive proof is its fast win, RULES.md 4.3 / D48)
     for (const char* file : {"solution", "fast_win"})
     for (const char* id : {"L1", "L2", "L3"}) {
         if (std::string(file) == "solution" && std::string(id) == "L3") continue;
@@ -115,7 +128,7 @@ TEST_CASE("Snapshot: save mid-game (cars driving, refill in flight), load, conti
     auto w = loadWorld(kAssets, "L2", &err);
     REQUIRE_MESSAGE(w.has_value(), err);
     const int total = 60 * 45;
-    const Replay r = play(*w, total);
+    const Replay r = inputFor(*w, total);
 
     // find a tick where cars are moving AND a refill is still animating
     GameModel m;

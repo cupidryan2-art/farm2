@@ -43,6 +43,8 @@ struct LevelConfig {
     float mixSmall = 1, mixMedium = 2, mixLarge = 2;  // size preference when splitting colors into cars
 
     std::vector<int> fruitCountByColor(size_t colorCount) const;  // rings + supply pool
+    // D47: per color, the shortest run of consecutive same-color fruits on any ring (0 = absent)
+    std::vector<int> shortestRunByColor(size_t colorCount) const;
     // 1 for the color the first car can collect (first fruit of the inner ring in travel order),
     // decreasing by first appearance (inner ring first, then outward); colors absent -> 0.
     std::vector<float> colorUrgency(size_t colorCount) const;
@@ -53,9 +55,13 @@ std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorT
 
 // Splits every color's fruit count into car capacities (4 / 6 / 8) so that the capacity sum
 // per color equals the fruit count. Deterministic for a given seed.
+// maxCapByColor (D47, a level GENERATION constraint, not a game rule): a color gets no car whose
+// capacity exceeds its shortest run of consecutive same-color fruits on the rings (such a car
+// could never fill up in one lap); empty = no limit.
 std::vector<CarRequest> carsForFruits(const std::vector<int>& countByColor, uint64_t seed,
                                       float mixSmall, float mixMedium, float mixLarge,
-                                      const std::vector<float>& urgencyByColor = {});
+                                      const std::vector<float>& urgencyByColor = {},
+                                      const std::vector<int>& maxCapByColor = {});
 std::vector<CarRequest> carsForLevel(const LevelConfig& level, size_t colorCount);
 
 // D39: the supply queue of a level (deterministic: level seed + the baked lot). The "urgent"

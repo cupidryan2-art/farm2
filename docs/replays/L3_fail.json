@@ -56,8 +56,13 @@
    "type": "TapLotCar"
   },
   {
-   "target": 1,
+   "target": 2,
    "tick": 3109,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 22,
+   "tick": 3427,
    "type": "TapLotCar"
   }
  ],

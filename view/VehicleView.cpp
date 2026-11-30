@@ -195,14 +195,17 @@ void VehicleView::drawHighlighted(VehicleId id, float pulse) {
     drawCar(v, p, v.color, 1.f, v.state != VehicleState::InParking);
 }
 
-// Small round badge beside the tail, on the car's left side, so it never covers the arrow.
+// Small round badge on the tail's left corner, so it never covers the arrow. It sticks out of
+// the body by at most 7 px: parked cars stand 9 px apart (D42 stalls), so it never overlaps the
+// neighbour (C' acceptance item; it used to stick out 25 px).
 void VehicleView::drawBadge(Vec2f center, Vec2f heading, VehicleSize size, int remaining, float scale) {
     const float length = c_.world.carLength(size) * scale, width = c_.world.carWidth(size) * scale;
     const Vec2f side{-heading.y, heading.x};
-    const Vec2f p = center - heading * (length * 0.5f - 12.f * scale) + side * (width * 0.5f + 2.f);
-    DrawCircleV(rv(p), 23 * scale, {40, 52, 110, 255});
-    DrawCircleV(rv(p), 19 * scale, {72, 92, 170, 255});
-    drawTextCentered(c_.zh(), std::to_string(remaining).c_str(), rv(p), 40 * scale, 0, WHITE);
+    const float r = 21.f * scale;
+    const Vec2f p = center - heading * (length * 0.5f - 16.f * scale) + side * (width * 0.5f - 14.f * scale);
+    DrawCircleV(rv(p), r, {40, 52, 110, 255});
+    DrawCircleV(rv(p), r - 4.f * scale, {72, 92, 170, 255});
+    drawTextCentered(c_.zh(), std::to_string(remaining).c_str(), rv(p), 36 * scale, 0, WHITE);
 }
 
 VehicleId VehicleView::hitAny(Vec2f p, bool (*accept)(const Vehicle&)) const {

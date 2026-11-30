@@ -3,14 +3,14 @@
   "name": "困难",
   "seed": 30185,
   "slots": 5,
-  "timeLimit": 100,
-  "comment": "Hard: 7 colors, 3 runs of 6 per ring; the inner colors (purple, green, red) are buried 3-4 cars deep in a maze with chains of 5-6. Difficulty by candidate selection (D18, D28): tools/tune_level.sh L3 30000 30399 200 measured every generator seed; this one gives a heuristic+1 fail rate inside the 70-85% target band (RULES.md 4.3).",
+  "timeLimit": 130,
+  "comment": "Hard: 7 colors, 3 runs of 6 per ring; the inner colors (purple, green, red) are buried 3-4 cars deep in a maze with chains of 5-6. Difficulty by candidate selection (D18, D28): C' (D48): closest measured setting to the 60-75% band of the fast player (1 s reaction, timed, 100 games), see RULES.md 4.3 / SELF_REVIEW. Capacity 8 is excluded by the run-length constraint (D47).",
   "rings": [
     [["purple", 6], ["green", 6], ["red", 6]],
     [["blue", 6], ["yellow", 6], ["pink", 6]],
     [["orange", 6], ["blue", 6], ["purple", 6]]
   ],
-  "supply": { "comment": "D39 supply pool off screen (same color mix as the rings); urgentPos: 0 = the most deeply buried color at the head of the queue, 1 = at its tail", "fruits": [["purple", 12], ["green", 6], ["red", 6], ["blue", 12], ["yellow", 6], ["pink", 6], ["orange", 6]], "urgentPos": 0.25, "segment": [3, 6] },
+  "supply": { "comment": "D39 supply pool off screen (same color mix as the rings); urgentPos: 0 = the most deeply buried color at the head of the queue, 1 = at its tail", "fruits": [["purple", 12], ["green", 6], ["red", 6], ["blue", 12], ["yellow", 6], ["pink", 6], ["orange", 6]], "urgentPos": 0.5, "segment": [3, 6] },
   "parking": { "minDepth": 5, "maxDepth": 6, "verticalChance": 0.4, "inwardBias": 0.7, "minUrgentDepth": 3, "maxUrgentDepth": 4, "urgentBurial": 1.0,
-               "mix": { "small": 5, "medium": 2, "large": 0 } }
+               "mix": { "small": 5, "medium": 2, "large": 1 } }
 }
