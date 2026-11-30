@@ -105,6 +105,11 @@ if(FARM2_BUILD_TESTS)
              COMMAND ${CMAKE_COMMAND} -DFARM2=$<TARGET_FILE:farm2> -DINPUT=${CMAKE_SOURCE_DIR}/docs/video/sample_input.json
                      -DWORK=${CMAKE_BINARY_DIR} -P ${CMAKE_SOURCE_DIR}/tests/render_twice.cmake)
     set_tests_properties(render_twice_identical PROPERTIES PASS_REGULAR_EXPRESSION "every frame hash identical")
+    # Step 5: a live recording (the end state is stored in the file) rendered offline reaches the
+    # same level, tick and state hash on its last frame
+    add_test(NAME render_matches_recording_L1
+             COMMAND farm2 --render ${CMAKE_SOURCE_DIR}/tests/data/take_L1_t0.json - --render-tail 0)
+    set_tests_properties(render_matches_recording_L1 PROPERTIES PASS_REGULAR_EXPRESSION "-> matches the recording")
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json

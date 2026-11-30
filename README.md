@@ -42,7 +42,8 @@ ctest --test-dir build --output-on-failure
 
 - 点击位置默认显示手指图标，不要就加 `--no-hand`；录制时按 F1 打开的调试面板会原样出现在视频里。
 - 录完结尾多渲染 0.5 秒（`--render-tail N` 改帧数）。
-- 录制时游戏按"每帧 1/60 秒"推进（与渲染同一套计算），机器卡顿时游戏会相应变慢，但录出的视频不受影响。录制和渲染结束时都会打印最终状态哈希，两者应一致。
+- 录制时游戏按"每帧 1/60 秒"推进（与渲染同一套计算），机器卡顿时游戏会相应变慢，但录出的视频不受影响。
+- 自检：录制结束时打印 `end of recording (frame N): L1 tick T, state hash H` 和按下次数，并把这个结束状态写进文件；渲染跑到第 N 帧时打印同样一行并比较，一致显示 `matches the recording`，不一致显示 `MISMATCH` 且退出码为 1。之后的 tail 帧另打一行 `after 30 tail frames: …`。
 - 样例：`docs/video/sample_input.json`（脚本 `tools/make_sample_input.py` 生成，格式与录制文件相同）→ `docs/video/sample.mp4`。
 
 ## 网页版（WebAssembly）

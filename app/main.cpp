@@ -1121,11 +1121,32 @@ int main(int argc, char** argv) {
         };
         emscripten_set_main_loop([] { webFrame(); }, 0, 1);
 #else
+        // the game state as both runs print it: "L1 tick 526, state hash 9a81d58a5c1b5de8"
+        auto stateHex = [&] {
+            char h[17];
+            std::snprintf(h, sizeof h, "%016llx", static_cast<unsigned long long>(stateHash(scene->model())));
+            return std::string(h);
+        };
+        auto stateLine = [&] {
+            return scene->levelId() + " tick " + std::to_string(scene->model().tick) + ", state hash " + stateHex();
+        };
         if (rendering) {
+            bool endOk = true;
             rc = renderVideo(args, inputLog, viewport, sound, [&] {
                 frame();
                 ++frameNo;
+                if (frameNo != inputLog.frames) return;  // the recording's last frame: compare before the tail
+                const bool known = !inputLog.endHash.empty();
+                endOk = !known || (inputLog.endLevel == scene->levelId() && inputLog.endTick == scene->model().tick &&
+                                   inputLog.endHash == stateHex());
+                std::printf("end of recording (frame %lld): %s -> %s\n", frameNo, stateLine().c_str(),
+                            !known ? "the recording has no end state to compare"
+                            : endOk ? "matches the recording"
+                                    : ("MISMATCH, recorded " + inputLog.endLevel + " tick " + std::to_string(inputLog.endTick) +
+                                       ", state hash " + inputLog.endHash).c_str());
             });
+            std::printf("after %lld tail frames: %s\n", args.renderTail, stateLine().c_str());
+            if (rc == 0 && !endOk) rc = 1;
         } else {
             const long long limit = args.recordSeconds > 0 ? static_cast<long long>(args.recordSeconds * 60.0) : -1;
             while (!WindowShouldClose() && (limit < 0 || frameNo < limit)) {
@@ -1133,13 +1154,20 @@ int main(int argc, char** argv) {
                 ++frameNo;
             }
         }
-        if (rendering || recordingInput)  // the live session and its render end in the same game state
-            std::printf("%s %s at tick %lld, state hash %016llx\n", rendering ? "render:" : "record:", scene->levelId().c_str(),
-                        static_cast<long long>(scene->model().tick), static_cast<unsigned long long>(stateHash(scene->model())));
-        if (recordingInput) {
+        if (recordingInput) {  // the end state goes into the file: the render checks it on the same frame
+            inputLog.endLevel = scene->levelId();
+            inputLog.endTick = scene->model().tick;
+            inputLog.endHash = stateHex();
+            int presses = 0;
+            bool was = false;
+            for (const auto& [f, in] : inputLog.events) {
+                presses += in.down && !was;
+                was = in.down;
+            }
             std::ofstream(args.recordInput) << inputLog.toJson().dump() << "\n";
-            std::printf("recorded input: %lld frames (%.1f s), %zu changes -> %s\n  render: farm2 --render %s out.mp4\n",
-                        inputLog.frames, static_cast<double>(inputLog.frames) / 60.0, inputLog.events.size(),
+            std::printf("end of recording (frame %lld): %s\n", inputLog.frames, stateLine().c_str());
+            std::printf("recorded input: %lld frames (%.1f s), %zu changes, %d presses -> %s\n  render: farm2 --render %s out.mp4\n",
+                        inputLog.frames, static_cast<double>(inputLog.frames) / 60.0, inputLog.events.size(), presses,
                         args.recordInput.c_str(), args.recordInput.c_str());
         }
 #endif

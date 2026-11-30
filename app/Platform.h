@@ -15,6 +15,10 @@
 #include <sstream>
 #include <string>
 
+#ifndef __EMSCRIPTEN__
+#define GLFW_INCLUDE_NONE  // raylib's own GLFW (desktop): only for the click latch below
+#include <GLFW/glfw3.h>
+#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
 #include <emscripten/em_js.h>
@@ -167,8 +171,24 @@ inline Insets fitWindow() {
 }
 
 // The pointer in screen pixels and whether it is down.
-// Desktop: the mouse. Web: Pointer Events (see farm2_install_pointer); a tap that started and
-// ended between two frames still counts as "down" for one frame.
+// Desktop: the mouse. Web: Pointer Events (see farm2_install_pointer). On both, a click that
+// started and ended between two frames still counts as "down" for one frame: on macOS a trackpad
+// tap-to-click can deliver press and release in the same event poll, and raylib's per-frame
+// IsMouseButtonDown never sees it (step 5: such taps were missing from an input recording).
+#ifndef __EMSCRIPTEN__
+inline bool& pressLatch() {
+    static bool latched = false;
+    return latched;
+}
+inline GLFWmousebuttonfun& raylibButtonCallback() {
+    static GLFWmousebuttonfun f = nullptr;
+    return f;
+}
+inline void latchingButtonCallback(GLFWwindow* w, int button, int action, int mods) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) pressLatch() = true;
+    if (raylibButtonCallback()) raylibButtonCallback()(w, button, action, mods);  // raylib keeps working as before
+}
+#endif
 struct Pointer {
     Vector2 pos;
     bool down;
@@ -176,6 +196,8 @@ struct Pointer {
 inline void installInput() {
 #ifdef __EMSCRIPTEN__
     farm2_install_pointer();
+#else
+    raylibButtonCallback() = glfwSetMouseButtonCallback(static_cast<GLFWwindow*>(GetWindowHandle()), latchingButtonCallback);
 #endif
 }
 inline Pointer pointer() {
@@ -184,7 +206,9 @@ inline Pointer pointer() {
     const int f = farm2_read_pointer(xy);
     return {{xy[0], xy[1]}, (f & 1) != 0 || (f & 2) != 0};
 #else
-    return {GetMousePosition(), IsMouseButtonDown(MOUSE_BUTTON_LEFT)};
+    const bool down = IsMouseButtonDown(MOUSE_BUTTON_LEFT) || pressLatch();
+    pressLatch() = false;
+    return {GetMousePosition(), down};
 #endif
 }
 

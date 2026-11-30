@@ -12,6 +12,7 @@
 //            LOGICAL coordinates (1080x1920, so the window size does not matter), button down,
 //            and the keys pressed that frame (F1 / R / P / S / L)
 //   frames : the session length in frames
+//   end    : level, logic tick and state hash when the recording ended; a render checks it
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -37,6 +38,10 @@ struct InputLog {
     std::vector<std::string> prefs;  // host "pref_*" flags at the start
     nlohmann::json quickSave;        // saves/quick.json at the start (null: none)
     long long frames = 0;
+    // the game when the recording ended (frame `frames`): a render must reach the same state
+    std::string endLevel;
+    long long endTick = -1;
+    std::string endHash;  // 16 hex digits (stateHash), "" = unknown
     std::vector<std::pair<long long, InputFrame>> events;  // frame -> input from that frame on
 
     void push(long long frame, const InputFrame& in) {
@@ -60,6 +65,7 @@ struct InputLog {
         j["prefs"] = prefs;
         j["quickSave"] = quickSave;
         j["frames"] = frames;
+        j["end"] = {{"level", endLevel}, {"tick", endTick}, {"stateHash", endHash}};
         auto& ev = j["events"] = nlohmann::json::array();
         for (const auto& [f, in] : events) ev.push_back({f, in.x, in.y, in.down ? 1 : 0, in.keys});
         return j;
@@ -74,6 +80,11 @@ struct InputLog {
         out.prefs = j.value("prefs", std::vector<std::string>{});
         out.quickSave = j.contains("quickSave") ? j["quickSave"] : nlohmann::json();
         out.frames = j.value("frames", 0LL);
+        if (const auto e = j.find("end"); e != j.end() && e->is_object()) {
+            out.endLevel = e->value("level", std::string());
+            out.endTick = e->value("tick", -1LL);
+            out.endHash = e->value("stateHash", std::string());
+        }
         out.events.clear();
         for (const auto& e : j.at("events"))
             out.events.push_back({e.at(0).get<long long>(),

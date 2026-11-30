@@ -1,6 +1,10 @@
 add_executable(farm2 main.cpp)
 target_link_libraries(farm2 PRIVATE farm_view farm_core farm2_warnings)
 target_compile_definitions(farm2 PRIVATE FARM2_ASSET_DIR="${FARM2_ASSET_DIR}")
+if(NOT EMSCRIPTEN)
+  # app/Platform.h chains raylib's GLFW mouse-button callback (quick trackpad taps, step 5)
+  target_include_directories(farm2 PRIVATE ${raylib_SOURCE_DIR}/src/external/glfw/include)
+endif()
 
 if(EMSCRIPTEN)
   # Web build -> <repo>/web/index.{html,js,wasm,data}: a folder that can be zipped and uploaded
