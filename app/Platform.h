@@ -10,6 +10,8 @@
 //    the first press (desktop: at start).
 #include <raylib.h>
 
+#include <cstdio>
+#include <algorithm>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -193,11 +195,59 @@ struct Pointer {
     Vector2 pos;
     bool down;
 };
+#ifndef __EMSCRIPTEN__
+// Desktop: macOS shrinks a window that does not fit the screen when it is created (a 960-point
+// tall window on a smaller display came out 581 points tall) without raylib being told, so raylib
+// kept drawing and mapping the mouse for 960 points: the picture was squeezed and every click
+// landed ~40% too high. Right after InitWindow, size the window to fit the monitor's work area
+// (keeping 9:16); the resize goes through raylib's own callback, so its screen size, viewport
+// and mouse mapping all agree again.
+inline void fitWindowToMonitor(int wantW, int wantH) {
+    GLFWwindow* win = glfwGetCurrentContext();
+    if (!win) return;
+    int count = 0;
+    GLFWmonitor** monitors = glfwGetMonitors(&count);
+    const int cur = GetCurrentMonitor();
+    GLFWmonitor* mon = (monitors && cur >= 0 && cur < count) ? monitors[cur] : glfwGetPrimaryMonitor();
+    int ax = 0, ay = 0, aw = 0, ah = 0;
+    if (mon) glfwGetMonitorWorkarea(mon, &ax, &ay, &aw, &ah);
+    if (aw <= 0 || ah <= 0) return;
+    const float k = std::min({1.f, static_cast<float>(ah - 64) / static_cast<float>(wantH), static_cast<float>(aw - 32) / static_cast<float>(wantW)});
+    const int w = static_cast<int>(static_cast<float>(wantW) * k), h = static_cast<int>(static_cast<float>(wantH) * k);
+    int cw = 0, ch = 0;
+    glfwGetWindowSize(win, &cw, &ch);
+    if (w == cw && h == ch && w == GetScreenWidth() && h == GetScreenHeight()) return;  // already consistent
+    SetWindowSize(w, h);
+    glfwPollEvents();  // deliver the resize to raylib now
+    int fw = 0, fh = 0;
+    glfwGetWindowSize(win, &fw, &fh);
+    if (fw != GetScreenWidth() || fh != GetScreenHeight()) SetWindowSize(fw, fh);  // what macOS really gave us
+    SetWindowPosition(ax + (aw - fw) / 2, ay + std::max(0, (ah - fh) / 2));
+}
+// step 5 diagnosis: the window in points (GLFW) next to raylib's screen and render sizes
+inline std::string windowUnits() {
+    int w = 0, h = 0;
+    glfwGetWindowSize(glfwGetCurrentContext(), &w, &h);
+    int fw = 0, fh = 0;
+    glfwGetFramebufferSize(glfwGetCurrentContext(), &fw, &fh);
+    int px = 0, py = 0;
+    glfwGetWindowPos(glfwGetCurrentContext(), &px, &py);
+    double cx = 0, cy = 0;
+    glfwGetCursorPos(glfwGetCurrentContext(), &cx, &cy);
+    const Vector2 m = GetMousePosition(), dpi = GetWindowScaleDPI();
+    char s[256];
+    std::snprintf(s, sizeof s, "at %d,%d points %d x %d (framebuffer %d x %d), raylib screen %d x %d, render %d x %d, dpi %.2f; cursor glfw %.0f,%.0f raylib %.0f,%.0f", px, py, w, h, fw, fh,
+                  GetScreenWidth(), GetScreenHeight(), GetRenderWidth(), GetRenderHeight(), dpi.x, cx, cy, m.x, m.y);
+    return s;
+}
+#else
+inline std::string windowUnits() { return {}; }
+#endif
 inline void installInput() {
 #ifdef __EMSCRIPTEN__
     farm2_install_pointer();
 #else
-    raylibButtonCallback() = glfwSetMouseButtonCallback(static_cast<GLFWwindow*>(GetWindowHandle()), latchingButtonCallback);
+    raylibButtonCallback() = glfwSetMouseButtonCallback(glfwGetCurrentContext(), latchingButtonCallback);
 #endif
 }
 inline Pointer pointer() {

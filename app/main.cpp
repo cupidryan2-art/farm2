@@ -722,6 +722,7 @@ int main(int argc, char** argv) {
                    (offline || rendering ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
+    app::fitWindowToMonitor(540, 960);  // a display shorter than 960 points: see Platform.h
 #endif
     SetTargetFPS(offline || rendering ? 0 : 60);  // offline / render: as fast as possible (no wall clock)
     SetExitKey(KEY_ESCAPE);
@@ -1166,6 +1167,7 @@ int main(int argc, char** argv) {
             }
             std::ofstream(args.recordInput) << inputLog.toJson().dump() << "\n";
             std::printf("end of recording (frame %lld): %s\n", inputLog.frames, stateLine().c_str());
+            std::printf("window: %s\n", app::windowUnits().c_str());
             std::printf("recorded input: %lld frames (%.1f s), %zu changes, %d presses -> %s\n  render: farm2 --render %s out.mp4\n",
                         inputLog.frames, static_cast<double>(inputLog.frames) / 60.0, inputLog.events.size(), presses,
                         args.recordInput.c_str(), args.recordInput.c_str());

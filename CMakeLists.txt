@@ -110,6 +110,11 @@ if(FARM2_BUILD_TESTS)
     add_test(NAME render_matches_recording_L1
              COMMAND farm2 --render ${CMAKE_SOURCE_DIR}/tests/data/take_L1_t0.json - --render-tail 0)
     set_tests_properties(render_matches_recording_L1 PROPERTIES PASS_REGULAR_EXPRESSION "-> matches the recording")
+    # a live recording with two real clicks on lot cars (one press+release back to back): the
+    # render must match it and play the car sounds (cars dispatched)
+    add_test(NAME render_recorded_clicks_dispatch_L1
+             COMMAND farm2 --render ${CMAKE_SOURCE_DIR}/tests/data/take_L1_clicks.json - --render-tail 0)
+    set_tests_properties(render_recorded_clicks_dispatch_L1 PROPERTIES PASS_REGULAR_EXPRESSION "matches the recording.*\n.*[1-9][0-9]* sound cues")
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json
