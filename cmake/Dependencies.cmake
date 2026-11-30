@@ -21,6 +21,10 @@ if(FARM2_BUILD_VIEW)
   set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
   set(BUILD_GAMES    OFF CACHE BOOL "" FORCE)
   set(CUSTOMIZE_BUILD OFF CACHE BOOL "" FORCE)
+  if(EMSCRIPTEN)  # web build (tools/build_web.sh): WebGL 2, so NPOT textures may have mipmaps
+    set(PLATFORM "Web" CACHE STRING "" FORCE)
+    set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
+  endif()
   FetchContent_MakeAvailable(raylib)
 endif()
 

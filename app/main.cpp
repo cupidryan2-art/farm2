@@ -50,6 +50,7 @@
 #include <nlohmann/json.hpp>
 
 #include "app/FakeGameHost.h"
+#include "app/Platform.h"
 #include "core/common/Rng.h"
 #include "core/game/Snapshot.h"
 #include <rlgl.h>
@@ -465,10 +466,21 @@ int main(int argc, char** argv) {
         args.level = startState.value("level", args.level);
     }
 
+#ifdef __EMSCRIPTEN__
+    // web: the canvas is the browser window (Platform.h fitWindow keeps it so)
+    // (FLAG_WINDOW_HIGHDPI has no effect here: the canvas renders at CSS resolution)
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
+    SetTraceLogLevel(LOG_WARNING);
+    // a tab opened in the background may report a 0 x 0 window, and InitWindow(0, 0) fails:
+    // start at 540 x 960 then, fitWindow() follows the real size once there is one
+    const int bw = farm2_browser_width(), bh = farm2_browser_height();
+    InitWindow(bw > 0 ? bw : 540, bh > 0 ? bh : 960, "Farm 2");
+#else
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
                    (offline ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
+#endif
     SetTargetFPS(offline ? 0 : 60);  // offline: as fast as possible (one frame per tick, no wall clock)
     SetExitKey(KEY_ESCAPE);
 
@@ -527,13 +539,16 @@ int main(int argc, char** argv) {
         std::printf("loaded %s (%s, tick %lld)\n", args.loadState.c_str(), scene->levelId().c_str(),
                     static_cast<long long>(scene->model().tick));
     }
-    const std::string saveDir = args.assets + "/../saves", savePath = saveDir + "/quick.json";
+    // quick save: saves/quick.json on desktop, the browser's localStorage on the web (Platform.h)
+    const std::string saveDir = args.assets + "/../saves";
+    const std::string savePath = app::isWeb() ? std::string("quick") : saveDir + "/quick.json";
     auto saveGame = [&] {
-        if (!DirectoryExists(saveDir.c_str())) MakeDirectory(saveDir.c_str());
-        scene->toast(writeJsonFile(savePath, scene->saveState()) ? "saved" : "save_failed");
+        if (!app::isWeb() && !DirectoryExists(saveDir.c_str())) MakeDirectory(saveDir.c_str());
+        scene->toast(app::storageWrite(savePath, scene->saveState().dump(1)) ? "saved" : "save_failed");
     };
     auto loadGame = [&] {
-        const nlohmann::json j = readJsonFile(savePath);
+        const auto text = app::storageRead(savePath);
+        const nlohmann::json j = text ? nlohmann::json::parse(*text, nullptr, false) : nlohmann::json();
         if (!j.is_object()) return scene->toast("no_save");
         const std::string level = j.value("level", std::string());
         if (level != scene->levelId() && !load(level)) return scene->toast("no_save");
@@ -646,14 +661,22 @@ int main(int argc, char** argv) {
     } else if (offline) {
         rc = runOffline(args, viewport, *scene, saver, res, strings);
     } else {
-        while (!WindowShouldClose()) {
+        // one frame of the interactive game (a plain loop on desktop; the browser calls it per
+        // animation frame on the web, see below)
+        app::AudioGate audio;
+        audio.startup();
+        app::installInput();
+        auto frame = [&] {
+            app::fitWindow();
             if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
             if (IsKeyPressed(KEY_R)) load(scene->levelId());
             if (IsKeyPressed(KEY_P)) scene->setPaused(!scene->paused());
             if (IsKeyPressed(KEY_S)) saveGame();
             if (IsKeyPressed(KEY_L)) loadGame();
-            const Vec2f mouse = fv(viewport.screenToLogical(GetMousePosition()));
-            const bool down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+            const app::Pointer ptr = app::pointer();
+            const Vec2f mouse = fv(viewport.screenToLogical(ptr.pos));
+            const bool down = ptr.down;
+            if (down && !wasDown) audio.onPress();
             if (host->dialogOpen()) {  // modal: the game keeps running underneath
                 if (down && !wasDown)
                     for (int i = 0; i < 3; ++i)
@@ -682,7 +705,15 @@ int main(int argc, char** argv) {
             renderFrame(viewport, *scene, [&] {
                 dialog.draw(res, strings, GetTime(), host->dialogOpen(), host->dialogKind());
             });
-        }
+        };
+#ifdef __EMSCRIPTEN__
+        // the browser drives the frames; main never returns, so everything above stays alive
+        static std::function<void()> webFrame;
+        webFrame = frame;
+        emscripten_set_main_loop([] { webFrame(); }, 0, 1);
+#else
+        while (!WindowShouldClose()) frame();
+#endif
         saver.save(*scene, !scene->recording().commands.empty());
     }
     CloseWindow();

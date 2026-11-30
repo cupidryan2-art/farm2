@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>水果农场 · Farm 2</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #282018;
+               overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* the canvas fills the browser window; the game letterboxes its 1080x1920 portrait canvas */
+  #canvas { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; display: block; touch-action: none; outline: none; }
+  #status { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+            color: #f5e6c8; font: 600 18px/1.4 -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<div id="status">加载中…</div>
+<script>
+  var statusEl = document.getElementById('status');
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    print: function (t) { console.log(t); },
+    printErr: function (t) { console.warn(t); },
+    setStatus: function (t) {
+      if (!t) { statusEl.style.display = 'none'; return; }
+      var m = t.match(/\((\d+(\.\d+)?)\/(\d+)\)/);
+      statusEl.textContent = m ? '加载中… ' + Math.round(100 * m[1] / m[3]) + '%' : '加载中…';
+    },
+    onRuntimeInitialized: function () { statusEl.style.display = 'none'; }
+  };
+  // no page scrolling / zooming while playing on a phone
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  window.addEventListener('error', function () { statusEl.style.display = 'flex'; statusEl.textContent = '加载失败，请刷新页面'; });
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

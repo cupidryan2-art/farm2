@@ -11,6 +11,9 @@ endif()
 
 option(FARM2_BUILD_VIEW  "Build the raylib view layer and the game app" ON)
 option(FARM2_BUILD_TESTS "Build doctest unit tests" ON)
+if(EMSCRIPTEN)  # the web build is the game only (tools/build_web.sh)
+  set(FARM2_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+endif()
 
 include(cmake/Dependencies.cmake)
 
@@ -23,7 +26,9 @@ target_compile_options(farm2_warnings INTERFACE
 set(FARM2_ASSET_DIR "${CMAKE_SOURCE_DIR}/assets")
 
 add_subdirectory(core)
-add_subdirectory(tools)
+if(NOT EMSCRIPTEN)
+  add_subdirectory(tools)
+endif()
 if(FARM2_BUILD_VIEW)
   add_subdirectory(view)
   add_subdirectory(app)

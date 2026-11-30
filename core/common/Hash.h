@@ -1,6 +1,7 @@
 #pragma once
 // FNV-1a 64-bit, fed with fixed-width values: deterministic state hashes for tests, replays
-// and the solver's transposition table.
+// and the solver's transposition table. Never feed size_t / long directly: their width differs
+// between platforms (8 bytes on macOS, 4 in the WebAssembly build), cast to uint64_t.
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -20,7 +21,7 @@ public:
     }
     Hasher& addString(const std::string& s) {
         for (unsigned char b : s) { h_ ^= b; h_ *= 1099511628211ull; }
-        return add(s.size());
+        return add(static_cast<uint64_t>(s.size()));  // fixed width: size_t is 4 bytes in wasm32
     }
     uint64_t value() const { return h_; }
 

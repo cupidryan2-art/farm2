@@ -21,7 +21,7 @@ uint64_t lotFingerprint(const ParkingGenParams& p, const std::vector<CarRequest>
     h.add(p.cols).add(p.rows).add(p.minDepth).add(p.maxDepth).add(p.verticalChance).add(p.inwardBias);
     h.add(p.urgentBurial).add(p.minUrgentDepth).add(p.maxUrgentDepth).add(p.maxHoleHalfCells).add(p.maxAttempts);
     h.add(p.seed);
-    h.add(requests.size());
+    h.add(static_cast<uint64_t>(requests.size()));  // fixed width (size_t is 4 bytes in wasm32)
     for (const auto& r : requests) h.add(r.size).add(r.color).add(r.urgency);
     return h.value();
 }

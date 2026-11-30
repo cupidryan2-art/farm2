@@ -328,3 +328,19 @@
 - **验证**：截图 `docs/images/phase4_skin.png`（切片结果）、`phase4_skin_panels.png`（道具说明〔库存 0〕、暂停、胜利、死局失败、爱心失败）、`phase4_skin_propbar.png`（道具栏：库存 0 的广告角标 / 选择状态的数量角标）、`phase4_skin_ad.png`（获得道具、复活两种广告弹窗）、`phase4_skin_close.png`（暂停菜单关闭：打开 → 关闭中 → 已关闭，tick 20 → 25 → 35 游戏已恢复）；ctest 16/16；`farm2 --monkey 120` 无崩溃、无卡死；`--bench 600` 平均 2.08 ms/帧，p99 5.69 ms。
 - **补充检查**（我要求逐张检查 8 张皮肤的透明度）：`ui_btn_orange` 与 green、blue 一样走去底（`tools/process_icons.py` 的 SKIN 表）。逐张统计：四角 alpha、透明区外 3 px 内的浅色无彩色像素（棋盘格颜色）、孤立小块。结果：除 `ui_badge`（白色外圈是原图设计）外，所有切片的边缘浅色像素都是 0，都只有一个连通块、没有碎点；`ui_btn_gray` 原图四周带一层 alpha = 1 的几乎看不见的薄雾，九宫格拉伸时会被一起拉开，因此 `process_icons.py` 新增 `clear_haze`：alpha ≤ 8 一律清零（图标同样处理，`hand_point` 也有这层薄雾）。截图 `docs/images/phase4_skin.png`（三种底色总览）、`phase4_skin_edges.png`（四个按钮的圆头、面板圆角、横幅飘带、关闭按钮、角标边缘在品红 / 深色底上放大 4 倍）。
 - **未验证**：按钮"松开回弹"的弹簧动画只在交互窗口里出现（离线点击没有"按住"的过程），没有截图。
+
+## D34 网页版（Emscripten / WebAssembly）⏳
+- **来源**：我要给朋友在线试玩，提交时也要附试玩链接。要求：core 不改动，只在 app/view 层适配；鼠标和手机触屏；竖屏自适应浏览器窗口；音频在首次点击后启动；存读档用浏览器本地存储；输出到 `web/` 可直接上传 itch.io；README 写明构建命令和上传步骤；安装 emsdk 前先征得我同意（已同意，装在 `~/emsdk`）。
+- **实现**（AI）：
+  - 构建：`tools/build_web.sh`（emcmake + raylib `PLATFORM=Web`、`OPENGL_VERSION="ES 3.0"`，即 WebGL 2：NPOT 贴图可以有 mipmap，现有的三线性过滤不用改）；`assets/` 打包进 `index.data`；外壳页 `app/web/shell.html`（全屏画布、禁止滚动和缩放、加载进度）；本地服务器 `tools/serve_web.py`（不缓存，打印电脑和手机地址）；
+  - `app/Platform.h`：localStorage 存读档、画布跟随窗口、Pointer Events 输入、音频闸门；主循环改为每帧函数，网页上交给 `emscripten_set_main_loop`。
+- **发现的问题**（AI，在内置浏览器里逐个复现后修复）：
+  1. **core 的两处平台相关问题**（只修了"写法"，不改任何规则）：`ParkingGenerator.cpp` 用了 `std::abs` 却没 include `<cstdlib>`（macOS 的 libc++ 碰巧间接带进来了）；`Hasher` 把 `size_t` 直接按字节哈希（`addString` 和停车场缓存指纹），而 `size_t` 在 macOS 是 8 字节、在 wasm32 是 4 字节，网页版因此认为烘焙的停车场"过期"并重新生成。都改成 `uint64_t`，macOS 上字节完全相同（ctest 16/16，烘焙文件和回放都不用重生成）。这两处是对"core 不改动"的例外，理由是它们本来就是可移植性 bug；
+  2. raylib 的 miniaudio 在音频回调里读 `Module.HEAPF32`，新版 Emscripten 默认不导出，音频一开就每块报错 → 链接时导出 `HEAPF32`；
+  3. raylib 网页版的触屏状态在手指抬起后可能仍是"按下"，导致第一次点按钮没反应、第二次才生效 → 改用 JS 的 Pointer Events 自己跟踪指针；同时加了"短按锁存"：按下和抬起发生在两帧之间时，仍算按下一帧；
+  4. 抬手时的位置原来取鼠标位置，触屏不会更新它，"松开时在按钮上才触发"的按钮因此失效 → 位置一律用指针最后的位置；
+  5. 在后台打开的标签页会报告 0×0 窗口，`InitWindow(0, 0)` 失败 → 这时先用 540×960，之后跟随窗口；
+  6. 尝试按 devicePixelRatio 渲染：raylib 的视口仍按 CSS 尺寸，画面只占左下四分之一；`FLAG_WINDOW_HIGHDPI` 在网页版上不起作用 → 暂按 CSS 分辨率渲染（手机上会比原生略软），记为已知限制。
+- **验证**（内置浏览器，桌面 1024×768 和手机模拟 375×812 触屏）：L1 正常显示并竖屏居中；鼠标单击、合成的触摸、工具的瞬时点击都能派车；暂停 → 存档（localStorage 里有 tick 38 的存档）→ 刷新页面 → 暂停 → 读档，车辆回到存档时的位置；道具说明 → 看广告获得 1 个 → 模拟广告弹窗 → 确定 → 直接进入选车状态；首次点击后音频设备打开，没有报错；ctest 16/16。
+- **未验证**：真机（你的电脑浏览器和手机）上试玩；整局通关；itch.io 上传（等你确认本地试玩没问题后再写步骤）。
+- **提出者**：我提出网页版和全部要求；AI 设计实现、发现并修复以上问题。

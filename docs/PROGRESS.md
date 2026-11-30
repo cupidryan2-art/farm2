@@ -1,6 +1,6 @@
 # 进度记录
 
-> 更新于 2026-11-30（Phase 4 第 0、1 步和第二轮意见 A 完成；下一步见第 6 节：B 道具改为广告获取）。另请阅读 `docs/DECISIONS.md`（决策记录，长期维护，规则见 CLAUDE.md）。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
+> 更新于 2026-11-30（第二轮意见 A、B、C 完成，D 网页版等用户本地试玩确认；之后是第 3–7 步）。另请阅读 `docs/DECISIONS.md`（决策记录，长期维护，规则见 CLAUDE.md）。接手的会话请先读本文件、`CLAUDE.md`、`FARM2_PLAN.md`（第 3.0 节和第 4 节）以及 `docs/RULES.md`。
 
 ## 1. 已完成
 
@@ -309,6 +309,10 @@
    - **皮肤未就位前先做第 7 项和其他步骤，不要阻塞。**
 9. 完成后截图：道具说明面板（库存 0）、暂停面板、失败面板、胜利面板、道具栏，以及图标总览。
 - 现有弹窗代码：`HudView::drawPanelFrame / drawButtons / drawResult / drawOverlay`，`DrawUtil::drawButton3D`（灰色高光条在这里），广告弹窗在 `app/main.cpp` 的 `AdDialog`。
+
+### 已完成（2026-11-30，本会话后半）
+- B 道具改为看广告获取（D31）`a52cd1f`；C7 13 张图标（D32）`2f63e57`；C8 界面皮肤（D33）`9d4611f`、`b2f58c7`、`0744290`（逐张透明度检查 + 清除 alpha 薄雾）。
+- D 网页版（D34）：本地构建、内置浏览器验证完成，**等用户在电脑和手机上本地试玩**；确认后补 README 的 itch.io 上传步骤。
 
 ### D. 网页版（A、B、C 之后）
 10. Emscripten 编译成 WebAssembly（raylib PLATFORM_WEB）：core 不改，只在 app/view 适配；鼠标 + 触屏，竖屏自适应窗口；音频首次点击后启动；存读档用浏览器本地存储；输出到 `web/`，可直接上传 itch.io HTML5 项目；README 写构建命令和上传步骤。**需要安装 emsdk 时，先告诉用户命令和用途，确认后再装。**

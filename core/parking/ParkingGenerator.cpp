@@ -1,6 +1,7 @@
 #include "core/parking/ParkingGenerator.h"
 
 #include <algorithm>
+#include <cstdlib>  // std::abs(int)
 #include <functional>
 #include <unordered_map>
 
