@@ -48,7 +48,7 @@ std::optional<Command> commandFromJson(const json& j) {
 
 json saveSnapshot(const GameModel& m) {
     json j;
-    j["version"] = 2;  // 2: hearts, failCause, per-car bumpUntil
+    j["version"] = 3;  // 2: hearts, failCause, per-car bumpUntil; 3: results stats
     j["level"] = m.levelId;
     j["tick"] = m.tick;
     const auto rs = m.rng.state();
@@ -87,6 +87,7 @@ json saveSnapshot(const GameModel& m) {
     j["hearts"] = m.hearts;
     j["reviveUsed"] = m.reviveUsed;
     j["peakQuota"] = m.peakQuota;
+    j["stats"] = {{"propsUsed", m.stats.propsUsed}, {"revives", m.stats.revives}};
     j["pending"] = json::array();
     for (const auto& c : m.pending) j["pending"].push_back(commandToJson(c));
     return j;
@@ -145,6 +146,10 @@ bool loadSnapshot(const json& j, GameModel& out, std::string* error) {
         for (int i = 0; i <= static_cast<int>(FailCause::Hearts); ++i)
             if (fc == nameOf(static_cast<FailCause>(i)) && j.contains("failCause")) m.failCause = static_cast<FailCause>(i);
         m.peakQuota = j.at("peakQuota").get<int>();
+        if (const auto st = j.find("stats"); st != j.end()) {  // version < 3: no stats (0)
+            m.stats.propsUsed = st->value("propsUsed", 0);
+            m.stats.revives = st->value("revives", 0);
+        }
         for (const auto& c : j.at("pending")) {
             auto cmd = commandFromJson(c);
             if (!cmd) throw std::runtime_error("bad pending command");
@@ -173,7 +178,7 @@ uint64_t stateHash(const GameModel& m) {
     h.add(m.slots.capacity());
     for (VehicleId s : m.slots.stalls()) h.add(s);
     h.add(m.stash).add(static_cast<int>(m.outcome)).add(static_cast<int>(m.failCause)).add(m.hearts).add(m.reviveUsed)
-        .add(m.peakQuota);
+        .add(m.peakQuota).add(m.stats.propsUsed).add(m.stats.revives);
     for (const auto& c : m.pending) h.add(c.tick).add(static_cast<int>(c.type)).add(c.target);
     return h.value();
 }

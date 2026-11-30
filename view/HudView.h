@@ -80,7 +80,6 @@ public:
     std::vector<PanelButton> resultButtons() const;  // empty while playing / hidden
     void setHidden(bool hidden) { hidden_ = hidden; }
     bool hidden() const { return hidden_; }
-    void setPropsUsed(int n) { propsUsed_ = n; }
 
 private:
     bool resultVisible() const;
@@ -106,7 +105,6 @@ private:
     int levelNumber_;
     bool hasNext_;
     bool hidden_ = false;
-    int propsUsed_ = 0;
     std::vector<LevelEntry> levels_;
     int propInfo_ = 0;
     std::string hint_, shownHint_;  // hint asked for this frame / the one being shown (fades)

@@ -41,6 +41,12 @@ struct Vehicle {
     }
 };
 
+// Results panel statistics, kept by the rules (so every path counts: taps, ads, replays, saves).
+struct GameStats {
+    int propsUsed = 0;  // prop commands the rules applied (a rejected one does not count)
+    int revives = 0;    // revives the rules applied
+};
+
 struct GameModel {
     std::string levelId;
     Tick tick = 0;
@@ -56,6 +62,7 @@ struct GameModel {
     bool reviveUsed = false;        // one revive per game, shared by both fail causes
     std::vector<Command> pending;   // submitted, not yet applied
     int peakQuota = 0;              // statistics: most quotas held at once
+    GameStats stats;                // statistics: results panel
     std::vector<VehicleId> zoneHolder;  // D15: per conflict zone, the car holding it (or kInvalidId)
 
     // Props may be used while playing, and may rescue a deadlock fail (D23); a hearts fail is

@@ -488,9 +488,12 @@ void HudView::drawResult(int pressedButton) {
         const int secs = static_cast<int>(c_.outcomeTick / kTicksPerSecond);
         char time[16];
         std::snprintf(time, sizeof time, "%d:%02d", secs / 60, secs % 60);
-        drawStatCard({200, top + 262, 328, 200}, c_.str("time_used"), time, {255, 196, 60, 255}, "ui/icon_clock.png");
-        drawStatCard({552, top + 262, 328, 200}, c_.str("props_used"), std::to_string(propsUsed_), {120, 200, 255, 255},
-                     "ui/icon_prop_count.png");
+        // time, props used, revives (GameStats: counted by the rules, so saves and replays keep them)
+        drawStatCard({186, top + 262, 224, 200}, c_.str("time_used"), time, {255, 196, 60, 255}, "ui/icon_clock.png");
+        drawStatCard({428, top + 262, 224, 200}, c_.str("props_used"), std::to_string(c_.model.stats.propsUsed),
+                     {120, 200, 255, 255}, "ui/icon_prop_count.png");
+        drawStatCard({670, top + 262, 224, 200}, c_.str("revives_used"), std::to_string(c_.model.stats.revives),
+                     {120, 220, 120, 255}, "ui/icon_revive.png");
     } else {
         std::string desc = c_.str(hearts ? "fail_hearts_desc" : "fail_desc");
         const auto comma = desc.find("，");

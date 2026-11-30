@@ -293,6 +293,7 @@ void RuleEngine::apply(const Command& c) {
             }
             m_.outcome = Outcome::Playing;
             m_.failCause = FailCause::None;
+            ++m_.stats.revives;
             emit(EventType::OutcomeChanged, kInvalidId, static_cast<int>(m_.outcome));
             break;
         case CommandType::PropUfo: {
@@ -306,6 +307,7 @@ void RuleEngine::apply(const Command& c) {
             setState(*v, VehicleState::ToEntrance);
             emit(EventType::Dispatched, v->id, v->stall);
             emit(EventType::QuotaChanged, kInvalidId, m_.slots.used(), m_.slots.capacity());
+            ++m_.stats.propsUsed;
             rescue();
             break;
         }
@@ -320,6 +322,7 @@ void RuleEngine::apply(const Command& c) {
             m_.stash = v->id;
             emit(EventType::StashChanged, v->id, v->id);
             emit(EventType::QuotaChanged, kInvalidId, m_.slots.used(), m_.slots.capacity());
+            ++m_.stats.propsUsed;
             rescue();
             break;
         }
@@ -346,6 +349,7 @@ void RuleEngine::apply(const Command& c) {
                 m_.lot = lot;
             }
             emit(EventType::LotShuffled);
+            ++m_.stats.propsUsed;
             rescue();
             break;
         }

@@ -31,7 +31,6 @@ struct GameScene::Impl {
     double accumulator = 0.0;
     SceneRequest request = SceneRequest::None;
     int select = -1;        // prop waiting for its target (PropType index), -1 none
-    int propsUsed = 0;
     int pressedPanel = -1, pressedProp = -1, pressedOverlay = -1;
     double pressedPropAt = 0.0;  // uiClock when the prop button went down (long press: explanation)
     bool longPressed = false;
@@ -115,7 +114,7 @@ struct GameScene::Impl {
         const PropType t = static_cast<PropType>(i);
         if (!propsLive() || !anyTarget(i) || host.propCount(t) <= 0) return;
         if (!ctl->prop(t).needsTarget()) {
-            if (ctl->useProp(t)) ++propsUsed;
+            ctl->useProp(t);  // counted by the rules when applied (GameStats)
             select = -1;
             return;
         }
@@ -359,7 +358,6 @@ void GameScene::draw() {
     d.fx->drawBursts();
     d.hud->drawHeartPops();
     if (shaking) rlPopMatrix();
-    d.hud->setPropsUsed(d.propsUsed);
     if (d.select >= 0) {  // prop target selection: everything dimmed but the valid targets
         const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(d.ctx->renderTick) * 0.18f);
         DrawRectangle(0, 0, 1080, 1920, {20, 14, 8, 130});
@@ -415,7 +413,7 @@ void GameScene::tap(Vec2f p) {
         const int prop = d.select;
         d.select = -1;
         const VehicleId v = d.vehicles->hit(p);
-        if (v != kInvalidId && d.propTarget(prop, v) && d.ctl->useProp(static_cast<PropType>(prop), v)) ++d.propsUsed;
+        if (v != kInvalidId && d.propTarget(prop, v)) d.ctl->useProp(static_cast<PropType>(prop), v);
         return;
     }
     if (d.model.outcome == Outcome::Fail) {  // rescue mode: tapping the field shows the panel again
@@ -524,7 +522,7 @@ nlohmann::json GameScene::saveState() const {
     const Impl& d = *d_;
     return {{"format", "farm2-save"},       {"version", 1},
             {"level", d.world.level.id},   {"snapshot", d.ctl->save()},
-            {"recording", replayToJson(d.ctl->recording())}, {"propsUsed", d.propsUsed}};
+            {"recording", replayToJson(d.ctl->recording())}};
 }
 
 bool GameScene::loadState(const nlohmann::json& j, std::string* error) {
@@ -540,7 +538,6 @@ bool GameScene::loadState(const nlohmann::json& j, std::string* error) {
     if (!rec) return fail("recording: " + err);
     if (!j.contains("snapshot") || !d.ctl->load(j["snapshot"], &err)) return fail("snapshot: " + err);
     d.ctl->setRecording(std::move(*rec));
-    d.propsUsed = j.value("propsUsed", 0);
     // views: drop every running animation; cars snap to the loaded poses
     d.fx.reset();
     d.vehicles = std::make_unique<VehicleView>(*d.ctx);
