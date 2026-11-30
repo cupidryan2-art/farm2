@@ -19,7 +19,7 @@ constexpr Color kOutline{92, 52, 22, 255};
 
 Rectangle HudView::pauseRect() const {
     const float y = c_.layout().topBarY, h = c_.layout().topBarH;
-    return {30, y - 4, h + 4, h + 4};
+    return {24, y, h, h};  // (D37 #7) as tall as the pill and the hearts, 24 px from the edge
 }
 
 void HudView::drawTopBar(bool pausePressed) {
@@ -94,7 +94,8 @@ const char* kHeartTex = "ui/icon_heart.png";
 
 Vector2 HudView::heartCenter(int i) const {
     const float y = c_.layout().topBarY + c_.layout().topBarH / 2;
-    return {1040.f - kHeartPitch * static_cast<float>(c_.world.level.hearts - 1 - i) - kHeartSize / 2 + 6.f, y};
+    // (D37 #7) the tray ends 24 px from the right edge, as the pause button starts 24 px from the left
+    return {1080.f - 24.f - 46.f - kHeartPitch * static_cast<float>(c_.world.level.hearts - 1 - i), y};
 }
 
 void HudView::onHeartLost(double tick, int index, Vec2f carPos) { lost_.push_back({tick, index, carPos}); }

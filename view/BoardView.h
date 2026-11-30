@@ -29,7 +29,8 @@ public:
 
 private:
     SceneContext& c_;
-    void bakeGround();  // static ground (texture, lane, corridors, lot floor) rendered once
+    void bakeGround();
+    void bakeDecorations(const std::function<float()>& rnd);  // static ground (texture, lane, corridors, lot floor) rendered once
     TrackPath::Placement placement_;
     bool ok_ = false;
     RenderTexture2D ground_{};

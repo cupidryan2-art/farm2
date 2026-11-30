@@ -1,6 +1,8 @@
 #include "view/BoardView.h"
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <cstdio>
 
 #include "view/DrawUtil.h"
@@ -48,10 +50,17 @@ void BoardView::bakeGround() {
     DrawRectangleGradientV(0, 960, 1080, 960, kBg, kBgDeep);
     uint32_t seed = 7u;
     auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.f; };
-    for (int i = 0; i < 900; ++i) {  // grain
-        const float x = rnd() * 1080.f, y = rnd() * 1920.f, r = 1.5f + rnd() * 3.f;
-        DrawCircleV({x, y}, r, rnd() < 0.5f ? Color{255, 255, 255, 22} : Color{150, 110, 60, 18});
+    // (D37 #9) a fine, faint grain instead of coarse specks, and a soft warm vignette that
+    // draws the eye to the middle
+    for (int i = 0; i < 2600; ++i) {
+        const float x = rnd() * 1080.f, y = rnd() * 1920.f, r = 0.8f + rnd() * 1.4f;
+        DrawCircleV({x, y}, r, rnd() < 0.5f ? Color{255, 255, 255, 16} : Color{150, 110, 60, 12});
     }
+    DrawRectangleGradientH(0, 0, 140, 1920, {170, 130, 80, 46}, {170, 130, 80, 0});
+    DrawRectangleGradientH(940, 0, 140, 1920, {170, 130, 80, 0}, {170, 130, 80, 46});
+    DrawRectangleGradientV(0, 0, 1080, 120, {170, 130, 80, 30}, {170, 130, 80, 0});
+    DrawRectangleGradientV(0, 1800, 1080, 120, {170, 130, 80, 0}, {170, 130, 80, 40});
+    bakeDecorations(rnd);
     // the waiting plaza between the corridors (step 3): a paved platform with a curb, not an
     // empty patch of ground; the legs of the track cover its top
     const float hw = L.laneWidth * 0.5f;
@@ -114,6 +123,67 @@ void BoardView::bakeGround() {
         DrawLineEx({gx + 4, gy + static_cast<float>(cy) * 2.f * hc}, {gx + gw - 4, gy + static_cast<float>(cy) * 2.f * hc}, 2.f,
                    {255, 252, 244, 110});
     EndTextureMode();
+}
+
+// (D37 #8) small grass tufts and flowers on the free ground (deterministic, baked once): only
+// where nothing of the game is -- away from the road, the fruits, the plaza, corridors, lane,
+// lot, sign and top bar.
+void BoardView::bakeDecorations(const std::function<float()>& rnd) {
+    const LayoutConfig& L = c_.layout();
+    const TrackPath& tp = c_.world.net.track();
+    std::vector<Vec2f> road;
+    for (float sd = 0.f; sd <= tp.length(); sd += 18.f) road.push_back(tp.positionAt(sd));
+    const float roadClear = c_.world.carWidth(VehicleSize::Large) / L.trackCarWidthOfRoad * 0.5f + 26.f;
+    const float hw = L.laneWidth * 0.5f;
+    const Vec2f sign = L.loopCenter + L.signOffset;
+    auto free = [&](Vec2f p, float r) {
+        if (p.y < L.topBarY + L.topBarH + 30.f || p.x < r || p.x > 1080.f - r) return false;
+        if (p.y > 900.f) return false;  // plaza, corridors, lane, lot, props: all busy below
+        for (const Vec2f& q : road)
+            if ((p - q).lengthSq() < (roadClear + r) * (roadClear + r)) return false;
+        for (const auto& cell : c_.world.rings.cells()) {
+            const float d = c_.world.rings.fruitSize(cell.ring) * 0.62f + r;
+            if ((p - cell.center).lengthSq() < d * d) return false;
+        }
+        if (std::abs(p.x - sign.x) < L.signSize.x * 0.5f + 30.f + r && std::abs(p.y - sign.y) < L.signSize.y * 0.5f + 60.f + r)
+            return false;
+        if (p.x < L.leftCorridorX + hw + r || p.x > L.rightCorridorX - hw - r) return p.y < 880.f;  // corridor tops
+        return true;
+    };
+    std::vector<Vec2f> placed;
+    int made = 0;
+    for (int tries = 0; tries < 4000 && made < 34; ++tries) {
+        const Vec2f p{rnd() * 1080.f, 100.f + rnd() * 800.f};
+        const float r = 16.f + rnd() * 10.f;
+        if (!free(p, r)) continue;
+        bool near = false;
+        for (const Vec2f& q : placed) near = near || (p - q).lengthSq() < 70.f * 70.f;
+        if (near) continue;
+        placed.push_back(p);
+        ++made;
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y + r * 0.45f), r * 0.9f, r * 0.28f, {120, 90, 50, 40});  // shadow
+        if (rnd() < 0.62f) {  // grass tuft: a few blades
+            const Color greens[3] = {{120, 180, 70, 255}, {96, 160, 60, 255}, {150, 200, 90, 255}};
+            const int blades = 4 + static_cast<int>(rnd() * 3.f);
+            for (int k = 0; k < blades; ++k) {
+                const float a = -1.25f + 2.5f * (static_cast<float>(k) + 0.5f) / static_cast<float>(blades) + (rnd() - 0.5f) * 0.3f;
+                const float len = r * (0.9f + rnd() * 0.6f), base = p.x + (static_cast<float>(k) - static_cast<float>(blades) * 0.5f) * 3.f;
+                const Vector2 tip{base + std::sin(a) * len, p.y - std::cos(a) * len};
+                DrawTriangle({base - 3.f, p.y + r * 0.35f}, tip, {base + 3.f, p.y + r * 0.35f}, greens[k % 3]);
+            }
+        } else {  // a small flower on two leaves
+            const Color petals[4] = {{255, 255, 255, 255}, {255, 214, 90, 255}, {255, 150, 170, 255}, {190, 170, 255, 255}};
+            const Color pc = petals[static_cast<int>(rnd() * 4.f) % 4];
+            DrawEllipse(static_cast<int>(p.x - r * 0.35f), static_cast<int>(p.y + r * 0.2f), r * 0.4f, r * 0.18f, {110, 170, 70, 255});
+            DrawEllipse(static_cast<int>(p.x + r * 0.35f), static_cast<int>(p.y + r * 0.2f), r * 0.4f, r * 0.18f, {110, 170, 70, 255});
+            const Vector2 c{p.x, p.y - r * 0.25f};
+            for (int k = 0; k < 5; ++k) {
+                const float a = static_cast<float>(k) * 1.2566f;
+                DrawCircleV({c.x + std::cos(a) * r * 0.32f, c.y + std::sin(a) * r * 0.32f}, r * 0.26f, pc);
+            }
+            DrawCircleV(c, r * 0.17f, {250, 190, 60, 255});
+        }
+    }
 }
 
 void BoardView::drawGround() {
@@ -194,11 +264,22 @@ void BoardView::drawFruits() {
 
     // Every fruit in its own bright colors (D30: the outer rings are no longer dimmed).
     struct Item { Vec2f pos; float size; ColorId color; int ring; };
+    // (D37 #8) a fresh level: the fruits pop in ring by ring, inner first, all within 1 s
+    // (60 ticks; view only, the rules do not wait and taps work meanwhile)
+    const int perRing = std::max(1, c_.world.rings.perRing()), total = perRing * std::max(1, rings.ringCount());
+    auto intro = [&](int ring, int index) {
+        if (c_.model.tick > 90 || now >= 60.0) return 1.f;
+        const double delay = 42.0 * static_cast<double>(ring * perRing + index) / static_cast<double>(total);
+        const float k = clamp01(static_cast<float>((now - delay) / 18.0));
+        return k <= 0.f ? 0.f : easeOutBack(k);
+    };
     std::vector<Item> items;
     for (const auto& cell : rings.cells()) {
         const Fruit& f = c_.model.board.at(cell.ring, cell.index);
         if (!f.valid()) continue;
-        Item it{cell.center, rings.fruitSize(cell.ring), f.color, cell.ring};
+        const float pop = intro(cell.ring, cell.index);
+        if (pop <= 0.f) continue;
+        Item it{cell.center, rings.fruitSize(cell.ring) * pop, f.color, cell.ring};
         if (auto m = moving_.find(f.id); m != moving_.end() && m->second.to == CellRef{cell.ring, cell.index}) {
             const RefillMove& mv = m->second;
             const float t = clamp01(static_cast<float>((now - static_cast<double>(mv.startTick)) /
@@ -237,9 +318,11 @@ void BoardView::drawSign() {
     const std::string text = std::to_string(c_.model.slots.used()) + "/" + std::to_string(c_.model.slots.capacity());
     const Rectangle plus = plusRect();
     drawTextOutlined(c_.zh(), text.c_str(), {plus.width > 0 ? c.x - 28 : c.x, c.y}, 62, 2, {40, 52, 110, 255}, {40, 52, 110, 255}, 1.6f, false);
-    if (plus.width > 0) {
-        DrawRectangleRounded(plus, 0.3f, 6, {82, 190, 70, 255});
-        drawTextCentered(c_.zh(), "+", {plus.x + plus.width / 2, c.y}, 56, 0, WHITE);
+    if (plus.width > 0) {  // (D37 #8) breathes gently while a slot can still be added
+        const float b = 1.f + 0.06f * std::sin(static_cast<float>(c_.renderTick) * 0.1f);
+        const Rectangle pr{plus.x + plus.width * (1.f - b) / 2, plus.y + plus.height * (1.f - b) / 2, plus.width * b, plus.height * b};
+        DrawRectangleRounded(pr, 0.3f, 6, {82, 190, 70, 255});
+        drawTextCentered(c_.zh(), "+", {plus.x + plus.width / 2, c.y}, 56 * b, 0, WHITE);
     }
 }
 
