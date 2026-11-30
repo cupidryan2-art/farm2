@@ -61,6 +61,27 @@ tools/build_web.sh serve
 
 按 Ctrl+C 停止服务器。只构建不启动服务器：`tools/build_web.sh`；只启动服务器：`python3 tools/serve_web.py`。
 
-### 3. 上传 itch.io
+### 3. 上传 itch.io（HTML5 项目）
 
-（待本地试玩确认后补充。）
+1. **打包**：
+
+   ```bash
+   tools/build_web.sh zip
+   ```
+
+   生成 `farm2-web.zip`（约 8 MB；`index.html` 在压缩包根目录，itch.io 要求如此；文件不进仓库）。
+2. **新建项目**：登录 itch.io → 右上角头像菜单 → Upload new project。
+   - Title：水果农场（Farm 2）；
+   - Kind of project：**HTML**。
+3. **上传**：Uploads 里上传 `farm2-web.zip`，勾选 **This file will be played in the browser**。
+4. **嵌入选项**（Embed options）：
+   - Viewport dimensions：**540 × 960**（竖屏 9:16；游戏会自动适配任意尺寸，这只是电脑网页上的嵌入框大小）；
+   - 勾选 **Mobile friendly**，Orientation 选 **Portrait**；
+   - 勾选 **Fullscreen button**；
+   - 启动方式建议选 **Click to launch**（点一下再启动：浏览器要求音频在用户点击后才能播放，手机上也会全屏打开）。
+5. **可见性**（Visibility & access）：选 **Restricted**，并在下面设置**密码**（Password），只有拿到链接和密码的人能打开。
+6. **Save & view page**：打开页面检查一遍（电脑和手机各一次），然后把页面链接和密码发给试玩的人。
+
+以后更新：重新 `tools/build_web.sh zip`，在项目的 Edit game → Uploads 里删掉旧的 zip、上传新的，并重新勾选"played in the browser"。
+
+> itch.io 的选项名称以其网站当前界面为准；上面是 2026-11 的名称。

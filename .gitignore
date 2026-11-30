@@ -45,3 +45,4 @@ AGENTS.md
 # Web build (tools/build_web.sh): build dir and output (zip web/ for itch.io)
 /build-web/
 /web/
+/farm2-web.zip
