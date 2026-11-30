@@ -49,6 +49,9 @@ public:
     void onEvent(std::function<void(const GameEvent&)> f);
     // D44: presentation events (a menu / prop / pause button fired, x1 / x2 switched).
     void onUi(UiBus::Handler f);
+    // Step 5 (video): the F1 panel shows this fps instead of the measured one (-1 = measured), so
+    // two renders of one input file draw the same pixels.
+    void setFpsLabel(int fps);
     // Offline playback: queue a recorded command (applied at the start of tick max(c.tick, now)).
     void submit(const Command& c);
     // Interpolation factor within the current tick for the next draw (offline: 1 = latest tick).

@@ -22,6 +22,16 @@
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
 //   --speed 1|2     D42 x1 / x2: the monkey drives the game through update() at this speed (two
 //                   logic ticks per frame at x2); other offline runs only show the button state
+//   --record-input PATH   step 5: play normally; every frame's pointer (logical position, down)
+//                   and F1/R/P/S/L key presses go to PATH (app/InputLog.h). The game runs on the
+//                   frame clock (1 frame = 1/60 s of game and UI time) so the render matches.
+//   --record-seconds S    with --record-input: stop after S seconds (default: when the window closes)
+//   --render IN OUT.mp4   step 5: replay the input file at a fixed 1/60 s step, render every frame
+//                   (1080x1920) and encode H.264 CRF 18, 60 fps, with the sound effects and music
+//                   mixed offline at their frame times (AAC). OUT "-": no video, hashes only.
+//   --frame-hashes PATH   with --render: one "frame hash" line per frame (determinism ctest)
+//   --no-hand       with --render: no pointer hand over the video
+//   --render-tail N with --render: frames rendered after the recording ends (default 30 = 0.5 s)
 //   --sound-check   with --replay (D44): every sound file decodes, and playing the replay through the
 //                   scene's buses, every event the audio view would sound has a file (no device needed)
 //   --speed-check   with --replay: play it through update() at x1 and at x2 and compare the state
@@ -56,6 +66,7 @@
 #include <nlohmann/json.hpp>
 
 #include "app/FakeGameHost.h"
+#include "app/InputLog.h"
 #include "app/Platform.h"
 #include "core/common/Rng.h"
 #include "core/game/Snapshot.h"
@@ -112,6 +123,12 @@ struct Args {
     int speed = 1;         // --speed 1|2 (D42)
     bool speedCheck = false;
     bool soundCheck = false;  // D44
+    std::string recordInput;            // step 5: --record-input PATH (live play, frame clock)
+    double recordSeconds = 0.0;         // step 5: --record-seconds S stops the recording after S s (0: on close)
+    std::string renderIn, renderOut;    // step 5: --render IN OUT.mp4 (OUT "-": frame hashes only)
+    std::string frameHashes;            // step 5: --frame-hashes PATH (one line per rendered frame)
+    bool hand = true;                   // step 5: --no-hand hides the pointer hand in the video
+    long long renderTail = 30;          // frames rendered after the last recorded one
     TickSpec recordUntil{true, 120};
     float recordScale = 1.f;
 };
@@ -174,6 +191,14 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--speed") a.speed = std::atoi(next().c_str()) == 2 ? 2 : 1;
         else if (k == "--speed-check") a.speedCheck = true;
         else if (k == "--sound-check") a.soundCheck = true;
+        else if (k == "--record-input") a.recordInput = next();
+        else if (k == "--record-seconds") a.recordSeconds = std::atof(next().c_str());
+        else if (k == "--render") {
+            a.renderIn = next();
+            a.renderOut = next();
+        } else if (k == "--frame-hashes") a.frameHashes = next();
+        else if (k == "--no-hand") a.hand = false;
+        else if (k == "--render-tail") a.renderTail = std::atoll(next().c_str());
         else if (k == "--save-state") {
             const std::string v = next();
             const auto colon = v.find(':');
@@ -580,11 +605,98 @@ int runSoundCheck(const Args& a, GameScene& scene, ResourceManager& res) {
     return missing == 0 ? 0 : 1;
 }
 
+// Step 5: a recorded input played at a fixed 1/60 s step. Every frame of the logical canvas
+// (1080x1920) is hashed (FNV-1a 64) and piped to ffmpeg (libx264, CRF 18, 60 fps, yuv420p); the
+// sound cues captured on the frame clock are mixed into a WAV and muxed as AAC. OUT "-": no video.
+std::string shellQuote(const std::string& s) {
+    std::string q = "'";
+    for (char c : s) q += c == '\'' ? std::string("'\\''") : std::string(1, c);
+    return q + "'";
+}
+
+int renderVideo(const Args& a, const app::InputLog& log, Viewport& vp, AudioView& sound, const std::function<void()>& step) {
+    const long long total = log.frames + a.renderTail;
+    const bool video = a.renderOut != "-";
+    const std::string videoTmp = a.renderOut + ".video.mp4", wavTmp = a.renderOut + ".audio.wav";
+    FILE* pipe = nullptr;
+    if (video) {
+        const std::string cmd = "ffmpeg -v error -y -f rawvideo -pix_fmt rgba -s " + std::to_string(kLogicalW) + "x" +
+                                std::to_string(kLogicalH) + " -r 60 -i - -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p " +
+                                shellQuote(videoTmp);
+        pipe = popen(cmd.c_str(), "w");
+        if (!pipe) {
+            std::fprintf(stderr, "render: cannot start ffmpeg\n");
+            return 1;
+        }
+    }
+    std::ofstream hashes;
+    if (!a.frameHashes.empty()) hashes.open(a.frameHashes);
+    uint64_t all = 1469598103934665603ull;
+    for (long long f = 0; f < total; ++f) {
+        step();
+        Image img = LoadImageFromTexture(vp.canvas().texture);
+        ImageFlipVertical(&img);
+        const size_t bytes = static_cast<size_t>(img.width) * static_cast<size_t>(img.height) * 4;
+        uint64_t h = 1469598103934665603ull;
+        const auto* p = static_cast<const unsigned char*>(img.data);
+        for (size_t i = 0; i < bytes; ++i) h = (h ^ p[i]) * 1099511628211ull;
+        all = (all ^ h) * 1099511628211ull;
+        if (hashes) hashes << f << " " << std::hex << h << std::dec << "\n";
+        if (pipe && std::fwrite(img.data, 1, bytes, pipe) != bytes) {
+            std::fprintf(stderr, "render: ffmpeg stopped reading at frame %lld\n", f);
+            UnloadImage(img);
+            pclose(pipe);
+            return 1;
+        }
+        UnloadImage(img);
+        if (f % 600 == 599) std::printf("  %lld / %lld frames\n", f + 1, total);
+    }
+    const double seconds = static_cast<double>(total) / 60.0;
+    if (video) {
+        if (pclose(pipe) != 0) {
+            std::fprintf(stderr, "render: ffmpeg (video) failed\n");
+            return 1;
+        }
+        std::string err;
+        if (!sound.writeMix(wavTmp, seconds, &err)) {
+            std::fprintf(stderr, "render: %s\n", err.c_str());
+            return 1;
+        }
+        const std::string mux = "ffmpeg -v error -y -i " + shellQuote(videoTmp) + " -i " + shellQuote(wavTmp) +
+                                " -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart " +
+                                shellQuote(a.renderOut);
+        if (std::system(mux.c_str()) != 0) {
+            std::fprintf(stderr, "render: ffmpeg (mux) failed\n");
+            return 1;
+        }
+        std::remove(videoTmp.c_str());
+        std::remove(wavTmp.c_str());
+    }
+    std::printf("rendered %lld frames (%.2f s at 60 fps), %zu sound cues, frames hash %016llx%s%s\n", total, seconds,
+                sound.cues().size(), static_cast<unsigned long long>(all), video ? " -> " : "", video ? a.renderOut.c_str() : "");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) return 2;
     const bool offline = !args.shots.empty() || args.bench > 0 || !args.recordDir.empty() || !args.saveStates.empty() ||
                          !args.expect.empty() || args.monkey > 0 || args.speedCheck || args.soundCheck;
+    const bool rendering = !args.renderIn.empty(), recordingInput = !args.recordInput.empty();
+    app::InputLog inputLog;
+    if (rendering) {  // the level, the start screen and the preferences come from the recording
+        std::string err;
+        if (!app::InputLog::fromJson(readJsonFile(args.renderIn), inputLog, &err)) {
+            std::fprintf(stderr, "--render %s: %s\n", args.renderIn.c_str(), err.c_str());
+            return 2;
+        }
+        args.level = inputLog.level;
+        args.levelGiven = !inputLog.startScreen;
+    }
+    if ((rendering || recordingInput) && (offline || !args.loadState.empty())) {
+        std::fprintf(stderr, "--record-input / --render cannot be combined with offline modes or --load-state\n");
+        return 2;
+    }
     nlohmann::json startState;
     if (!args.loadState.empty()) {  // the level comes from the save
         startState = readJsonFile(args.loadState);
@@ -607,11 +719,11 @@ int main(int argc, char** argv) {
     InitWindow(m[0] > 0 ? m[0] : 540, m[1] > 0 ? m[1] : 960, "Farm 2");
 #else
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
-                   (offline ? FLAG_WINDOW_HIDDEN : 0));
+                   (offline || rendering ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
 #endif
-    SetTargetFPS(offline ? 0 : 60);  // offline: as fast as possible (one frame per tick, no wall clock)
+    SetTargetFPS(offline || rendering ? 0 : 60);  // offline / render: as fast as possible (no wall clock)
     SetExitKey(KEY_ESCAPE);
 
     ResourceManager res(args.assets);
@@ -620,7 +732,7 @@ int main(int argc, char** argv) {
 
     ReplaySaver saver;
     saver.path = args.saveReplay;
-    if (saver.path.empty() && !offline) {
+    if (saver.path.empty() && !offline && !rendering) {
         const std::string dir = args.assets + "/../replays";
         if (!DirectoryExists(dir.c_str())) MakeDirectory(dir.c_str());
         saver.path = dir + "/last.json";
@@ -629,7 +741,9 @@ int main(int argc, char** argv) {
     // one host for the whole run: the player's prop stock and preferences survive level changes
     auto host = std::make_unique<app::FakeGameHost>();
     host->setAutoGrant(offline);
-    if (!offline && !app::isWeb()) {  // D42: desktop preferences (x1 / x2) between runs
+    if (rendering)  // step 5: the preferences the player had when the recording started
+        for (const std::string& f : inputLog.prefs) host->setFlag(f);
+    if (!offline && !rendering && !app::isWeb()) {  // D42: desktop preferences (x1 / x2) between runs
         const std::string dir = args.assets + "/../saves";
         if (!DirectoryExists(dir.c_str())) MakeDirectory(dir.c_str());
         host->usePrefsFile(dir + "/prefs.txt");
@@ -678,7 +792,22 @@ int main(int argc, char** argv) {
     }
     // quick save: saves/quick.json on desktop, the browser's localStorage on the web (Platform.h)
     const std::string saveDir = args.assets + "/../saves";
-    const std::string savePath = app::isWeb() ? std::string("quick") : saveDir + "/quick.json";
+    // step 5: a render works on its own copy of the quick save the recording started with
+    const std::string savePath = app::isWeb() ? std::string("quick")
+                                 : rendering  ? args.renderIn + ".render_quick.json"
+                                              : saveDir + "/quick.json";
+    if (rendering) {
+        if (inputLog.quickSave.is_object()) std::ofstream(savePath) << inputLog.quickSave.dump(1);
+        else std::remove(savePath.c_str());
+    }
+    if (recordingInput) {
+        inputLog.level = args.level;
+        inputLog.startScreen = !args.levelGiven;
+        inputLog.prefs = host->prefs();
+        const auto text = app::storageRead(savePath);
+        inputLog.quickSave = text ? nlohmann::json::parse(*text, nullptr, false) : nlohmann::json();
+        if (inputLog.quickSave.is_discarded()) inputLog.quickSave = nlohmann::json();
+    }
     auto saveGame = [&] {
         if (!app::isWeb() && !DirectoryExists(saveDir.c_str())) MakeDirectory(saveDir.c_str());
         scene->toast(app::storageWrite(savePath, scene->saveState().dump(1)) ? "saved" : "save_failed");
@@ -815,12 +944,20 @@ int main(int argc, char** argv) {
         // one frame of the interactive game (a plain loop on desktop; the browser calls it per
         // animation frame on the web, see below)
         app::AudioGate audio;
-        audio.startup();
-        // D44: sound listens to the scene's buses (rules + buttons); offline runs stay silent
-        AudioView sound(res, *host);
+        if (!rendering) audio.startup();  // a render mixes offline: no device
+        // Step 5: recording and rendering run on the frame clock (frame / 60 s), so the game, the
+        // menus and every sound cue land on the same frames in the live session and its render.
+        long long frameNo = 0;
+        const bool frameClock = rendering || recordingInput;
+        const double wallStart = GetTime();
+        auto clockNow = [&] { return frameClock ? static_cast<double>(frameNo) / 60.0 : GetTime() - wallStart; };
+        // D44: sound listens to the scene's buses (rules + buttons); offline runs stay silent.
+        // A render captures the cues instead of playing them and mixes them into the video.
+        AudioView sound(res, *host, rendering ? AudioView::Mode::Capture : AudioView::Mode::Live);
+        sound.setClock(clockNow);
         bool soundLoaded = false;
         auto ensureSound = [&] {
-            if (soundLoaded || !audio.ready()) return;
+            if (soundLoaded || (!rendering && !audio.ready())) return;
             std::string err;
             soundLoaded = sound.load(&err);
             std::fprintf(stderr, soundLoaded ? "sound on (music %s, effects %s)\n" : "sound off: %s\n",
@@ -828,9 +965,10 @@ int main(int argc, char** argv) {
                          host->flag(AudioView::kMuteSfxPref) ? "muted" : "on");
         };
         ensureSound();
-        onSceneCreated = [&sound](GameScene& s) {
+        onSceneCreated = [&sound, rendering](GameScene& s) {
             s.onEvent([&sound](const GameEvent& e) { sound.onGame(e); });
             s.onUi([&sound](UiEvent e) { sound.onUi(e); });
+            if (rendering) s.setFpsLabel(60);  // the F1 panel: same pixels in every render
         };
         onSceneCreated(*scene);
         app::installInput();
@@ -844,7 +982,7 @@ int main(int argc, char** argv) {
         auto startScreen = std::make_unique<StartScreen>(res, strings, levels);
         startScreen->onUi([&sound](UiEvent e) { sound.onUi(e); });
         bool onStart = !args.levelGiven && startState.is_null();
-        const double startedAt = GetTime();
+        const double startedAt = clockNow();
         LevelTransition transition;
         std::string nextLevel;  // "" + transition: back to the start screen
         auto levelTitle = [&](const std::string& id) {
@@ -859,17 +997,36 @@ int main(int argc, char** argv) {
         auto goLevel = [&](const std::string& id) {
             if (id.empty() || transition.active()) return;
             nextLevel = id;
-            transition.start(GetTime(), levelTitle(id));
+            transition.start(clockNow(), levelTitle(id));
         };
         auto goHome = [&] {
             if (transition.active()) return;
             nextLevel.clear();
-            transition.start(GetTime(), "");
+            transition.start(clockNow(), "");
         };
+        // Step 5: where the player touches, drawn over the video (on by default, --no-hand)
+        double pressedAt = -1e9;
+        auto drawHand = [&](Vec2f at, bool down, double now) {
+            if (!rendering || !args.hand) return;
+            const double since = now - pressedAt;
+            if (since >= 0.0 && since < 0.35) {  // a ripple on every press
+                const float r = static_cast<float>(since / 0.35);
+                DrawRing(rv(at), 20.f + 46.f * r, 27.f + 46.f * r, 0.f, 360.f, 48, withAlpha(WHITE, 0.85f * (1.f - r)));
+            }
+            const Texture2D& hand = res.texture("ui/hand_point.png");
+            const float sc = (down ? 150.f : 165.f) / static_cast<float>(hand.height);  // pressed: a little smaller
+            const float w = static_cast<float>(hand.width) * sc, h = static_cast<float>(hand.height) * sc;
+            // hand_point.png points up-left with its fingertip at (3.8%, 3.4%) of the image
+            const Vector2 tip{0.038f * w, 0.034f * h};
+            const Rectangle src{0, 0, static_cast<float>(hand.width), static_cast<float>(hand.height)};
+            DrawTexturePro(hand, src, {at.x - tip.x + 10.f, at.y - tip.y + 12.f, w, h}, {0, 0}, 0.f, {40, 30, 20, 70});
+            DrawTexturePro(hand, src, {at.x - tip.x, at.y - tip.y, w, h}, {0, 0}, 0.f, WHITE);
+        };
+        size_t inputCursor = 0;
         auto frame = [&] {
             const app::Insets safe = app::fitWindow();
             viewport.setInsets(safe.l, safe.t, safe.r, safe.b);
-            const double now = GetTime();
+            const double now = clockNow();
             if (transition.takeSwap(now)) {  // covered: swap what is shown underneath
                 if (nextLevel.empty()) {
                     if (scene) scene->setPaused(false);
@@ -879,10 +1036,26 @@ int main(int argc, char** argv) {
                     onStart = false;
                 }
             }
-            const app::Pointer ptr = app::pointer();
-            const Vec2f mouse = fv(viewport.screenToLogical(ptr.pos));
-            const bool down = ptr.down;
-            if (down && !wasDown) audio.onPress();
+            app::InputFrame in;
+            if (rendering) {
+                in = inputLog.at(frameNo, inputCursor);
+            } else {
+                const app::Pointer ptr = app::pointer();
+                const Vec2f m = fv(viewport.screenToLogical(ptr.pos));
+                in.x = m.x;
+                in.y = m.y;
+                in.down = ptr.down;
+                in.keys = static_cast<uint8_t>((IsKeyPressed(KEY_F1) ? app::kKeyF1 : 0) | (IsKeyPressed(KEY_R) ? app::kKeyR : 0) |
+                                               (IsKeyPressed(KEY_P) ? app::kKeyP : 0) | (IsKeyPressed(KEY_S) ? app::kKeyS : 0) |
+                                               (IsKeyPressed(KEY_L) ? app::kKeyL : 0));
+                if (recordingInput) inputLog.push(frameNo, in);
+            }
+            const Vec2f mouse{in.x, in.y};
+            const bool down = in.down;
+            if (down && !wasDown) {
+                audio.onPress();
+                pressedAt = now;
+            }
             ensureSound();  // web: the device opens on the first press
             sound.update();
             if (onStart) {
@@ -892,6 +1065,7 @@ int main(int argc, char** argv) {
                 viewport.beginLogical();
                 startScreen->draw(now - startedAt);
                 transition.draw(res, now);
+                drawHand(mouse, down, now);
                 viewport.endLogical();
                 BeginDrawing();
                 viewport.present({40, 32, 24, 255});
@@ -900,18 +1074,18 @@ int main(int argc, char** argv) {
             }
             scene->setHeld(host->dialogOpen());  // D40: the countdown waits while an ad dialog is open
             if (!transition.active()) {
-                if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
-                if (IsKeyPressed(KEY_R)) goLevel(scene->levelId());
-                if (IsKeyPressed(KEY_P)) scene->setPaused(!scene->paused());
-                if (IsKeyPressed(KEY_S)) saveGame();
-                if (IsKeyPressed(KEY_L)) loadGame();
+                if (in.keys & app::kKeyF1) scene->debug = !scene->debug;
+                if (in.keys & app::kKeyR) goLevel(scene->levelId());
+                if (in.keys & app::kKeyP) scene->setPaused(!scene->paused());
+                if (in.keys & app::kKeyS) saveGame();
+                if (in.keys & app::kKeyL) loadGame();
                 if (host->dialogOpen()) {  // modal: the game is held underneath (D40)
                     if (down && !wasDown)
                         for (int i = 0; i < 3; ++i)
                             if (CheckCollisionPointRec(rv(mouse), AdDialog::button(i))) dialog.pressed = i;
                     if (!down && wasDown) {
                         if (dialog.pressed >= 0 && CheckCollisionPointRec(rv(mouse), AdDialog::button(dialog.pressed))) {
-                            dialog.answered(GetTime());
+                            dialog.answered(now);
                             host->answerDialog(dialog.pressed == 0);
                         }
                         dialog.pressed = -1;
@@ -930,20 +1104,44 @@ int main(int argc, char** argv) {
                 case SceneRequest::Load: loadGame(); break;
                 default: break;
             }
-            scene->update(GetFrameTime());
+            scene->update(frameClock ? 1.0 / 60.0 : GetFrameTime());
             saver.save(*scene);
             renderFrame(viewport, *scene, [&] {
-                dialog.draw(res, strings, GetTime(), host->dialogOpen(), host->dialogKind());
+                dialog.draw(res, strings, now, host->dialogOpen(), host->dialogKind());
                 transition.draw(res, now);
+                drawHand(mouse, down, now);
             });
         };
 #ifdef __EMSCRIPTEN__
         // the browser drives the frames; main never returns, so everything above stays alive
         static std::function<void()> webFrame;
-        webFrame = frame;
+        webFrame = [&] {
+            frame();
+            ++frameNo;
+        };
         emscripten_set_main_loop([] { webFrame(); }, 0, 1);
 #else
-        while (!WindowShouldClose()) frame();
+        if (rendering) {
+            rc = renderVideo(args, inputLog, viewport, sound, [&] {
+                frame();
+                ++frameNo;
+            });
+        } else {
+            const long long limit = args.recordSeconds > 0 ? static_cast<long long>(args.recordSeconds * 60.0) : -1;
+            while (!WindowShouldClose() && (limit < 0 || frameNo < limit)) {
+                frame();
+                ++frameNo;
+            }
+        }
+        if (rendering || recordingInput)  // the live session and its render end in the same game state
+            std::printf("%s %s at tick %lld, state hash %016llx\n", rendering ? "render:" : "record:", scene->levelId().c_str(),
+                        static_cast<long long>(scene->model().tick), static_cast<unsigned long long>(stateHash(scene->model())));
+        if (recordingInput) {
+            std::ofstream(args.recordInput) << inputLog.toJson().dump() << "\n";
+            std::printf("recorded input: %lld frames (%.1f s), %zu changes -> %s\n  render: farm2 --render %s out.mp4\n",
+                        inputLog.frames, static_cast<double>(inputLog.frames) / 60.0, inputLog.events.size(),
+                        args.recordInput.c_str(), args.recordInput.c_str());
+        }
 #endif
         saver.save(*scene, !scene->recording().commands.empty());
     }

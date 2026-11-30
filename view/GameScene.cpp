@@ -31,6 +31,7 @@ struct GameScene::Impl {
     double accumulator = 0.0;
     int speed = 1;              // D42: logic ticks per 1/60 s of wall time in update()
     bool pressedSpeed = false;
+    int fpsLabel = -1;  // step 5: the F1 panel shows this instead of the measured fps (video renders)
     UiBus ui;  // D44: buttons announce themselves here (sound); the rules never see it
     std::function<void()> beforeTick;
     SceneRequest request = SceneRequest::None;
@@ -234,7 +235,7 @@ struct GameScene::Impl {
         // text panel over the parking lot (the rings and the track stay visible): clock, quota, cars, latest events
         std::vector<std::string> lines;
         char line[200];
-        std::snprintf(line, sizeof line, "%d fps  tick %lld  quota %d/%d (max %d)  fruits %d  %s", GetFPS(),
+        std::snprintf(line, sizeof line, "%d fps  tick %lld  quota %d/%d (max %d)  fruits %d  %s", fpsLabel >= 0 ? fpsLabel : GetFPS(),
                       static_cast<long long>(model.tick), model.slots.used(), model.slots.capacity(), model.slots.maxCapacity(),
                       model.board.remaining(), model.outcome == Outcome::Playing ? "playing" : model.outcome == Outcome::Win ? "WIN" : "FAIL");
         lines.push_back(line);
@@ -355,6 +356,7 @@ int GameScene::speed() const { return d_->speed; }
 void GameScene::onBeforeTick(std::function<void()> f) { d_->beforeTick = std::move(f); }
 void GameScene::onEvent(std::function<void(const GameEvent&)> f) { d_->ctl->bus().subscribe(std::move(f)); }
 void GameScene::onUi(UiBus::Handler f) { d_->ui.subscribe(std::move(f)); }
+void GameScene::setFpsLabel(int fps) { d_->fpsLabel = fps; }
 
 void GameScene::submit(const Command& c) { d_->ctl->replay(c); }
 

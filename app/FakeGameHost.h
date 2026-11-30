@@ -56,6 +56,12 @@ public:
     void clearFlag(const std::string& key) override {
         if (flags_.erase(key) > 0) savePrefs();
     }
+    std::vector<std::string> prefs() const {  // the "pref_*" flags (step 5: an input recording's header)
+        std::vector<std::string> out;
+        for (const auto& f : flags_)
+            if (f.rfind("pref_", 0) == 0) out.push_back(f);
+        return out;
+    }
     // One "pref_*" flag per line.
     void usePrefsFile(const std::string& path) {
         prefsPath_ = path;

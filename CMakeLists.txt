@@ -100,6 +100,11 @@ if(FARM2_BUILD_TESTS)
     add_test(NAME sound_check_L3_deadlock COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --sound-check)
     set_tests_properties(sound_check_L2_win sound_check_L2_timeout sound_check_L3_deadlock
                          PROPERTIES PASS_REGULAR_EXPRESSION "0 missing -> all sounds present")
+    # Step 5: one input recording rendered twice -> the same pixels in every frame (frame hashes)
+    add_test(NAME render_twice_identical
+             COMMAND ${CMAKE_COMMAND} -DFARM2=$<TARGET_FILE:farm2> -DINPUT=${CMAKE_SOURCE_DIR}/docs/video/sample_input.json
+                     -DWORK=${CMAKE_BINARY_DIR} -P ${CMAKE_SOURCE_DIR}/tests/render_twice.cmake)
+    set_tests_properties(render_twice_identical PROPERTIES PASS_REGULAR_EXPRESSION "every frame hash identical")
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json

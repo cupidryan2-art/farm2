@@ -1,5 +1,8 @@
 #include "view/AudioView.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
 #include <fstream>
 #include <vector>
 
@@ -7,16 +10,16 @@
 
 namespace farm::view {
 
-AudioView::AudioView(ResourceManager& res, IGameHost& host) : res_(res), host_(host) {}
+AudioView::AudioView(ResourceManager& res, IGameHost& host, Mode mode) : res_(res), host_(host), mode_(mode) {}
 
 AudioView::~AudioView() {
-    if (!ready_) return;
+    if (!ready_ || mode_ != Mode::Live) return;
     for (auto& [name, e] : sounds_) UnloadSound(e.sound);
     if (musicLoaded_) UnloadMusicStream(music_);
 }
 
 bool AudioView::load(std::string* error) {
-    if (!IsAudioDeviceReady()) {
+    if (mode_ == Mode::Live && !IsAudioDeviceReady()) {
         if (error) *error = "audio device not ready";
         return false;
     }
@@ -27,25 +30,33 @@ bool AudioView::load(std::string* error) {
         return false;
     }
     for (const auto& [name, vol] : j["sounds"].items()) {
-        const std::string path = res_.path("audio/" + name + ".ogg");
         Entry e;
-        e.sound = LoadSound(path.c_str());
-        if (e.sound.frameCount == 0) {
-            if (error) *error = "cannot load " + path;
-            return false;
+        if (mode_ == Mode::Live) {
+            const std::string path = res_.path("audio/" + name + ".ogg");
+            e.sound = LoadSound(path.c_str());
+            if (e.sound.frameCount == 0) {
+                if (error) *error = "cannot load " + path;
+                return false;
+            }
         }
         e.volume = vol.get<float>();
         if (j.contains("throttle")) e.throttle = j["throttle"].value(name, 0.0);
         sounds_[name] = e;
     }
     if (j.contains("music")) {
-        const std::string path = res_.path("audio/" + j["music"].value("file", std::string()));
-        music_ = LoadMusicStream(path.c_str());
-        musicLoaded_ = music_.frameCount > 0;
+        musicFile_ = j["music"].value("file", std::string());
         musicVolume_ = j["music"].value("volume", 0.2f);
-        if (musicLoaded_) {
-            music_.looping = true;
-            PlayMusicStream(music_);
+        if (mode_ == Mode::Live) {
+            const std::string path = res_.path("audio/" + musicFile_);
+            music_ = LoadMusicStream(path.c_str());
+            musicLoaded_ = music_.frameCount > 0;
+            if (musicLoaded_) {
+                music_.looping = true;
+                PlayMusicStream(music_);
+            }
+        } else {
+            musicLoaded_ = !musicFile_.empty();
+            musicStart_ = now();
         }
     }
     ready_ = true;
@@ -78,7 +89,12 @@ bool AudioView::verifyFiles(ResourceManager& res, std::map<std::string, double>&
 
 void AudioView::update() {
     if (!ready_ || !musicLoaded_) return;
-    SetMusicVolume(music_, host_.flag(kMuteMusicPref) ? 0.f : musicVolume_);
+    const float gain = host_.flag(kMuteMusicPref) ? 0.f : musicVolume_;
+    if (mode_ == Mode::Capture) {
+        if (musicGain_.empty() || musicGain_.back().second != gain) musicGain_.push_back({now(), gain});
+        return;
+    }
+    SetMusicVolume(music_, gain);
     UpdateMusicStream(music_);
 }
 
@@ -128,12 +144,77 @@ void AudioView::play(const std::string& name) {
     auto it = sounds_.find(name);
     if (it == sounds_.end()) return;
     Entry& s = it->second;
-    const double now = GetTime();
-    if (s.throttle > 0.0 && (now - s.lastAt < s.throttle || (eventTick_ >= 0 && eventTick_ == s.lastTick))) return;
-    s.lastAt = now;
+    const double t = now();
+    if (s.throttle > 0.0 && (t - s.lastAt < s.throttle || (eventTick_ >= 0 && eventTick_ == s.lastTick))) return;
+    s.lastAt = t;
     s.lastTick = eventTick_;
+    if (mode_ == Mode::Capture) {
+        cues_.push_back({t, name, s.volume});
+        return;
+    }
     SetSoundVolume(s.sound, s.volume);
     PlaySound(s.sound);
+}
+
+namespace {
+constexpr int kRate = 44100;
+// a decoded file as interleaved float stereo at 44.1 kHz
+std::vector<float> decode(const std::string& path) {
+    Wave w = LoadWave(path.c_str());
+    std::vector<float> out;
+    if (w.frameCount == 0) return out;
+    WaveFormat(&w, kRate, 32, 2);
+    float* s = LoadWaveSamples(w);
+    out.assign(s, s + static_cast<size_t>(w.frameCount) * 2);
+    UnloadWaveSamples(s);
+    UnloadWave(w);
+    return out;
+}
+} // namespace
+
+bool AudioView::writeMix(const std::string& wavPath, double seconds, std::string* error) const {
+    const size_t frames = static_cast<size_t>(std::ceil(seconds * kRate));
+    std::vector<float> mix(frames * 2, 0.f);
+    std::map<std::string, std::vector<float>> cache;
+    // music: loops from musicStart_, gain follows the mute switch with a 20 ms ramp (no clicks)
+    if (musicLoaded_) {
+        const auto m = decode(res_.path("audio/" + musicFile_));
+        if (m.empty()) {
+            if (error) *error = "cannot decode the music";
+            return false;
+        }
+        const size_t len = m.size() / 2;
+        size_t k = 0;
+        float g = musicGain_.empty() ? 0.f : musicGain_.front().second;
+        const float step = 1.f / (0.02f * kRate);
+        for (size_t i = static_cast<size_t>(std::max(0.0, musicStart_) * kRate); i < frames; ++i) {
+            const double t = static_cast<double>(i) / kRate;
+            while (k + 1 < musicGain_.size() && musicGain_[k + 1].first <= t) ++k;
+            const float target = musicGain_.empty() ? 0.f : musicGain_[k].second;
+            g += std::clamp(target - g, -step, step);
+            const size_t src = (i - static_cast<size_t>(musicStart_ * kRate)) % len;
+            mix[i * 2] += m[src * 2] * g;
+            mix[i * 2 + 1] += m[src * 2 + 1] * g;
+        }
+    }
+    for (const Cue& c : cues_) {
+        auto it = cache.find(c.name);
+        if (it == cache.end()) it = cache.emplace(c.name, decode(res_.path("audio/" + c.name + ".ogg"))).first;
+        const auto& s = it->second;
+        const size_t at = static_cast<size_t>(std::llround(c.t * kRate));
+        for (size_t i = 0; i * 2 < s.size() && at + i < frames; ++i) {
+            mix[(at + i) * 2] += s[i * 2] * c.gain;
+            mix[(at + i) * 2 + 1] += s[i * 2 + 1] * c.gain;
+        }
+    }
+    std::vector<short> pcm(mix.size());
+    for (size_t i = 0; i < mix.size(); ++i) pcm[i] = static_cast<short>(std::lround(std::clamp(mix[i], -1.f, 1.f) * 32767.f));
+    Wave out{static_cast<unsigned int>(frames), kRate, 16, 2, pcm.data()};
+    if (!ExportWave(out, wavPath.c_str())) {
+        if (error) *error = "cannot write " + wavPath;
+        return false;
+    }
+    return true;
 }
 
 } // namespace farm::view

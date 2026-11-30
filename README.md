@@ -24,6 +24,27 @@ ctest --test-dir build --output-on-failure
 
 按键：P 暂停，S / L 存档 / 读档，R 重开，F1 调试面板。
 
+## 录屏：录制 → 渲染（桌面版）
+
+视频素材分两步得到：先**录输入**（正常玩，记下每一帧的指针和按键），再**离线渲染**（固定 1/60 秒步长逐帧重放，编码不会掉帧）。需要本机 ffmpeg 带 libx264 和 aac 编码器（`ffmpeg -encoders | grep -E "libx264|aac"`）。
+
+1. 录制：正常玩，关窗口（或 Esc）结束；也可以用 `--record-seconds 20` 定时结束。加 `--level L2` 直接从 L2 开局，不加则从开始页开始。
+
+```bash
+./build/app/farm2 --level L2 --record-input my_take.json
+```
+
+2. 渲染：输出 1080×1920、60 fps、H.264（CRF 18）+ AAC，音效和背景音乐按事件时间离线混入，静音开关的状态照录制时还原。
+
+```bash
+./build/app/farm2 --render my_take.json my_take.mp4
+```
+
+- 点击位置默认显示手指图标，不要就加 `--no-hand`；录制时按 F1 打开的调试面板会原样出现在视频里。
+- 录完结尾多渲染 0.5 秒（`--render-tail N` 改帧数）。
+- 录制时游戏按"每帧 1/60 秒"推进（与渲染同一套计算），机器卡顿时游戏会相应变慢，但录出的视频不受影响。录制和渲染结束时都会打印最终状态哈希，两者应一致。
+- 样例：`docs/video/sample_input.json`（脚本 `tools/make_sample_input.py` 生成，格式与录制文件相同）→ `docs/video/sample.mp4`。
+
 ## 网页版（WebAssembly）
 
 同一份代码用 Emscripten 编译成 WebAssembly（raylib PLATFORM_WEB，WebGL 2）。`core/` 与桌面版完全相同，网页相关的适配都在 `app/Platform.h`、`app/web/shell.html`：

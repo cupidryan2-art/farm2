@@ -403,8 +403,16 @@
 - core 新增通知 `PropUsed`、`TimerTick`（不改状态）；`view/AudioView` 订阅 EventBus + `UiBus`；暂停菜单"音乐 / 音效"开关存桌面偏好；水果上车节流。事件 → 音效对照表见 D44。
 - 测试：`tests/test_sound_events.cpp`（3 个）、ctest `sound_check_*`（3 个）；ctest 24/24；截图 `docs/images/phase45_f_pause.png`。
 
+- 用户试玩 F（2026-12-01）：整体没问题；×1/×2 切换音太刺耳 → 换成 switch_006 / 007、音量 0.4（`f46ad6d`）。
+
+### 第 5 步（D49）录屏管线 ✅（等用户看样例）
+- `--record-input PATH` 录输入（帧时钟），`--render IN OUT.mp4` 离线渲染（H.264 CRF 18 + AAC，声音离线混入），手指图标、F1 面板都进视频；README 有命令。
+- ctest `render_twice_identical`（25/25）；样例 `docs/video/sample.mp4`（脚本生成的输入 `docs/video/sample_input.json`）。
+- E（封面）按用户要求先跳过。
+
 ### 下一步
-- **等用户试玩 F**（音色、音量、节流）；E（D43 封面）等用户确认后再做。
+- **等用户看录屏样例**；之后按用户安排做第 6 步（视频素材与文档）或 E（D43 封面）。
+- （历史）等用户试玩 F（音色、音量、节流）；E（D43 封面）等用户确认后再做。
 - （历史）做 F（D44 音效），然后 E（D43 封面）。
 - （历史）**等用户看 A 的汇报后做 C（D41）**：C 时先请用户决定 D47（大车与配色段长）；C 完成后按 D46 重新标定 L2、L3 时限和 urgentPos，复查 L2 不单调、L3 求解器验证、车尾容量牌压车角（验收项）。
 - （历史）做 A（D39）：补给池；做完先按 D39 跑 urgentPos 五档失败率（口径 = `fast` 1 秒 + 时限），用数据定方向，再进 C。
