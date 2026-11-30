@@ -156,3 +156,53 @@ TEST_CASE("Lot exit routes (L1, L2): every car reaches the merge point without h
         CHECK(worstRoad >= 0.f);
     }
 }
+
+TEST_CASE("Speed button (D42): left of the stalls, clear of the road, parked cars, bay lines and every off-track route") {
+    Net n;
+    const Vec2f c = n.layout.speedButtonCenter;
+    const float size = n.layout.speedButtonSize;
+    const Obb button{c, {1, 0}, size, size};  // the round button's bounding square
+    // left of the stall row, on screen
+    CHECK(c.x + size * 0.5f < n.net.stallCenter(0).x);
+    CHECK(c.x - size * 0.5f >= 8.f);
+    // off the asphalt (circle edge)
+    const float road = projectOntoTrack(n.net.track(), c).distance - n.net.track().halfWidth() - size * 0.5f;
+    // the first bay's left line and every parked car (all 7 stalls, longest car)
+    const Vec2f u = n.net.stallHeading();
+    const Obb line{n.net.stallCenter(0) - Vec2f{n.layout.stallPitch * 0.5f, 0.f}, u, n.layout.stallLineLength,
+                   n.layout.stallLineWidth};
+    CHECK_FALSE(farm::test::overlap(button, line, 8.f));
+    for (int k = 0; k < n.layout.stallMax; ++k) CHECK_FALSE(farm::test::overlap(button, n.parked(k), 8.f));
+    // no route drives over it: stall routes in / out and the lot exits of every level (all sizes)
+    auto clearOf = [&](const Route& r, VehicleSize size_) {
+        for (float s = 0.f; s <= r.path.length(); s += 4.f) {
+            const Obb car{r.path.positionAt(s), r.headingAt(s), n.net.carLength(size_), n.net.carWidth(size_)};
+            if (farm::test::overlap(car, button, 4.f)) return false;
+        }
+        return true;
+    };
+    int routes = 0;
+    for (int i = 0; i < n.layout.stallMax; ++i)
+        for (VehicleSize sz : {VehicleSize::Small, VehicleSize::Medium, VehicleSize::Large}) {
+            CHECK(clearOf(n.net.divertToStall(i), sz));
+            CHECK(clearOf(n.net.stallToMerge(i), sz));
+            routes += 2;
+        }
+    std::string err;
+    auto colors = loadColorTable(kAssets + "/color_table.json", &err);
+    REQUIRE(colors.has_value());
+    for (const char* id : {"L1", "L2", "L3"}) {
+        auto level = loadLevelConfig(kAssets + "/levels/" + id + ".json", *colors, n.layout.rings.perRing, &err);
+        REQUIRE_MESSAGE(level.has_value(), err);
+        auto gen = levelParking(kAssets, *level, n.layout, colors->keys.size(), nullptr, &err);
+        REQUIRE_MESSAGE(gen.has_value(), err);
+        for (const auto& car : gen->lot.cars()) {
+            CAPTURE(id);
+            CAPTURE(car.id);
+            CHECK(clearOf(n.net.lotExit(car), car.size));
+            ++routes;
+        }
+    }
+    MESSAGE("speed button: road clearance " << road << ", " << routes << " routes clear");
+    CHECK(road >= 8.f);
+}

@@ -30,6 +30,7 @@ public:
     // Player preferences kept by the app (e.g. "prop_info_seen_ufo"); never part of a game state.
     virtual bool flag(const std::string& /*key*/) const { return false; }
     virtual void setFlag(const std::string& /*key*/) {}
+    virtual void clearFlag(const std::string& /*key*/) {}
 };
 
 } // namespace farm

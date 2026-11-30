@@ -39,6 +39,8 @@ struct LayoutConfig {
     float propsCenterY = 1854, propsPitch = 270;
     Vec2f propSize{190, 116};
     float propHitMargin = 0.1f;  // tap area beyond each side, as a fraction of the button size (D35)
+    Vec2f speedButtonCenter{166, 1104};  // D42: the x1/x2 button, left of the stalls (round)
+    float speedButtonSize = 84;
 
     float halfCell() const { return parkingCell * 0.5f; }
     // The single on-screen car width (all sizes, all areas): see layout.json "trackCar".

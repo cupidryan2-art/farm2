@@ -7,32 +7,32 @@
   },
   {
    "target": 19,
-   "tick": 451,
+   "tick": 332,
    "type": "TapLotCar"
   },
   {
    "target": 5,
-   "tick": 909,
+   "tick": 670,
    "type": "TapLotCar"
   },
   {
    "target": 20,
-   "tick": 1264,
+   "tick": 938,
    "type": "TapLotCar"
   },
   {
    "target": 12,
-   "tick": 1599,
+   "tick": 1191,
    "type": "TapLotCar"
   },
   {
    "target": 16,
-   "tick": 2037,
+   "tick": 1514,
    "type": "TapLotCar"
   },
   {
    "target": 9,
-   "tick": 2529,
+   "tick": 1878,
    "type": "TapLotCar"
   }
  ],

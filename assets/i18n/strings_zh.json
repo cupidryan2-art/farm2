@@ -9,6 +9,8 @@
   ],
   "select_level": "选择关卡",
   "slots_full": "车位已满",
+  "speed_x1": "×1",
+  "speed_x2": "×2",
   "blocked": "前方有车挡住了",
   "no_target": "当前内圈没有这种颜色",
   "slot_almost_full": "只剩一个车位了",

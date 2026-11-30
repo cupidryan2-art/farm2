@@ -22,6 +22,36 @@ Rectangle HudView::pauseRect() const {
     return {24, y, h, h};  // (D37 #7) as tall as the pill and the hearts, 24 px from the edge
 }
 
+Rectangle HudView::speedRect() const {
+    const Vec2f c = c_.layout().speedButtonCenter;
+    const float n = c_.layout().speedButtonSize;
+    return {c.x - n / 2, c.y - n / 2, n, n};
+}
+
+Rectangle HudView::speedHitRect() const {
+    const Rectangle r = speedRect();
+    const float m = r.width * c_.layout().propHitMargin;
+    return {r.x - m, r.y - m, r.width + 2.f * m, r.height + 2.f * m};
+}
+
+void HudView::drawSpeedButton(int speed, bool pressed, bool live) {
+    // round pill like the pause button (shadow, plinth, face that sinks when pressed); x2 lights
+    // up warm yellow (the reference's badge), x1 is the plain cream face
+    const Rectangle r = speedRect();
+    const bool fast = speed == 2;
+    const float press = pressOf(kKeySpeed, pressed);
+    uiAlpha() = live ? 1.f : 0.55f;
+    skin_.pill({r.x + 2, r.y + 10, r.width - 4, r.height}, {40, 24, 10, 60});
+    skin_.pill({r.x, r.y + 7, r.width, r.height}, fast ? Color{196, 120, 10, 255} : Color{150, 70, 14, 255});
+    const Rectangle face{r.x, r.y + 7.f * std::clamp(press, -0.6f, 1.f), r.width, r.height};
+    skin_.pill(face, fast ? Color{255, 206, 64, 255} : WHITE);
+    const std::string label = c_.str(fast ? "speed_x2" : "speed_x1");
+    const Vector2 c{face.x + face.width / 2, face.y + face.height / 2 - 2.f};
+    if (fast) drawTextOutlined(c_.zh(), label.c_str(), c, 44, 1, WHITE, kOutline, 3.f, false);
+    else drawTextCentered(c_.zh(), label.c_str(), c, 44, 1, kInk);
+    uiAlpha() = 1.f;
+}
+
 void HudView::drawTopBar(bool pausePressed) {
     const float y = c_.layout().topBarY, h = c_.layout().topBarH;
     // level pill: "LEVEL 1" (stylized) + level name

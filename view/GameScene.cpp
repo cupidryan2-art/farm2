@@ -29,6 +29,9 @@ struct GameScene::Impl {
     std::unique_ptr<FxView> fx;
     std::unique_ptr<HudView> hud;
     double accumulator = 0.0;
+    int speed = 1;              // D42: logic ticks per 1/60 s of wall time in update()
+    bool pressedSpeed = false;
+    std::function<void()> beforeTick;
     SceneRequest request = SceneRequest::None;
     int select = -1;        // prop waiting for its target (PropType index), -1 none
     int pressedPanel = -1, pressedProp = -1, pressedOverlay = -1;
@@ -158,7 +161,16 @@ struct GameScene::Impl {
 
     Impl(ResourceManager& r, IGameHost& h) : res(r), host(h) {}
 
+    void setSpeed(int s) {
+        speed = s == 2 ? 2 : 1;
+        if (speed == 2) host.setFlag(kSpeedPref);
+        else host.clearFlag(kSpeedPref);
+    }
+    static constexpr const char* kSpeedPref = "pref_speed_x2";
+    bool speedLive() const { return hud->resultButtons().empty(); }
+
     void tick() {
+        if (beforeTick) beforeTick();
         vehicles->capturePrevious();
         ctl->stepOnce();  // rules first; the bus notifies the views afterwards
         for (const RefillPlan& p : ctl->rules().drainRefills()) board->onRefill(p);
@@ -305,6 +317,7 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
     }
     d.hud->setLevels(std::move(levels));
     d.heartsShown = d.model.hearts;
+    d.speed = host.flag(Impl::kSpeedPref) ? 2 : 1;  // D42: the player's last choice
     if (levelId == "L1") d.tutorial = 0;
     return s;
 }
@@ -314,14 +327,15 @@ void GameScene::update(double frameSeconds) {
     constexpr double kTick = 1.0 / kTicksPerSecond;
     d.uiClock += frameSeconds;
     if (d.overlay != Overlay::None) return;  // paused: the logic clock (and every game animation) stops
-    d.accumulator += frameSeconds;
+    d.accumulator += frameSeconds * d.speed;  // D42: x2 = two logic ticks per 1/60 s
+    const int maxSteps = 8 * d.speed;          // no spiral of death
     int steps = 0;
-    while (d.accumulator >= kTick && steps < 8) {  // at most 8 ticks per frame (no spiral of death)
+    while (d.accumulator >= kTick && steps < maxSteps) {
         d.accumulator -= kTick;
-        tick();
+        d.tick();  // the UI clock already advanced by frameSeconds (wall time)
         ++steps;
     }
-    if (steps == 8) d.accumulator = 0.0;
+    if (steps == maxSteps) d.accumulator = 0.0;
     setAlpha(static_cast<float>(d.accumulator / kTick));
 }
 
@@ -329,6 +343,9 @@ void GameScene::tick() {
     d_->uiClock += 1.0 / kTicksPerSecond;
     if (d_->overlay == Overlay::None) d_->tick();
 }
+void GameScene::setSpeed(int speed) { d_->setSpeed(speed); }
+int GameScene::speed() const { return d_->speed; }
+void GameScene::onBeforeTick(std::function<void()> f) { d_->beforeTick = std::move(f); }
 void GameScene::onEvent(std::function<void(const GameEvent&)> f) { d_->ctl->bus().subscribe(std::move(f)); }
 
 void GameScene::submit(const Command& c) { d_->ctl->replay(c); }
@@ -388,6 +405,7 @@ void GameScene::draw() {
     d.fx->drawToasts();
     d.hud->drawTopBar(d.pressedPause);
     d.hud->drawProps(d.propStates(), d.pressedProp);
+    d.hud->drawSpeedButton(d.speed, d.pressedSpeed, d.speedLive());
     d.hud->drawResult(d.pressedPanel);
     if (const double k = (d.uiClock - d.closingAt) / HudView::kCloseSeconds; k >= 0.0 && k < 1.0)
         d.hud->drawOverlay(d.closingOverlay, 1.f, -1, static_cast<float>(std::max(k, 1e-3)));
@@ -407,6 +425,7 @@ void GameScene::tap(Vec2f p) {
     for (const PanelButton& b : buttons)
         if (CheckCollisionPointRec(rv(p), b.rect)) return d.onButton(b);
     if (!buttons.empty()) return;  // the panel is modal
+    if (CheckCollisionPointRec(rv(p), d.hud->speedHitRect())) return d.setSpeed(3 - d.speed);  // D42, keeps a prop target choice
     for (int i = 0; i < 3; ++i)
         if (CheckCollisionPointRec(rv(p), d.hud->propHitRect(i))) return d.onPropTap(i);
     if (d.select >= 0) {  // choosing the prop's target: a valid car uses it, anything else cancels
@@ -454,6 +473,16 @@ void GameScene::pointer(Vec2f p, bool down) {
     }
     if (pressed && d.canPause() && CheckCollisionPointRec(rv(p), d.hud->pauseRect())) {
         d.pressedPause = true;
+        return;
+    }
+    if (pressed && d.speedLive() && CheckCollisionPointRec(rv(p), d.hud->speedHitRect())) {
+        d.pressedSpeed = true;
+        return;
+    }
+    if (released && d.pressedSpeed) {
+        d.pressedSpeed = false;
+        d.hud->noteRelease(HudView::kKeySpeed);
+        if (d.speedLive() && CheckCollisionPointRec(rv(p), d.hud->speedHitRect())) d.setSpeed(3 - d.speed);
         return;
     }
     if (released && d.pressedPause) {
@@ -522,7 +551,7 @@ nlohmann::json GameScene::saveState() const {
     const Impl& d = *d_;
     return {{"format", "farm2-save"},       {"version", 1},
             {"level", d.world.level.id},   {"snapshot", d.ctl->save()},
-            {"recording", replayToJson(d.ctl->recording())}};
+            {"recording", replayToJson(d.ctl->recording())}, {"speed", d.speed}};
 }
 
 bool GameScene::loadState(const nlohmann::json& j, std::string* error) {
@@ -538,6 +567,7 @@ bool GameScene::loadState(const nlohmann::json& j, std::string* error) {
     if (!rec) return fail("recording: " + err);
     if (!j.contains("snapshot") || !d.ctl->load(j["snapshot"], &err)) return fail("snapshot: " + err);
     d.ctl->setRecording(std::move(*rec));
+    if (j.contains("speed")) d.setSpeed(j.value("speed", 1));  // D42 (older saves keep the current speed)
     // views: drop every running animation; cars snap to the loaded poses
     d.fx.reset();
     d.vehicles = std::make_unique<VehicleView>(*d.ctx);

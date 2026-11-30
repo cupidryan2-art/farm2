@@ -7,137 +7,137 @@
   },
   {
    "target": 16,
-   "tick": 462,
+   "tick": 340,
    "type": "TapLotCar"
   },
   {
    "target": 8,
-   "tick": 977,
+   "tick": 721,
    "type": "TapLotCar"
   },
   {
    "target": 11,
-   "tick": 1457,
+   "tick": 1075,
    "type": "TapLotCar"
   },
   {
    "target": 2,
-   "tick": 1913,
+   "tick": 1412,
    "type": "TapLotCar"
   },
   {
    "target": 8,
-   "tick": 2342,
+   "tick": 1735,
    "type": "TapStallCar"
   },
   {
    "target": 20,
-   "tick": 2684,
+   "tick": 1998,
    "type": "TapLotCar"
   },
   {
    "target": 9,
-   "tick": 3129,
+   "tick": 2327,
    "type": "TapLotCar"
   },
   {
    "target": 22,
-   "tick": 3558,
+   "tick": 2650,
    "type": "TapLotCar"
   },
   {
    "target": 0,
-   "tick": 4012,
+   "tick": 2991,
    "type": "TapLotCar"
   },
   {
    "target": 3,
-   "tick": 4323,
+   "tick": 3225,
    "type": "TapLotCar"
   },
   {
    "target": 1,
-   "tick": 4630,
+   "tick": 3455,
    "type": "TapLotCar"
   },
   {
    "target": 4,
-   "tick": 4956,
+   "tick": 3699,
    "type": "TapLotCar"
   },
   {
    "target": 13,
-   "tick": 5238,
+   "tick": 3912,
    "type": "TapLotCar"
   },
   {
    "target": 17,
-   "tick": 5707,
+   "tick": 4265,
    "type": "TapLotCar"
   },
   {
    "target": 18,
-   "tick": 6004,
+   "tick": 4487,
    "type": "TapLotCar"
   },
   {
    "target": 21,
-   "tick": 6344,
+   "tick": 4743,
    "type": "TapLotCar"
   },
   {
    "target": 14,
-   "tick": 6660,
+   "tick": 4981,
    "type": "TapLotCar"
   },
   {
    "target": 19,
-   "tick": 7153,
+   "tick": 5352,
    "type": "TapLotCar"
   },
   {
    "target": 5,
-   "tick": 7489,
+   "tick": 5605,
    "type": "TapLotCar"
   },
   {
    "target": 7,
-   "tick": 7844,
+   "tick": 5873,
    "type": "TapLotCar"
   },
   {
    "target": 15,
-   "tick": 8229,
+   "tick": 6163,
    "type": "TapLotCar"
   },
   {
    "target": 6,
-   "tick": 8498,
+   "tick": 6366,
    "type": "TapLotCar"
   },
   {
    "target": 11,
-   "tick": 8800,
+   "tick": 6593,
    "type": "TapStallCar"
   },
   {
    "target": 12,
-   "tick": 9156,
+   "tick": 6865,
    "type": "TapStallCar"
   },
   {
    "target": 16,
-   "tick": 9477,
+   "tick": 7112,
    "type": "TapStallCar"
   },
   {
    "target": 20,
-   "tick": 9810,
+   "tick": 7368,
    "type": "TapStallCar"
   },
   {
    "target": 10,
-   "tick": 10152,
+   "tick": 7631,
    "type": "TapLotCar"
   }
  ],

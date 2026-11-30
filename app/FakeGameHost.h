@@ -4,8 +4,12 @@
 // controller as a command for the next logic tick, so the rules never wait for the dialog.
 // One host lives for the whole run: the prop stock (0 at the start, +1 per watched ad, D31) and
 // the preference flags are kept across levels, like a player account.
+// Desktop preferences (D42): flags named "pref_*" (the x1 / x2 speed) are also kept in a small
+// file between runs when a path is set (interactive desktop only: offline runs stay
+// deterministic, and the web build is no longer maintained, D45).
 #include <array>
 #include <cstdio>
+#include <fstream>
 #include <set>
 #include <string>
 
@@ -46,9 +50,27 @@ public:
     void onOutcome(Outcome o) override { std::printf("outcome: %s\n", o == Outcome::Win ? "win" : "fail"); }
     void track(const std::string&, const std::map<std::string, std::string>&) override {}
     bool flag(const std::string& key) const override { return flags_.count(key) > 0; }
-    void setFlag(const std::string& key) override { flags_.insert(key); }
+    void setFlag(const std::string& key) override {
+        if (flags_.insert(key).second) savePrefs();
+    }
+    void clearFlag(const std::string& key) override {
+        if (flags_.erase(key) > 0) savePrefs();
+    }
+    // One "pref_*" flag per line.
+    void usePrefsFile(const std::string& path) {
+        prefsPath_ = path;
+        std::ifstream in(path);
+        for (std::string line; std::getline(in, line);)
+            if (line.rfind("pref_", 0) == 0) flags_.insert(line);
+    }
 
 private:
+    void savePrefs() const {
+        if (prefsPath_.empty()) return;
+        std::ofstream out(prefsPath_);
+        for (const auto& f : flags_)
+            if (f.rfind("pref_", 0) == 0) out << f << "\n";
+    }
     void ask(Ad kind, std::function<void(bool)> done) {
         if (autoGrant_) return done(true);
         kind_ = kind;
@@ -56,6 +78,7 @@ private:
     }
     std::array<int, kPropTypeCount> stock_{0, 0, 0};  // D31: earned by ads, kept across levels
     std::set<std::string> flags_;
+    std::string prefsPath_;
     PropType propAsked_ = PropType::Ufo;
     std::function<void(bool)> pending_;
     bool autoGrant_ = false;

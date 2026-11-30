@@ -7,62 +7,62 @@
   },
   {
    "target": 10,
-   "tick": 298,
+   "tick": 223,
    "type": "TapLotCar"
   },
   {
    "target": 13,
-   "tick": 719,
+   "tick": 532,
    "type": "TapLotCar"
   },
   {
    "target": 15,
-   "tick": 1142,
+   "tick": 844,
    "type": "TapLotCar"
   },
   {
    "target": 11,
-   "tick": 1536,
+   "tick": 1134,
    "type": "TapLotCar"
   },
   {
    "target": 21,
-   "tick": 1877,
+   "tick": 1390,
    "type": "TapLotCar"
   },
   {
    "target": 10,
-   "tick": 2237,
+   "tick": 1660,
    "type": "TapStallCar"
   },
   {
    "target": 8,
-   "tick": 2560,
+   "tick": 1909,
    "type": "TapLotCar"
   },
   {
    "target": 12,
-   "tick": 2988,
+   "tick": 2224,
    "type": "TapLotCar"
   },
   {
    "target": 3,
-   "tick": 3461,
+   "tick": 2574,
    "type": "TapLotCar"
   },
   {
    "target": 13,
-   "tick": 3890,
+   "tick": 2897,
    "type": "TapStallCar"
   },
   {
    "target": 14,
-   "tick": 4220,
+   "tick": 3152,
    "type": "TapLotCar"
   },
   {
    "target": 9,
-   "tick": 4633,
+   "tick": 3457,
    "type": "TapLotCar"
   }
  ],

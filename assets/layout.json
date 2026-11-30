@@ -67,11 +67,11 @@
     "hitMargin": 0.1
   },
   "stalls": {
-    "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). Stall i is centred at (firstX + i*pitch, rowY), between the two corridors. Each stall is marked by two faint ground-colored lines; a parked car stands between them. Cars drive in nose first from the lane with a tight turn (turnRadius) and reverse out; headingDeg -98 = nose up, tilted 8 deg toward the left leg (D17: was 20 deg; the row moved down 3 px to keep the road clearance). count = default quota, max = after expansion.",
+    "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). Stall i is centred at (firstX + i*pitch, rowY), between the two corridors. Each stall is marked by two faint ground-colored lines; a parked car stands between them. Cars drive in nose first from the lane with a tight turn (turnRadius) and reverse out; headingDeg -98 = nose up, tilted 8 deg toward the left leg (D17: was 20 deg; the row moved down 3 px to keep the road clearance). D42 (layout exception of D41): pitch 105 -> 100 and firstX 199 -> 275, so the x1/x2 button (speedButton) fits left of the row. count = default quota, max = after expansion.",
     "count": 5,
     "max": 7,
     "rowY": 1045,
-    "pitch": 105,
+    "pitch": 100,
     "headingDeg": -98,
     "line": {
       "length": 190,
@@ -83,8 +83,16 @@
         132
       ]
     },
-    "firstX": 199,
+    "firstX": 275,
     "turnRadius": 27
+  },
+  "speedButton": {
+    "comment": "D42: the x1/x2 speed button on the plaza, left of the waiting stalls (round, like the reference). tests/test_routes.cpp 'Speed button (D42)' keeps it clear of the road, the stalls and every off-track route.",
+    "center": [
+      166,
+      1104
+    ],
+    "size": 84
   },
   "routes": {
     "comment": "Junctions and one-way off-track routes (logical px). mergeX/divergeX: where cars join the left leg / leave the right leg (on screen, ~15% / ~85% of the width). Cars come up the left corridor, turn onto the left leg's line (behind the merge point) and are on the centerline runIn px after the merge point; cars for the stalls leave runIn px before the diverge point, follow the right leg to the right corridor and go down to the lane. laneY: one-way (leftward) lane between stalls and lot. lotEdgeLeftX/RightX: off-screen edge lanes for cars leaving the lot sideways: a car only turns once its tail has cleared the lot, so it briefly leaves the screen (like the legs do). lotTurnRadius: tight turn from the lot onto the lane (keeps long cars clear of the stalls). trackExtension: straight extension of the right leg so leaving cars get fully off screen. mergeZone: radius around the merge/diverge points where a route may overlap the road.",

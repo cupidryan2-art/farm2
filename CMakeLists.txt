@@ -72,6 +72,17 @@ if(FARM2_BUILD_TESTS)
     # level changes), rendering every frame; the 15-minute run is `farm2 --monkey 900`.
     add_test(NAME monkey_soak_2min COMMAND farm2 --monkey 120)
     set_tests_properties(monkey_soak_2min PROPERTIES PASS_REGULAR_EXPRESSION "no crash, no lock-up")
+    # D42 x2: the same soak through the real-time path at two logic ticks per frame (and the
+    # x1 / x2 button tapped now and then)
+    add_test(NAME monkey_soak_x2_2min COMMAND farm2 --monkey 120 --speed 2)
+    set_tests_properties(monkey_soak_x2_2min PROPERTIES PASS_REGULAR_EXPRESSION "no crash, no lock-up")
+    # D42: the rules never see the speed: a replay played through update() at x1 and at x2 has
+    # the same state hash at every tick both reach and the same outcome tick
+    foreach(lv L1 L2 L3)
+      add_test(NAME speed_x1_x2_identical_${lv}
+               COMMAND farm2 --level ${lv} --replay ${CMAKE_SOURCE_DIR}/tests/data/${lv}_solution.json --speed-check)
+      set_tests_properties(speed_x1_x2_identical_${lv} PROPERTIES PASS_REGULAR_EXPRESSION "x1 and x2 identical")
+    endforeach()
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json

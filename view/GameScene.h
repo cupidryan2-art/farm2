@@ -6,8 +6,14 @@
 // EventBus), so the frame can interpolate between the last two ticks. The rules never see
 // the view: events only start animations, and every animation is a function of renderTick.
 //
-//   real time : update(frameSeconds)  -> as many 1/60 s ticks as have elapsed (max 8)
+//   real time : update(frameSeconds)  -> as many 1/60 s ticks as have elapsed x speed (max 8 x speed)
 //   offline   : tick()                -> exactly one tick (replays, screenshots, recording)
+//
+// Speed (D42): x1 / x2 is a view setting. At x2 update() runs two logic ticks per 1/60 s of
+// wall time; the rules never see the speed (same ticks, same commands, same result), so every
+// game animation, being a function of renderTick, also plays twice as fast. Menus, popups and
+// button springs run on the wall clock (uiClock) at any speed. The choice is a host preference
+// ("pref_speed_x2") and part of a save.
 //
 // Pause (Phase 3): while a menu is open (pause / level select) the logic clock stops; update()
 // and tick() only advance the UI clock that animates the menu. Every game animation is a
@@ -30,6 +36,11 @@ public:
 
     void update(double frameSeconds);
     void tick();
+    // D42: 1 or 2 logic ticks per 1/60 s in update(); also stored as the host preference.
+    void setSpeed(int speed);
+    int speed() const;
+    // Tests (x1 / x2 consistency): called right before every logic tick, whatever drives it.
+    void onBeforeTick(std::function<void()> f);
     // Debugging aid: called for every rule event after each tick.
     void onEvent(std::function<void(const GameEvent&)> f);
     // Offline playback: queue a recorded command (applied at the start of tick max(c.tick, now)).

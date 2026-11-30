@@ -20,6 +20,10 @@
 //   --ad-preview slot|revive|prop  draw the simulated ad dialog over every offline frame (screenshots)
 //   --prop-info TICK:N  open the explanation panel of prop N (0 ufo, 1 claw, 2 shuffle) (screenshots)
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
+//   --speed 1|2     D42 x1 / x2: the monkey drives the game through update() at this speed (two
+//                   logic ticks per frame at x2); other offline runs only show the button state
+//   --speed-check   with --replay: play it through update() at x1 and at x2 and compare the state
+//                   hash at every tick both reach (the rules never see the speed)
 //   --monkey SECONDS    soak test: SECONDS of game time (60 ticks each, one rendered frame per
 //                       tick) of random play through the click path: cars, "+", props with targets,
 //                       revive / retry / next level, pause, save + load. Levels cycle L1 -> L2 -> L3.
@@ -102,6 +106,8 @@ struct Args {
     std::vector<std::pair<long long, std::string>> saveStates;  // --save-state TICK:path
     std::string loadState;
     long long monkey = 0;  // --monkey SECONDS
+    int speed = 1;         // --speed 1|2 (D42)
+    bool speedCheck = false;
     TickSpec recordUntil{true, 120};
     float recordScale = 1.f;
 };
@@ -161,6 +167,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--record") a.recordDir = next();
         else if (k == "--load-state") a.loadState = next();
         else if (k == "--monkey") a.monkey = std::atoll(next().c_str());
+        else if (k == "--speed") a.speed = std::atoi(next().c_str()) == 2 ? 2 : 1;
+        else if (k == "--speed-check") a.speedCheck = true;
         else if (k == "--save-state") {
             const std::string v = next();
             const auto colon = v.find(':');
@@ -451,13 +459,83 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
     return 0;
 }
 
+
+// D42 x1 / x2 consistency: the same replay played through update() (the real-time path) at x1
+// (one tick per 1/60 s frame) and at x2 (two ticks per frame). Commands are fed right before the
+// tick they were recorded for, whatever drives the ticks. The state hash must be the same at
+// every tick both runs reach (x2 frames end on even ticks), and the outcome at the same tick.
+int runSpeedCheck(const Args& a, ResourceManager& res, IGameHost& host) {
+    std::vector<Command> commands;
+    {
+        const nlohmann::json j = readJsonFile(a.replay);
+        std::string err = "invalid json";
+        auto rep = j.is_object() ? replayFromJson(j, &err) : std::nullopt;
+        if (!rep) {
+            std::fprintf(stderr, "--speed-check needs --replay: %s\n", err.c_str());
+            return 1;
+        }
+        commands = rep->commands;
+    }
+    struct Run {
+        std::vector<uint64_t> hash;  // hash[t] = state after t ticks
+        long long outcomeTick = -1;
+        Outcome outcome = Outcome::Playing;
+    };
+    auto play = [&](int speed, long long untilTick, Run& run) {
+        std::string err;
+        auto sc = GameScene::create(res, a.level, host, &err);
+        if (!sc) {
+            std::fprintf(stderr, "cannot start %s: %s\n", a.level.c_str(), err.c_str());
+            return false;
+        }
+        sc->setSpeed(speed);
+        size_t next = 0;
+        GameScene& scene = *sc;
+        scene.onBeforeTick([&] {  // every tick, at both speeds: the outcome tick is exact
+            if (run.outcomeTick < 0 && scene.model().outcome != Outcome::Playing) {
+                run.outcomeTick = scene.model().tick;
+                run.outcome = scene.model().outcome;
+            }
+            while (next < commands.size() && commands[next].tick <= scene.model().tick) scene.submit(commands[next++]);
+        });
+        run.hash.assign(1, stateHash(scene.model()));
+        for (long long frame = 0; frame < 200000; ++frame) {
+            scene.update(1.0 / kTicksPerSecond);
+            const long long t = scene.model().tick;
+            if (static_cast<long long>(run.hash.size()) <= t) run.hash.resize(static_cast<size_t>(t) + 1, 0);
+            run.hash[static_cast<size_t>(t)] = stateHash(scene.model());
+            if (untilTick >= 0 ? t >= untilTick : (run.outcomeTick >= 0 && t >= run.outcomeTick + 120)) break;
+        }
+        return true;
+    };
+    Run x1, x2;
+    if (!play(1, -1, x1) || x1.outcomeTick < 0 || !play(2, static_cast<long long>(x1.hash.size()) - 1, x2)) {
+        std::fprintf(stderr, "speed check: the x1 run did not finish\n");
+        return 1;
+    }
+    long long compared = 0, mismatch = -1;
+    for (size_t t = 0; t < x2.hash.size() && t < x1.hash.size(); ++t) {
+        if (x2.hash[t] == 0 && t > 0) continue;  // inside an x2 frame: not observed
+        ++compared;
+        if (x2.hash[t] != x1.hash[t] && mismatch < 0) mismatch = static_cast<long long>(t);
+    }
+    const char* name = x1.outcome == Outcome::Win ? "WIN" : "FAIL";
+    if (mismatch >= 0 || x1.outcomeTick != x2.outcomeTick || x1.outcome != x2.outcome) {
+        std::fprintf(stderr, "speed check %s: x1 and x2 DIFFER (first at tick %lld; outcome x1 tick %lld, x2 tick %lld)\n",
+                     a.level.c_str(), mismatch, x1.outcomeTick, x2.outcomeTick);
+        return 1;
+    }
+    std::printf("speed check %s: x1 and x2 identical at %lld ticks (x1 %zu frames, x2 %zu frames), outcome %s at tick %lld\n",
+                a.level.c_str(), compared, x1.hash.size() - 1, (x2.hash.size() - 1) / 2, name, x1.outcomeTick);
+    return 0;
+}
 } // namespace
 
 int main(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) return 2;
     const bool offline = !args.shots.empty() || args.bench > 0 || !args.recordDir.empty() || !args.saveStates.empty() ||
-                         !args.expect.empty() || args.monkey > 0;
+                         !args.expect.empty() || args.monkey > 0 || args.speedCheck;
     nlohmann::json startState;
     if (!args.loadState.empty()) {  // the level comes from the save
         startState = readJsonFile(args.loadState);
@@ -502,6 +580,11 @@ int main(int argc, char** argv) {
     // one host for the whole run: the player's prop stock and preferences survive level changes
     auto host = std::make_unique<app::FakeGameHost>();
     host->setAutoGrant(offline);
+    if (!offline && !app::isWeb()) {  // D42: desktop preferences (x1 / x2) between runs
+        const std::string dir = args.assets + "/../saves";
+        if (!DirectoryExists(dir.c_str())) MakeDirectory(dir.c_str());
+        host->usePrefsFile(dir + "/prefs.txt");
+    }
     std::unique_ptr<GameScene> scene;
     const nlohmann::json strings = [&] {
         std::ifstream in(res.path("i18n/strings_zh.json"));
@@ -568,7 +651,12 @@ int main(int argc, char** argv) {
     if (args.monkey > 0) {
         // soak test (Phase 3 acceptance "15 minutes without a crash or a lock-up")
         Rng rng(0x5EEDull);
-        const long long total = args.monkey * kTicksPerSecond;
+        // one iteration = one rendered frame through update() (the real-time path): one logic
+        // tick at x1, two at x2 (D42); the game time stays `monkey` seconds
+        const int spd = args.speed;
+        scene->setSpeed(spd);
+        const long long total = args.monkey * kTicksPerSecond / spd;
+        int speedTaps = 0;
         int games = 0, wins = 0, fails = 0, revives = 0, props = 0, saves = 0, pauses = 0;
         double worstMs = 0;
         std::vector<std::pair<VehicleState, float>> last;
@@ -617,8 +705,11 @@ int main(int argc, char** argv) {
                         if (v.state == VehicleState::InParking || v.state == VehicleState::Parked) cand.push_back(v.id);
                     if (!cand.empty()) scene->tapVehicleOnScreen(cand[rng.below(static_cast<uint32_t>(cand.size()))]);
                     ++props;
-                } else if (r < 87) {
+                } else if (r < 85) {
                     scene->tap({607, 667});  // "+" (auto-granted offline)
+                } else if (r < 87) {  // D42: the x1 / x2 button, then back to the run's speed a moment later
+                    scene->tap({166, 1104});  // layout speedButton
+                    ++speedTaps;
                 } else if (r < 92) {
                     scene->setPaused(true);
                     pauseLeft = 30 + rng.below(60);
@@ -632,8 +723,8 @@ int main(int argc, char** argv) {
                     last.clear();
                 }
             }
-            scene->tick();
-            scene->setAlpha(1.f);
+            if (t % 600 == 599 && scene->speed() != spd) scene->setSpeed(spd);  // back to the run's speed
+            scene->update(1.0 / kTicksPerSecond);
             renderFrame(viewport, *scene);
             worstMs = std::max(worstMs, (GetTime() - t0) * 1000.0);
             // lock-up: a car in a moving state whose route position has not changed for 20 s
@@ -646,7 +737,7 @@ int main(int argc, char** argv) {
                     const bool same = last[i].first == v.state && last[i].second == v.s;
                     still[i] = v.moving() && same ? still[i] + 1 : 0;
                     last[i] = {v.state, v.s};
-                    if (still[i] > 20 * kTicksPerSecond) {
+                    if (still[i] * scene->speed() > 20 * kTicksPerSecond) {
                         std::fprintf(stderr, "LOCK-UP: %s tick %lld car %zu (%s) has not moved for 20 s\n", scene->levelId().c_str(),
                                      static_cast<long long>(mm.tick), i, nameOf(v.state));
                         rc = 1;
@@ -654,14 +745,18 @@ int main(int argc, char** argv) {
                 }
             }
             if (rc != 0) break;
-            if (t % (60 * kTicksPerSecond) == 0)
-                std::printf("monkey %lld s: %s tick %lld, games %d\n", t / kTicksPerSecond, scene->levelId().c_str(),
+            if (t % (60 * kTicksPerSecond / spd) == 0)
+                std::printf("monkey %lld s: %s tick %lld, games %d\n", t * spd / kTicksPerSecond, scene->levelId().c_str(),
                             static_cast<long long>(scene->model().tick), games);
         }
-        std::printf("monkey: %lld s of play, %d games finished (%d wins, %d fails), %d revives, %d prop taps, %d pauses, %d saves; "
-                    "worst frame %.1f ms; %s\n",
-                    args.monkey, games, wins, fails, revives, props, pauses, saves, worstMs, rc == 0 ? "no crash, no lock-up" : "FAILED");
+        std::printf("monkey (x%d): %lld s of play, %d games finished (%d wins, %d fails), %d revives, %d prop taps, %d pauses, %d saves, "
+                    "%d speed taps; worst frame %.1f ms; %s\n",
+                    spd, args.monkey, games, wins, fails, revives, props, pauses, saves, speedTaps, worstMs,
+                    rc == 0 ? "no crash, no lock-up" : "FAILED");
+    } else if (args.speedCheck) {
+        rc = runSpeedCheck(args, res, *host);
     } else if (offline) {
+        if (args.speed == 2) scene->setSpeed(2);  // shows the x2 button (screenshots); ticks stay one per frame
         rc = runOffline(args, viewport, *scene, saver, res, strings);
     } else {
         // one frame of the interactive game (a plain loop on desktop; the browser calls it per

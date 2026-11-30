@@ -43,7 +43,7 @@ public:
     void setUiTime(double t) { uiTime_ = t; }
     // A button was released: it springs back (keys: kKeyResult + i, kKeyOverlay + i, kKeyProp + i, kKeyPause).
     void noteRelease(int key);
-    static constexpr int kKeyResult = 100, kKeyOverlay = 200, kKeyProp = 300, kKeyPause = 400;
+    static constexpr int kKeyResult = 100, kKeyOverlay = 200, kKeyProp = 300, kKeyPause = 400, kKeySpeed = 500;
     static constexpr double kCloseSeconds = 0.18;  // popups shrink and fade out
     // The result panel goes away (revive, "use props"): it shrinks and fades out.
     void beginResultClose();
@@ -57,6 +57,11 @@ public:
     void drawHeartPops();     // above the cars
     Vec2f shake() const;      // screen shake offset after a lost heart (view only)
     Rectangle pauseRect() const;
+    // D42: the x1 / x2 button left of the waiting stalls (layout speedButton); the tap area is
+    // grown like the prop buttons' (props.hitMargin). live = false while a result panel is up.
+    Rectangle speedRect() const;
+    Rectangle speedHitRect() const;
+    void drawSpeedButton(int speed, bool pressed, bool live);
     void setLevels(std::vector<LevelEntry> levels) { levels_ = std::move(levels); }
     void setPropInfo(int which) { propInfo_ = which; }
     int propInfo() const { return propInfo_; }
