@@ -314,6 +314,15 @@
 - B 道具改为看广告获取（D31）`a52cd1f`；C7 13 张图标（D32）`2f63e57`；C8 界面皮肤（D33）`9d4611f`、`b2f58c7`、`0744290`（逐张透明度检查 + 清除 alpha 薄雾）。
 - D 网页版（D34）：本地构建、内置浏览器验证完成，**等用户在电脑和手机上本地试玩**；确认后补 README 的 itch.io 上传步骤。
 
+### 2026-11-30 下午
+- D 网页版（D34）✅：用户 iPhone 真机测试通过（HiDPI 和可见区域修复后）；README 已写 itch.io 上传步骤（`tools/build_web.sh zip`）`6f4ee25`。
+- D35 道具栏放大 + 判定区外扩 ✅ `767cf78`（真机试玩发现）。
+- 第 3 步（去"半成品感"）进行中：
+  - D36 开始界面、关卡过渡、顶栏去中英混搭 ✅ `7d97da6`；
+  - 质量审查：`ref/` 没有视频，对照 `ref/layout_reference_ring.png`，最显廉价的 10 处已列给用户，**等用户确认**后再改；
+  - 站酷快乐体：本机没有，需从 Google Fonts 仓库下载 `ZCOOLKuaiLe-Regular.ttf`（1.5 MB）和 `OFL.txt`（4.4 KB），**等用户同意下载**；之后用 `tools/subset_font.py --src` 子集化（标题、按钮、提示、数字统一）。
+  - 统一圆角 / 描边 / 投影：面板和按钮已由 D33 皮肤统一；提示条、toast、顶栏、停车场框在审查清单里。
+
 ### D. 网页版（A、B、C 之后）
 10. Emscripten 编译成 WebAssembly（raylib PLATFORM_WEB）：core 不改，只在 app/view 适配；鼠标 + 触屏，竖屏自适应窗口；音频首次点击后启动；存读档用浏览器本地存储；输出到 `web/`，可直接上传 itch.io HTML5 项目；README 写构建命令和上传步骤。**需要安装 emsdk 时，先告诉用户命令和用途，确认后再装。**
 
