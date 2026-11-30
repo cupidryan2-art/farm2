@@ -52,13 +52,13 @@
 | `icon_clock.png` / `icon_prop_count.png` | 96×96 | 胜利面板统计卡：用时（闹钟）、使用道具（小礼盒） |
 | `hand_point.png` | 200×240 | L1 新手引导手指：白色卡通手套伸出食指向左上方点，蓝色袖口，指尖在图片左上角附近 |
 
-| `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光 |
+| `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光。D40 删除爱心制后不再使用（文件保留在 assets/ui） |
 
 - **用户用 AI 生图工具生成的图标**（13 张，`assets_raw/icons/`，由用户使用 AI 生图工具生成，按上表清单命名；处理后在 `assets/ui/`，全部已接入）：
   - 处理：`tools/process_icons.py`。7 张自带真实透明通道（icon_heart、icon_ad、icon_claw、icon_clock、icon_revive、icon_ufo、hand_point），按 alpha > 8 的可见范围裁边、留 4 px、在预乘 alpha 下缩放（长边 256 px，手指 320 px），避免软边出现黑边或白边。
   - 6 张的"透明棋盘格"是画进 RGB 里的（claw_open、claw_closed、ufo_side、icon_shuffle、icon_pause、icon_prop_count），先去底：从图像边缘泛洪填充浅色、无彩色的棋盘格（图标的粗深色描边会挡住填充）；被描边围住的洞（刷新箭头中间、合拢的抓钩爪子之间）只有在明暗按格子交替（7–24 px 滞后自相关 ≤ −0.5）时才算背景，所以白色高光和银色金属不会被挖掉；描边外 2–3 px 的抗锯齿边按"离棋盘格亮度有多远"反算 alpha，颜色取最近的实心前景色，不留浅色毛边。
   - 检查：`python3 tools/process_icons.py --check out.png` 把每张图放在深色、米色、品红三种底色上拼成总览（`docs/images/phase4_icons.png`），并逐张放大 3 倍检查边缘（抓钩爪间、刷新箭头中间、飞碟边缘、礼盒）：没有白边或棋盘格残留。
-  - 用途：道具按钮和道具说明面板（icon_ufo / icon_claw / icon_shuffle）、游戏内飞碟和抓钩（ufo_side、claw_open / claw_closed）、暂停按钮（icon_pause）、顶栏爱心（icon_heart）、看广告标记（icon_ad）、复活按钮（icon_revive）、胜利面板统计卡（icon_clock、icon_prop_count、icon_revive）、L1 引导手指（hand_point）。
+  - 用途：道具按钮和道具说明面板（icon_ufo / icon_claw / icon_shuffle）、游戏内飞碟和抓钩（ufo_side、claw_open / claw_closed）、暂停按钮（icon_pause）、顶栏倒计时（icon_clock，D40）、看广告标记（icon_ad）、复活按钮（icon_revive）、胜利面板统计卡（icon_clock、icon_prop_count、icon_revive）、L1 引导手指（hand_point）。
 - **用户用 AI 生图工具生成的界面皮肤**（8 张，`assets_raw/ui/`：ui_panel、ui_ribbon、ui_btn_green / blue / orange / gray、ui_close、ui_badge；处理后在 `assets/ui/skin/`）：
   - 处理：`python3 tools/process_icons.py --skin`。ui_btn_green、ui_btn_blue、ui_btn_orange 的棋盘格画进了 RGB，用与图标相同的方法去底；其余为真透明，只裁边缩放。
   - 切片（`assets/ui/skin/skin.json`）：ui_panel 按整个圆角（源图约 225 px）做九宫格，四角不拉伸，另导出两个小尺寸（ui_panel_s 用于道具按钮，ui_panel_xs 用于顶栏胶囊和暂停按钮）；按钮和横幅做三段（两端圆头 / 飘带不拉伸，中间拉伸）。

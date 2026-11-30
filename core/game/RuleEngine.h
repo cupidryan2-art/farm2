@@ -8,8 +8,9 @@
 //   2. move track cars (front to back, keeping the gap), then route cars (geometric spacing)
 //   3. resolve contacts in exact contact-time order (ties: vehicle id)
 //   4. a car leaving the loop section ends a "round": plan + commit a refill if ring 0 has holes
-//   5. outcome (win as soon as the board is clear; deadlock fail only when everything is at
-//      rest; a hearts fail happens at once, when the last heart is lost in step 1)
+//   5. time limit (D40: one tick less while Playing), then the outcome: win as soon as the
+//      board is clear (before the timeout in the same tick); a timeout fails at once; the
+//      deadlock fail only when everything is at rest
 #include <vector>
 
 #include "core/board/RefillPlanner.h"

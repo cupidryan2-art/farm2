@@ -41,11 +41,16 @@ if(FARM2_BUILD_TESTS)
   # Every shipped level must be solvable by the headless solver (small budget: finds a solution,
   # does not try to prove it shortest).
   add_test(NAME levels_are_solvable COMMAND farm_sim --all --solve --budget 60000 --max-resends 12)
+  # D40: the solver proves the lot can be cleared (without the clock); this proves each level
+  # can also be won within its time limit (the fast policy wins games, levels/<id>.json timeLimit)
+  add_test(NAME levels_winnable_in_time COMMAND farm_sim --all --random 20 --policy fast --require-win)
   if(FARM2_BUILD_VIEW)
-    # The playable scene (hidden window) plays the L1 solution through the click path
+    # The playable scene (hidden window) plays a winning L1 game through the click path
+    # (D40: a fast-policy win from farm_sim, within the time limit; the shortest solutions act
+    # only at rest and run out of time)
     # (hit testing + GameController) and must reach the win screen.
     add_test(NAME gamescene_plays_L1
-             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json --via-taps
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json --via-taps
                      --expect win --shot end+60:${CMAKE_BINARY_DIR}/gamescene_L1_win.png
                      --save-replay ${CMAKE_BINARY_DIR}/gamescene_L1_recorded.json)
     set_tests_properties(gamescene_plays_L1 PROPERTIES FIXTURES_SETUP recorded_L1)
@@ -54,20 +59,20 @@ if(FARM2_BUILD_TESTS)
              COMMAND farm2 --level L1 --replay ${CMAKE_BINARY_DIR}/gamescene_L1_recorded.json --expect win
                      --shot end:${CMAKE_BINARY_DIR}/recorded_L1_end.png)
     set_tests_properties(recorded_replay_reproduces_L1 PROPERTIES FIXTURES_REQUIRED recorded_L1)
-    # L2 / L3: the solution wins through the click path; a recorded losing game fails.
+    # L2 / L3: a fast-policy win wins through the click path; a recorded losing game fails.
     add_test(NAME gamescene_plays_L2
-             COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/tests/data/L2_solution.json --via-taps --expect win)
+             COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/tests/data/L2_fast_win.json --via-taps --expect win)
     add_test(NAME gamescene_fails_L2
              COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L2_fail.json --expect fail-deadlock)
     add_test(NAME gamescene_plays_L3
-             COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/tests/data/L3_solution.json --via-taps --expect win)
+             COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/tests/data/L3_fast_win.json --via-taps --expect win)
     add_test(NAME gamescene_fails_L3
              COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --expect fail-deadlock)
-    # Hearts rule: a heuristic+1 game with 20% mistaps (farm_sim --mistap 0.2) loses its third
-    # heart through the click path (blocked cars tapped where they are drawn).
-    add_test(NAME gamescene_fails_hearts_L1
-             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L1_hearts_fail.json --via-taps
-                     --expect fail-hearts)
+    # D40 time limit: a heuristic+1 game (it acts only when everything is at rest, about 3x slower
+    # than the fast policy the limits come from) runs out of time through the click path.
+    add_test(NAME gamescene_fails_timeout_L1
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L1_timeout.json --via-taps
+                     --expect fail-timeout)
     # Soak test: 2 minutes of random play through the click path (props, pause, save / load,
     # level changes), rendering every frame; the 15-minute run is `farm2 --monkey 900`.
     add_test(NAME monkey_soak_2min COMMAND farm2 --monkey 120)
@@ -80,29 +85,29 @@ if(FARM2_BUILD_TESTS)
     # the same state hash at every tick both reach and the same outcome tick
     foreach(lv L1 L2 L3)
       add_test(NAME speed_x1_x2_identical_${lv}
-               COMMAND farm2 --level ${lv} --replay ${CMAKE_SOURCE_DIR}/tests/data/${lv}_solution.json --speed-check)
+               COMMAND farm2 --level ${lv} --replay ${CMAKE_SOURCE_DIR}/tests/data/${lv}_fast_win.json --speed-check)
       set_tests_properties(speed_x1_x2_identical_${lv} PROPERTIES PASS_REGULAR_EXPRESSION "x1 and x2 identical")
     endforeach()
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
-             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json
                      --record ${CMAKE_BINARY_DIR}/record_test --record-until 59 --record-scale 0.25)
     set_tests_properties(record_mode_writes_frames PROPERTIES PASS_REGULAR_EXPRESSION "recorded 60 frames")
     # Pause: the pause button (tap at its centre) stops the game clock; 300 frames later the
     # game is still at tick 600.
     add_test(NAME pause_freezes_game
-             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json
                      --tap 600:64,42 --shot 900:${CMAKE_BINARY_DIR}/pause_L1.png)
     set_tests_properties(pause_freezes_game PROPERTIES PASS_REGULAR_EXPRESSION "frame 900, tick 600,")
     # Save / load: save mid-game, start a new run from the save, continue the same input -> the
     # same win; the continued run's recording is the full input again (replayed by the 3rd test).
     add_test(NAME save_state_L1
-             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json
+             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json
                      --save-state 900:${CMAKE_BINARY_DIR}/quick_L1.json --expect win)
     set_tests_properties(save_state_L1 PROPERTIES FIXTURES_SETUP saved_L1)
     add_test(NAME load_state_continues_L1
              COMMAND farm2 --load-state ${CMAKE_BINARY_DIR}/quick_L1.json
-                     --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_solution.json --expect win
+                     --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json --expect win
                      --save-replay ${CMAKE_BINARY_DIR}/after_load_L1.json)
     set_tests_properties(load_state_continues_L1 PROPERTIES FIXTURES_REQUIRED saved_L1 FIXTURES_SETUP loaded_L1)
     add_test(NAME loaded_game_recording_replays_L1

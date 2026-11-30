@@ -48,7 +48,7 @@ std::optional<Command> commandFromJson(const json& j) {
 
 json saveSnapshot(const GameModel& m) {
     json j;
-    j["version"] = 3;  // 2: hearts, failCause, per-car bumpUntil; 3: results stats
+    j["version"] = 4;  // 2: hearts, failCause, per-car bumpUntil; 3: results stats; 4: timeLeft, no hearts (D40)
     j["level"] = m.levelId;
     j["tick"] = m.tick;
     const auto rs = m.rng.state();
@@ -84,8 +84,7 @@ json saveSnapshot(const GameModel& m) {
     j["stash"] = m.stash;
     j["outcome"] = static_cast<int>(m.outcome);
     j["failCause"] = nameOf(m.failCause);
-    j["hearts"] = m.hearts;
-    j["reviveUsed"] = m.reviveUsed;
+    j["timeLeft"] = m.timeLeft;
     j["peakQuota"] = m.peakQuota;
     j["stats"] = {{"propsUsed", m.stats.propsUsed}, {"revives", m.stats.revives}};
     j["pending"] = json::array();
@@ -139,16 +138,18 @@ bool loadSnapshot(const json& j, GameModel& out, std::string* error) {
         m.zoneHolder = j.value("zoneHolder", std::vector<VehicleId>{});
         m.stash = j.at("stash").get<VehicleId>();
         m.outcome = static_cast<Outcome>(j.at("outcome").get<int>());
-        m.reviveUsed = j.at("reviveUsed").get<bool>();
-        m.hearts = j.value("hearts", 3);  // version 1 saves predate the hearts rule
+        // version < 4 (hearts rule, no time limit): no timer; a hearts fail loads as a deadlock
+        m.timeLeft = j.value("timeLeft", Tick{-1});
         const std::string fc = j.value("failCause", std::string("None"));
         m.failCause = m.outcome == Outcome::Fail ? FailCause::Deadlock : FailCause::None;  // v1: only deadlocks
-        for (int i = 0; i <= static_cast<int>(FailCause::Hearts); ++i)
+        for (int i = 0; i <= static_cast<int>(FailCause::Timeout); ++i)
             if (fc == nameOf(static_cast<FailCause>(i)) && j.contains("failCause")) m.failCause = static_cast<FailCause>(i);
         m.peakQuota = j.at("peakQuota").get<int>();
         if (const auto st = j.find("stats"); st != j.end()) {  // version < 3: no stats (0)
             m.stats.propsUsed = st->value("propsUsed", 0);
             m.stats.revives = st->value("revives", 0);
+        } else if (j.value("reviveUsed", false)) {
+            m.stats.revives = 1;  // version < 3: the one revive (the revive limit counts it)
         }
         for (const auto& c : j.at("pending")) {
             auto cmd = commandFromJson(c);
@@ -177,7 +178,7 @@ uint64_t stateHash(const GameModel& m) {
     for (VehicleId z : m.zoneHolder) h.add(z);
     h.add(m.slots.capacity());
     for (VehicleId s : m.slots.stalls()) h.add(s);
-    h.add(m.stash).add(static_cast<int>(m.outcome)).add(static_cast<int>(m.failCause)).add(m.hearts).add(m.reviveUsed)
+    h.add(m.stash).add(static_cast<int>(m.outcome)).add(static_cast<int>(m.failCause)).add(m.timeLeft)
         .add(m.peakQuota).add(m.stats.propsUsed).add(m.stats.revives);
     for (const auto& c : m.pending) h.add(c.tick).add(static_cast<int>(c.type)).add(c.target);
     return h.value();

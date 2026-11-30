@@ -28,11 +28,12 @@ struct Fixture {
     GameModel model;
     Host host;
     std::unique_ptr<GameController> ctl;
-    explicit Fixture(const char* level) {
+    explicit Fixture(const char* level, int timeLimitSeconds = -1) {
         std::string err;
         auto w = loadWorld(kAssets, level, &err);
         REQUIRE_MESSAGE(w.has_value(), err);
         world = *w;
+        if (timeLimitSeconds >= 0) world.level.timeLimitSeconds = timeLimitSeconds;
         REQUIRE(newGame(world, model, &err));
         ctl = std::make_unique<GameController>(world, model, host);
     }
@@ -53,7 +54,7 @@ struct Fixture {
 } // namespace
 
 TEST_CASE("Stats: N props and one revive are counted; a rejected prop is not; save/load and replay keep them") {
-    Fixture f("L2");
+    Fixture f("L2", 3);  // a 3 s limit: the game times out at tick 180 (D40)
     auto& m = f.model;
     auto& rules = f.ctl->rules();
     CHECK(m.stats.propsUsed == 0);
@@ -74,13 +75,9 @@ TEST_CASE("Stats: N props and one revive are counted; a rejected prop is not; sa
     f.ctl->stepOnce();
     CHECK(m.stats.propsUsed == 3);
 
-    // a hearts fail (three blocked taps), revived through the host's ad
-    rules.run(f.world.timing.bumpTicks);
-    const auto b = f.blocked();
-    REQUIRE(b.size() >= 3);
-    for (int i = 0; i < 3; ++i) f.ctl->tapVehicle(b[static_cast<size_t>(i)]);
-    f.ctl->stepOnce();
-    REQUIRE(m.outcome == Outcome::Fail);
+    // a timeout (D40), revived through the host's ad
+    while (m.outcome == Outcome::Playing) f.ctl->stepOnce();
+    REQUIRE(m.failCause == FailCause::Timeout);
     CHECK(m.stats.revives == 0);
     f.ctl->requestRevive();
     f.ctl->stepOnce();

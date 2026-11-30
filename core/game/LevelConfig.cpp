@@ -71,7 +71,9 @@ std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorT
         L.name = j.value("name", L.id);
         L.seed = j.at("seed").get<uint64_t>();
         L.slots = j.value("slots", 5);
-        L.hearts = j.value("hearts", 3);
+        L.timeLimitSeconds = j.value("timeLimit", 0);
+        L.maxRevives = j.value("revives", 2);
+        L.reviveSeconds = j.value("reviveSeconds", 30);
         // "rings": [ [["green", 6], ["yellow", 6], ...], ... ]  runs in travel order
         for (const auto& ring : j.at("rings")) {
             std::vector<ColorId> cells;

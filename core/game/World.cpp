@@ -39,7 +39,7 @@ const char* nameOf(FailCause c) {
     switch (c) {
         case FailCause::None: return "None";
         case FailCause::Deadlock: return "Deadlock";
-        case FailCause::Hearts: return "Hearts";
+        case FailCause::Timeout: return "Timeout";
     }
     return "?";
 }

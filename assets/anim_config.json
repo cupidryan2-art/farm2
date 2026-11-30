@@ -27,10 +27,6 @@
     "panelDelaySeconds": 0.75,
     "panelPopSeconds": 0.37,
     "maskFadeSeconds": 0.23,
-    "confettiCount": 140,
-    "heartShatterSeconds": 0.7,
-    "heartPopSeconds": 0.9,
-    "shakeSeconds": 0.35,
-    "shakePixels": 12
+    "confettiCount": 140
   }
 }

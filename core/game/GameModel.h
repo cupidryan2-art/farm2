@@ -32,7 +32,7 @@ struct Vehicle {
     float holdUntil = 0.f;              // keep the zones of [s, holdUntil] (whole reversing manoeuvre)
     Tick requestTick = -1;              // since when it waits for zones (-1: not waiting)
     Vec2f liftFrom;                     // start of a Lift route (UFO: its lot spot; stash: the island)
-    Tick bumpUntil = -1;                // a blocked tap's bounce runs until this tick (hearts rule)
+    Tick bumpUntil = -1;                // a blocked tap's bounce runs until this tick
 
     bool full() const { return load >= capacity; }
     bool moving() const {
@@ -58,15 +58,16 @@ struct GameModel {
     VehicleId stash = kInvalidId;
     Outcome outcome = Outcome::Playing;
     FailCause failCause = FailCause::None;  // set together with outcome == Fail
-    int hearts = 3;                 // RULES.md hearts: a blocked tap costs one, 0 = fail at once
-    bool reviveUsed = false;        // one revive per game, shared by both fail causes
+    // D40 time limit: logic ticks left while Playing (paused with the game, x2 runs it twice as
+    // fast because it is in ticks); 0 while Playing = Timeout fail at once. -1 = no limit.
+    Tick timeLeft = -1;
     std::vector<Command> pending;   // submitted, not yet applied
     int peakQuota = 0;              // statistics: most quotas held at once
     GameStats stats;                // statistics: results panel
     std::vector<VehicleId> zoneHolder;  // D15: per conflict zone, the car holding it (or kInvalidId)
 
-    // Props may be used while playing, and may rescue a deadlock fail (D23); a hearts fail is
-    // only undone by the revive (the player has to pay for the mistaps).
+    // Props may be used while playing, and may rescue a deadlock fail (D23); a timeout is only
+    // undone by the revive (+time): props add no time.
     bool propsAllowed() const {
         return outcome == Outcome::Playing || (outcome == Outcome::Fail && failCause == FailCause::Deadlock);
     }

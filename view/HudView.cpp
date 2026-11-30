@@ -19,7 +19,7 @@ constexpr Color kOutline{92, 52, 22, 255};
 
 Rectangle HudView::pauseRect() const {
     const float y = c_.layout().topBarY, h = c_.layout().topBarH;
-    return {24, y, h, h};  // (D37 #7) as tall as the pill and the hearts, 24 px from the edge
+    return {24, y, h, h};  // (D37 #7) as tall as the pills, 24 px from the edge
 }
 
 Rectangle HudView::speedRect() const {
@@ -52,18 +52,20 @@ void HudView::drawSpeedButton(int speed, bool pressed, bool live) {
     uiAlpha() = 1.f;
 }
 
-void HudView::drawTopBar(bool pausePressed) {
-    const float y = c_.layout().topBarY, h = c_.layout().topBarH;
-    // level pill: "LEVEL 1" (stylized) + level name
-    const Rectangle pill{300, y, 480, h};
-    DrawRectangleRounded({pill.x + 4, pill.y + 7, pill.width - 8, pill.height}, 0.9f, 12, {120, 80, 30, 60});
-    skin_.pill(pill);
+std::string HudView::levelTitle() const {
     // "第1关 · 教学": one font, no Chinese / English mix (step 3)
     std::string title = c_.str("level_title");
     if (const auto k = title.find("{n}"); k != std::string::npos) title.replace(k, 3, std::to_string(levelNumber_));
     if (const auto k = title.find("{name}"); k != std::string::npos) title.replace(k, 6, c_.world.level.name);
-    // a hint takes the title's place (D37 #4): cross-fade over 0.2 s (wall time: hints also show
-    // while the game is frozen)
+    return title;
+}
+
+void HudView::drawTopBar(bool pausePressed) {
+    const float y = c_.layout().topBarY, h = c_.layout().topBarH;
+    // D40: pause | fruits left | countdown. The level name only shows on the transition card and
+    // in the pause menu.
+    // a hint takes the fruit count's place (D37 #4): cross-fade over 0.2 s (wall time: hints also
+    // show while the game is frozen)
     // frames that are not drawn continuously (offline screenshots draw only some frames) jump
     // straight to the target instead of fading
     const double gap = uiTime_ - hintTime_;
@@ -72,14 +74,10 @@ void HudView::drawTopBar(bool pausePressed) {
     const float target = hint_.empty() ? 0.f : 1.f;
     if (gap < 0.0 || gap > 0.1) hintK_ = target;
     else hintK_ = std::clamp(hintK_ + static_cast<float>(gap / 0.2) * (target > 0.f ? 1.f : -1.f), 0.f, 1.f);
-    if (hintK_ < 1.f) {
-        uiAlpha() = 1.f - hintK_;
-        drawTextOutlined(c_.zh(), title.c_str(), {540, y + h / 2}, 40, 3, {255, 196, 60, 255}, kOutline, 3.f, false);
-        uiAlpha() = 1.f;
-    }
+    if (hintK_ < 1.f) drawFruitCount(1.f - hintK_);
     if (hintK_ > 0.f && !shownHint_.empty()) {
-        // the hint pill spans the space between the pause button and the hearts
-        const float x0 = pauseRect().x + pauseRect().width + 16.f, x1 = heartCenter(0).x - 46.f - 16.f;
+        // the hint pill spans the space between the pause button and the countdown
+        const float x0 = pauseRect().x + pauseRect().width + 16.f, x1 = timerRect().x - 16.f;
         const float s = 1.f + 0.03f * hintPulse_, cx = (x0 + x1) / 2, w = (x1 - x0) * s, hh = (h + 8.f) * s;
         const Rectangle r{cx - w / 2, y - 4.f - (hh - h - 8.f) / 2, w, hh};
         uiAlpha() = hintK_;
@@ -110,104 +108,80 @@ void HudView::drawTopBar(bool pausePressed) {
     const Texture2D& pause = c_.res.texture("ui/icon_pause.png");
     drawSpriteScaled(pause, {face.x + face.width / 2, face.y + face.height / 2},
                      face.height * 0.5f / static_cast<float>(std::max(pause.width, pause.height)));
-    drawHearts();
+    drawTimer();
 }
 
 // ---------------------------------------------------------------------------------------------
-// hearts
+// top bar (D40): fruits left in the middle, the countdown on the right
 
 namespace {
 constexpr float kPi = 3.14159265f;
-constexpr float kHeartSize = 58.f, kHeartPitch = 72.f;
-const char* kHeartTex = "ui/icon_heart.png";
+constexpr float kTimerW = 212.f, kCountW = 300.f;
+constexpr Color kAlarm{214, 40, 40, 255};
 } // namespace
 
-Vector2 HudView::heartCenter(int i) const {
-    const float y = c_.layout().topBarY + c_.layout().topBarH / 2;
-    // (D37 #7) the tray ends 24 px from the right edge, as the pause button starts 24 px from the left
-    return {1080.f - 24.f - 46.f - kHeartPitch * static_cast<float>(c_.world.level.hearts - 1 - i), y};
+Rectangle HudView::timerRect() const {
+    // (D37 #7) 24 px from the right edge, as the pause button is from the left
+    return {1080.f - 24.f - kTimerW, c_.layout().topBarY, kTimerW, c_.layout().topBarH};
 }
 
-void HudView::onHeartLost(double tick, int index, Vec2f carPos) { lost_.push_back({tick, index, carPos}); }
-void HudView::onHeartsRestored(double tick) {
-    restoredAt_ = tick;
-    lost_.clear();
-}
+Rectangle HudView::countRect() const { return {540.f - kCountW / 2, c_.layout().topBarY, kCountW, c_.layout().topBarH}; }
 
-Vec2f HudView::shake() const {
-    if (lost_.empty()) return {};
-    const float t = static_cast<float>((c_.renderTick - lost_.back().start) / c_.timing.ticks(c_.timing.shakeSeconds));
-    if (t < 0.f || t >= 1.f) return {};
-    const float a = c_.timing.shakePixels * (1.f - t) * (1.f - t);
-    return {a * std::sin(t * 55.f), a * 0.6f * std::cos(t * 43.f)};
-}
-
-void HudView::drawHearts() {
-    const int max = c_.world.level.hearts;
-    const Texture2D& tex = c_.res.texture(kHeartTex);
-    const float base = kHeartSize / static_cast<float>(std::max(tex.width, tex.height));
-    // tray behind the hearts
-    const Vector2 first = heartCenter(0), last = heartCenter(max - 1);
-    const Rectangle tray{first.x - 46, c_.layout().topBarY, last.x - first.x + 92, c_.layout().topBarH};
-    DrawRectangleRounded({tray.x + 4, tray.y + 7, tray.width - 8, tray.height}, 0.9f, 12, {120, 80, 30, 60});
-    skin_.pill(tray);
-    const double now = c_.renderTick;
-    const double shatter = c_.timing.ticks(c_.timing.heartShatterSeconds);
-    for (int i = 0; i < max; ++i) {
-        const Vector2 c = heartCenter(i);
-        if (i < c_.model.hearts) {
-            // revive: the hearts pop back in one after another
-            const float k = clamp01(static_cast<float>((now - restoredAt_ - 6.0 * i) / 18.0));
-            const float s = k >= 1.f ? 1.f : easeOutBack(k);
-            if (s > 0.01f) drawSpriteScaled(tex, c, base * s);
-            continue;
-        }
-        drawSpriteScaled(tex, c, base * 0.92f, 0.f, {120, 90, 70, 70});  // empty socket
-        for (const LostHeart& l : lost_) {
-            if (l.index != i) continue;
-            const float t = static_cast<float>((now - l.start) / shatter);
-            if (t < 0.f || t >= 1.f) continue;
-            if (t < 0.18f) {  // swell and flash white
-                const float k = t / 0.18f;
-                drawSpriteScaled(tex, c, base * (1.f + 0.35f * std::sin(k * kPi * 0.5f)));
-                drawSpriteScaled(tex, c, base * (1.f + 0.35f * std::sin(k * kPi * 0.5f)), 0.f, withAlpha(WHITE, 0.7f * k));
-                continue;
-            }
-            // two halves break apart and fall; small shards fly out
-            const float k = (t - 0.18f) / 0.82f, fade = 1.f - clamp01((k - 0.4f) / 0.6f);
-            const float w = static_cast<float>(tex.width), h = static_cast<float>(tex.height), sc = base * 1.1f;
-            for (int side = 0; side < 2; ++side) {
-                const float dir = side == 0 ? -1.f : 1.f;
-                const Rectangle src{side == 0 ? 0.f : w / 2, 0, w / 2, h};
-                const Vector2 at{c.x + dir * (6.f + 46.f * k), c.y + 8.f * k + 150.f * k * k};
-                const Rectangle dst{at.x, at.y, w / 2 * sc, h * sc};
-                const Vector2 origin{side == 0 ? w / 2 * sc : 0.f, h * sc * 0.5f};
-                DrawTexturePro(tex, src, dst, origin, dir * 50.f * k, withAlpha(WHITE, fade));
-            }
-            for (int j = 0; j < 7; ++j) {
-                const float ang = -kPi * 0.9f + kPi * 0.8f * static_cast<float>(j) / 6.f + 0.25f * std::sin(static_cast<float>(j) * 7.3f);
-                const float sp = 70.f + 25.f * static_cast<float>((j * 37) % 5);
-                const Vector2 q{c.x + std::cos(ang) * sp * k, c.y + std::sin(ang) * sp * k + 120.f * k * k};
-                DrawPoly(q, 3, 6.f + static_cast<float>(j % 3) * 2.f, 40.f * static_cast<float>(j) + 300.f * k, withAlpha({235, 40, 60, 255}, fade));
-            }
-        }
+void HudView::drawFruitCount(float alpha) {
+    // a fruit of the level's first ring color + how many fruits are left to collect
+    const Rectangle r = countRect();
+    uiAlpha() = alpha;
+    DrawRectangleRounded({r.x + 4, r.y + 7, r.width - 8, r.height}, 0.9f, 12, ua({120, 80, 30, 60}));
+    skin_.pill(r);
+    const std::string n = std::to_string(c_.model.board.remaining());
+    const float size = 46.f, tw = measureVisible(c_.zh(), n.c_str(), size, 2).width, iw = 50.f, gap = 12.f;
+    const float x0 = r.x + r.width / 2 - (iw + gap + tw) / 2, cy = r.y + r.height / 2;
+    if (!c_.world.level.rings.empty() && !c_.world.level.rings[0].empty()) {
+        const ColorId col = c_.world.level.rings[0][0];
+        const Texture2D& t = c_.res.texture("fruits/fruit_" + c_.world.colors.fruits[static_cast<size_t>(col)] + ".png");
+        drawSpriteScaled(t, {x0 + iw / 2, cy}, iw / static_cast<float>(std::max(t.width, t.height)));
     }
+    drawTextOutlined(c_.zh(), n.c_str(), {x0 + iw + gap + tw / 2, cy}, size, 2, WHITE, kOutline, 3.f, false);
+    uiAlpha() = 1.f;
 }
 
-void HudView::drawHeartPops() {
-    const Texture2D& tex = c_.res.texture(kHeartTex);
-    const double dur = c_.timing.ticks(c_.timing.heartPopSeconds);
-    for (const LostHeart& l : lost_) {
-        const float t = static_cast<float>((c_.renderTick - l.start) / dur);
-        if (t < 0.f || t >= 1.f) continue;
-        const float rise = easeOutCubic(t) * 90.f, a = 1.f - clamp01((t - 0.55f) / 0.45f);
-        const float pop = t < 0.2f ? easeOutBack(t / 0.2f) : 1.f;
-        const Vector2 at{l.car.x - 22.f, l.car.y - 40.f - rise};
-        drawSpriteScaled(tex, at, 46.f / static_cast<float>(std::max(tex.width, tex.height)) * pop, 0.f, withAlpha(WHITE, a));
-        drawTextOutlined(c_.zh(), "-1", {at.x + 46.f, at.y + 2.f}, 50.f * pop, 1, withAlpha({255, 80, 90, 255}, a),
-                         withAlpha(WHITE, a), 4.f);
+void HudView::drawTimer() {
+    const Tick left = c_.model.timeLeft;
+    if (left < 0) return;  // a level without a time limit
+    const Rectangle r = timerRect();
+    // the last 10 s (while playing): red figures that jump at every second, a reddish pill
+    const bool alarm = c_.model.outcome == Outcome::Playing && left <= 10 * kTicksPerSecond;
+    const bool out = left == 0;
+    DrawRectangleRounded({r.x + 4, r.y + 7, r.width - 8, r.height}, 0.9f, 12, ua({120, 80, 30, 60}));
+    skin_.pill(r, alarm || out ? Color{255, 214, 204, 255} : WHITE);
+    const int secs = static_cast<int>((left + kTicksPerSecond - 1) / kTicksPerSecond);  // 0:00 only when it ran out
+    char text[16];
+    std::snprintf(text, sizeof text, "%d:%02d", secs / 60, secs % 60);
+    float pulse = 1.f;
+    if (alarm) {  // a jump at the start of every second, settling within it
+        const double k = std::fmod(static_cast<double>(left) / kTicksPerSecond, 1.0);  // 1 -> 0 over the second
+        pulse = 1.f + 0.22f * static_cast<float>(k * k);
     }
+    const Texture2D& clock = c_.res.texture("ui/icon_clock.png");
+    const float cy = r.y + r.height / 2, iconX = r.x + 40.f;
+    drawSpriteScaled(clock, {iconX, cy}, 44.f / static_cast<float>(std::max(clock.width, clock.height)));
+    const Vector2 c{iconX + 28.f + (r.x + r.width - 18.f - iconX - 28.f) / 2, cy};
+    if (alarm || out) drawTextOutlined(c_.zh(), text, c, 44.f * pulse, 2, kAlarm, WHITE, 3.f, false);
+    else drawTextOutlined(c_.zh(), text, c, 44.f, 2, WHITE, kOutline, 3.f, false);
 }
+
+// Stars on the win panel (D40): by the share of the time limit left; a revived game gets at most 2.
+int HudView::starsEarned() const {
+    int stars = 3;
+    if (c_.world.level.timeLimitSeconds > 0 && c_.model.timeLeft >= 0) {
+        const double share = static_cast<double>(c_.model.timeLeft) / (c_.world.level.timeLimitSeconds * static_cast<double>(kTicksPerSecond));
+        stars = share >= 0.40 ? 3 : share >= 0.15 ? 2 : 1;
+    }
+    if (c_.model.stats.revives > 0) stars = std::min(stars, 2);
+    return stars;
+}
+
+int HudView::revivesLeft() const { return std::max(0, c_.world.level.maxRevives - c_.model.stats.revives); }
 
 // ---------------------------------------------------------------------------------------------
 // prop explanation: a small looping sketch of what the prop does (D31), driven by wall seconds
@@ -429,14 +403,18 @@ std::vector<PanelButton> HudView::resultButtonsFor(Outcome o, FailCause cause) c
         y += 500.f;  // below the stars and the stat cards
         if (hasNext_) addRow(b, y, {btn(c_.str("retry"), SceneRequest::Retry, kStyleGray), btn(c_.str("next"), SceneRequest::NextLevel, kStyleGreen)});
         else addRow(b, y, {btn(c_.str("retry"), SceneRequest::Retry, kStyleGreen)});
-    } else if (cause == FailCause::Hearts) {
-        // hearts fail: only the revive (all hearts back) or a retry; props cannot rescue it
+    } else if (cause == FailCause::Timeout) {
+        // D40 timeout: only the revive (+time) or a retry; props add no time
         y += 440.f;
-        if (!c_.model.reviveUsed) addRow(b, y, {btn(c_.str("revive_hearts_btn"), SceneRequest::Revive, kStyleGreen, "ui/icon_revive.png", true)});
+        if (revivesLeft() > 0) {
+            std::string label = c_.str("revive_time_btn");
+            if (const auto k = label.find("{s}"); k != std::string::npos) label.replace(k, 3, std::to_string(c_.world.level.reviveSeconds));
+            addRow(b, y, {btn(label, SceneRequest::Revive, kStyleGreen, "ui/icon_revive.png", true)});
+        }
         addRow(b, y, {btn(c_.str("retry"), SceneRequest::Retry, kStyleGray)});
     } else {
         y += 440.f;
-        if (!c_.model.reviveUsed && c_.model.slots.capacity() < c_.model.slots.maxCapacity())
+        if (revivesLeft() > 0 && c_.model.slots.capacity() < c_.model.slots.maxCapacity())
             addRow(b, y, {btn(c_.str("revive_btn"), SceneRequest::Revive, kStyleGreen, "ui/icon_revive.png", true)});
         addRow(b, y, {btn(c_.str("use_props"), SceneRequest::UseProps, kStyleBlue), btn(c_.str("retry"), SceneRequest::Retry, kStyleGray)});
     }
@@ -496,7 +474,7 @@ void HudView::drawResult(int pressedButton) {
         resultClosingAt_ = -1e9;
     }
     const Outcome outcome = shownOutcome_;
-    const bool win = outcome == Outcome::Win, hearts = !win && shownCause_ == FailCause::Hearts;
+    const bool win = outcome == Outcome::Win, timeout = !win && shownCause_ == FailCause::Timeout;
     const float t = static_cast<float>(c_.renderTick - c_.outcomeTick - c_.timing.ticks(c_.timing.panelDelaySeconds));
     const float mask = open ? clamp01(t / static_cast<float>(c_.timing.ticks(c_.timing.maskFadeSeconds))) : 1.f - closeK;
     DrawRectangle(0, 0, 1080, 1920, withAlpha({30, 22, 14, 255}, 0.6f * mask));
@@ -511,7 +489,7 @@ void HudView::drawResult(int pressedButton) {
 
     const auto buttons = resultButtonsFor(outcome, shownCause_);
     const float top = resultTop(outcome);
-    drawPanelFrame(top, panelBottom(buttons), c_.str(win ? "win_title" : hearts ? "fail_hearts_title" : "fail_title"));
+    drawPanelFrame(top, panelBottom(buttons), c_.str(win ? "win_title" : timeout ? "fail_timeout_title" : "fail_title"));
     if (win) {
         drawTextCentered(c_.zh(), c_.str("win_desc").c_str(), {540, top + 106}, 42, 2, kInk);
         drawStars(top + 186, open ? t : 1e6f);
@@ -525,7 +503,7 @@ void HudView::drawResult(int pressedButton) {
         drawStatCard({670, top + 262, 224, 200}, c_.str("revives_used"), std::to_string(c_.model.stats.revives),
                      {120, 220, 120, 255}, "ui/icon_revive.png");
     } else {
-        std::string desc = c_.str(hearts ? "fail_hearts_desc" : "fail_desc");
+        std::string desc = c_.str(timeout ? "fail_timeout_desc" : "fail_desc");
         const auto comma = desc.find("，");
         const std::string l1 = comma == std::string::npos ? desc : desc.substr(0, comma + 3);
         const std::string l2 = comma == std::string::npos ? "" : desc.substr(comma + 3);
@@ -533,18 +511,21 @@ void HudView::drawResult(int pressedButton) {
         if (!l2.empty()) drawTextCentered(c_.zh(), l2.c_str(), {540, top + 156}, 40, 2, kInk);
         drawStatCard({330, top + 196, 420, 170}, c_.str("fruits_left"), std::to_string(c_.model.board.remaining()),
                      {255, 140, 70, 255});
-        drawTextCentered(c_.zh(), c_.str(hearts ? "revive_once_hint" : "fail_props_hint").c_str(), {540, top + 404}, 36, 2,
-                         {150, 110, 70, 255});
+        // revives left this level (D40: shared by both causes); a deadlock may also be rescued by props
+        std::string hint = c_.str(revivesLeft() > 0 ? "revives_left_hint" : "no_revive_hint");
+        if (const auto k = hint.find("{n}"); k != std::string::npos) hint.replace(k, 3, std::to_string(revivesLeft()));
+        if (!timeout) hint += "，" + c_.str("fail_props_hint");
+        drawTextCentered(c_.zh(), hint.c_str(), {540, top + 404}, 36, 2, {150, 110, 70, 255});
     }
     drawButtons(buttons, open ? pressedButton : -1, kKeyResult);
     rlPopMatrix();
     uiAlpha() = 1.f;
 }
 
-// (D37 #10) win stars: one per heart left (no mistap = 3 stars), popping in one after another
-// with a sparkle once the panel is up; the stars not earned are grey sockets. Display only.
+// (D37 #10) win stars (D40: starsEarned, by the time left), popping in one after another with a
+// sparkle once the panel is up; the stars not earned are grey sockets. Display only.
 void HudView::drawStars(float cy, float t) {
-    const int max = c_.world.level.hearts, earned = std::clamp(c_.model.hearts, 0, max);
+    const int max = 3, earned = starsEarned();
     auto star = [](Vector2 c, float r, float rot, Color fill, Color edge) {
         Vector2 pts[10];
         for (int k = 0; k < 10; ++k) {
@@ -678,7 +659,7 @@ void HudView::drawOverlay(Overlay o, float seconds, int pressedButton, float clo
     const float top = overlayTop(o), bottom = panelBottom(buttons);
     if (o == Overlay::Pause) {
         drawPanelFrame(top, bottom, c_.str("pause"));
-        drawTextCentered(c_.zh(), c_.str("paused").c_str(), {540, top + 100}, 40, 2, kInk);
+        drawTextCentered(c_.zh(), levelTitle().c_str(), {540, top + 100}, 40, 2, kInk);  // D40: the level name lives here
     } else if (o == Overlay::PropInfo) {
         const char* keys[3] = {"ufo", "claw", "shuffle"};
         const char* key = keys[propInfo_];

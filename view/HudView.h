@@ -49,13 +49,11 @@ public:
     void beginResultClose();
 
     void drawTopBar(bool pausePressed = false);
-    // Hearts (RULES.md hearts rule), animations only: a lost heart shatters in the top bar and a
-    // "-1" heart rises from the car that was tapped; a revive refills them with a pop.
-    void onHeartLost(double tick, int index, Vec2f carPos);
-    void onHeartsRestored(double tick);
-    void clearFx() { lost_.clear(); restoredAt_ = -1e9; }
-    void drawHeartPops();     // above the cars
-    Vec2f shake() const;      // screen shake offset after a lost heart (view only)
+    void clearFx() {}
+    // D40 win stars (1-3) and the revives left this level (shared by both fail causes)
+    int starsEarned() const;
+    int revivesLeft() const;
+    std::string levelTitle() const;  // "第1关 · 教学" (pause menu)
     Rectangle pauseRect() const;
     // D42: the x1 / x2 button left of the waiting stalls (layout speedButton); the tap area is
     // grown like the prop buttons' (props.hitMargin). live = false while a result panel is up.
@@ -93,8 +91,10 @@ private:
     void drawPropDemo(int which, Rectangle box, float seconds);  // looping usage sketch (D31)
     void drawMiniCar(const char* colorKey, Vector2 c, float height, float rotationDeg = 0.f, float squashX = 1.f,
                      Color tint = WHITE);
-    void drawHearts();
-    Vector2 heartCenter(int i) const;
+    Rectangle timerRect() const;   // D40 countdown, right of the top bar
+    Rectangle countRect() const;   // D40 fruits left, middle of the top bar
+    void drawTimer();
+    void drawFruitCount(float alpha);
     void drawConfetti(float t);
     void drawButtons(const std::vector<PanelButton>& buttons, int pressedButton, int keyBase);
     void drawPanelFrame(float top, float bottom, const std::string& title);
@@ -122,13 +122,6 @@ private:
     int releasedKey_ = -1;
     Outcome shownOutcome_ = Outcome::Playing;  // what the result panel showed last (for its close)
     FailCause shownCause_ = FailCause::None;
-    struct LostHeart {
-        double start;  // tick
-        int index;
-        Vec2f car;
-    };
-    std::vector<LostHeart> lost_;
-    double restoredAt_ = -1e9;
 };
 
 } // namespace farm::view

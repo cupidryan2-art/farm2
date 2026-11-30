@@ -26,7 +26,7 @@ void FxView::onEvent(const GameEvent& e) {
         }
         case EventType::SlotsFull: toast(c_.str("slots_full"), static_cast<double>(e.tick)); break;
         case EventType::Bumped:
-            if (e.c == 0) toast(c_.str(e.b ? "blocked_heart" : "blocked"), static_cast<double>(e.tick), e.b ? "ui/icon_heart.png" : nullptr);
+            if (e.c == 0) toast(c_.str("blocked"), static_cast<double>(e.tick));
             break;
         default: break;
     }

@@ -46,11 +46,11 @@ struct GameScene::Impl {
     std::string requestedLevel;
     std::deque<GameEvent> recent;  // F1: the latest contact / traffic events
     // L1 tutorial: 0 = point at a useful car until the first dispatch, 1 = "cars collect the same
-    // color" until the first fruit is collected + 2 s, 2 = "a blocked car costs a heart" for 3 s,
-    // 3 = done
+    // color" until the first fruit is collected + 2 s, 2 = "collect every fruit before the time
+    // runs out" for 3 s (D40), 3 = done
     int tutorial = 3;
     double tutorialUntil = -1.0;
-    int heartsShown = 0;  // hearts at the last event (a revive that raises it plays the refill)
+    bool held = false;  // D40: the app's ad dialog is open, the logic clock (and the countdown) waits
     VehicleId tutorialCar() const {  // a lot car that can leave now and collects on the inner ring
         if (!model.slots.hasFree()) return kInvalidId;
         for (const auto& pc : model.lot.cars())
@@ -295,9 +295,6 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
         if (d.tutorial == 0 && e.type == EventType::Dispatched) d.tutorial = 1;
         if (d.tutorial == 1 && e.type == EventType::FruitCollected && d.tutorialUntil < 0)
             d.tutorialUntil = static_cast<double>(e.tick) + 2.0 * kTicksPerSecond;
-        if (e.type == EventType::HeartLost) d.hud->onHeartLost(static_cast<double>(e.tick), e.a, d.vehicles->pose(e.vehicle).pos);
-        if (e.type == EventType::OutcomeChanged && d.model.hearts > d.heartsShown) d.hud->onHeartsRestored(static_cast<double>(e.tick));
-        d.heartsShown = d.model.hearts;
         if (e.type == EventType::FruitCollected || e.type == EventType::Bumped || e.type == EventType::Merged ||
             e.type == EventType::Gone || e.type == EventType::RefillCommitted) {
             d.recent.push_front(e);
@@ -316,7 +313,6 @@ std::unique_ptr<GameScene> GameScene::create(ResourceManager& res, const std::st
         levels.push_back({"L" + std::to_string(i), lj.is_discarded() ? std::string() : lj.value("name", std::string())});
     }
     d.hud->setLevels(std::move(levels));
-    d.heartsShown = d.model.hearts;
     d.speed = host.flag(Impl::kSpeedPref) ? 2 : 1;  // D42: the player's last choice
     if (levelId == "L1") d.tutorial = 0;
     return s;
@@ -326,7 +322,7 @@ void GameScene::update(double frameSeconds) {
     Impl& d = *d_;
     constexpr double kTick = 1.0 / kTicksPerSecond;
     d.uiClock += frameSeconds;
-    if (d.overlay != Overlay::None) return;  // paused: the logic clock (and every game animation) stops
+    if (d.overlay != Overlay::None || d.held) return;  // paused / ad dialog: the logic clock (and every game animation) stops
     d.accumulator += frameSeconds * d.speed;  // D42: x2 = two logic ticks per 1/60 s
     const int maxSteps = 8 * d.speed;          // no spiral of death
     int steps = 0;
@@ -344,6 +340,8 @@ void GameScene::tick() {
     if (d_->overlay == Overlay::None) d_->tick();
 }
 void GameScene::setSpeed(int speed) { d_->setSpeed(speed); }
+void GameScene::setHeld(bool held) { d_->held = held; }
+int GameScene::revivesLeft() const { return d_->hud->revivesLeft(); }
 int GameScene::speed() const { return d_->speed; }
 void GameScene::onBeforeTick(std::function<void()> f) { d_->beforeTick = std::move(f); }
 void GameScene::onEvent(std::function<void(const GameEvent&)> f) { d_->ctl->bus().subscribe(std::move(f)); }
@@ -358,14 +356,6 @@ void GameScene::setAlpha(float alpha) {
 void GameScene::draw() {
     Impl& d = *d_;
     d.hud->setUiTime(d.uiClock);
-    // a lost heart shakes the field (view only); the unshaken ground fills the edges
-    const Vec2f shake = d.hud->shake();
-    const bool shaking = shake.lengthSq() > 0.f;
-    if (shaking) {
-        d.board->drawGround();
-        rlPushMatrix();
-        rlTranslatef(shake.x, shake.y, 0.f);
-    }
     d.board->drawGround();
     d.board->drawTrack();
     d.board->drawFruits();
@@ -373,8 +363,6 @@ void GameScene::draw() {
     d.vehicles->draw();
     d.fx->drawFlights();
     d.fx->drawBursts();
-    d.hud->drawHeartPops();
-    if (shaking) rlPopMatrix();
     if (d.select >= 0) {  // prop target selection: everything dimmed but the valid targets
         const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(d.ctx->renderTick) * 0.18f);
         DrawRectangle(0, 0, 1080, 1920, {20, 14, 8, 130});
@@ -399,7 +387,7 @@ void GameScene::draw() {
         } else if (d.tutorial == 1) {
             d.hud->drawBanner(d.ctx->str("tutorial_collect"), 0.f);
         } else if (d.tutorial == 2) {
-            d.hud->drawBanner(d.ctx->str("tutorial_hearts"), 0.5f + 0.5f * std::sin(t * 0.1f), "ui/icon_heart.png");
+            d.hud->drawBanner(d.ctx->str("tutorial_timer"), 0.5f + 0.5f * std::sin(t * 0.1f), "ui/icon_clock.png");
         }
     }
     d.fx->drawToasts();
@@ -447,7 +435,7 @@ void GameScene::tap(Vec2f p) {
     }
     if (const VehicleId v = d.vehicles->hit(p); v != kInvalidId) {
         // the same press for every car: the lot does not reveal which cars can leave (a blocked
-        // one bounces off its blocker a tick later and costs a heart)
+        // one bounces off its blocker a tick later; D40: that only costs time)
         d.vehicles->press(v);
         d.ctl->tapVehicle(v);
     }
@@ -524,7 +512,9 @@ bool GameScene::tapVehicleOnScreen(VehicleId v) {
     Impl& d = *d_;
     const Pose p = d.vehicles->pose(v);
     if (!p.visible || d.vehicles->hit(p.pos) != v) {
-        std::fprintf(stderr, "tick %lld: a click on car %d would not hit it\n", static_cast<long long>(d.model.tick), v);
+        std::fprintf(stderr, "tick %lld: a click on car %d (state %s, at %.0f,%.0f%s) would hit car %d\n",
+                     static_cast<long long>(d.model.tick), v, nameOf(d.model.vehicles[static_cast<size_t>(v)].state), p.pos.x, p.pos.y,
+                     p.visible ? "" : ", hidden", d.vehicles->hit(p.pos));
         return false;
     }
     tap(p.pos);
@@ -574,7 +564,6 @@ bool GameScene::loadState(const nlohmann::json& j, std::string* error) {
     d.fx = std::make_unique<FxView>(*d.ctx, *d.vehicles);
     d.board->clearMoves();
     d.hud->clearFx();
-    d.heartsShown = d.model.hearts;
     d.select = -1;
     d.hud->setHidden(false);
     d.ctx->outcomeTick = d.model.outcome != Outcome::Playing ? static_cast<double>(d.model.tick) : -1.0;

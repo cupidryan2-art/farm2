@@ -14,7 +14,7 @@
 //     TICK  N (after N logic ticks) | end (when the outcome is decided) | end+K (K ticks later)
 //   --via-taps      play TapLotCar / TapStallCar commands as clicks on the car's current
 //                   on-screen position (exercises hit testing + GameController like a player)
-//   --expect win|fail|fail-hearts|fail-deadlock
+//   --expect win|fail|fail-timeout|fail-deadlock
 //                       exit code 1 unless the run reaches this outcome (and fail cause) (ctest)
 //   --tap TICK:x,y  a click at logical (x, y) after TICK ticks (UI states for screenshots)
 //   --ad-preview slot|revive|prop  draw the simulated ad dialog over every offline frame (screenshots)
@@ -339,7 +339,7 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
         scene.onEvent([](const GameEvent& e) {
             static const char* names[] = {"Dispatched", "Bumped", "SlotsFull", "NotWaiting", "StateChanged", "Merged",
                                           "FruitCollected", "RefillCommitted", "QuotaChanged", "Gone", "StashChanged",
-                                          "LotShuffled", "OutcomeChanged", "HeartLost"};
+                                          "LotShuffled", "OutcomeChanged"};
             if (e.type != EventType::StateChanged && e.type != EventType::QuotaChanged)
                 std::printf("event %lld %s car %d a %d\n", static_cast<long long>(e.tick), names[static_cast<int>(e.type)],
                             e.vehicle, e.a);
@@ -447,7 +447,7 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
     if (!a.expect.empty()) {
         const Outcome want = a.expect == "win" ? Outcome::Win : Outcome::Fail;
         const GameModel& m = scene.model();
-        const bool causeOk = a.expect == "fail-hearts"     ? m.failCause == FailCause::Hearts
+        const bool causeOk = a.expect == "fail-timeout"    ? m.failCause == FailCause::Timeout
                              : a.expect == "fail-deadlock" ? m.failCause == FailCause::Deadlock
                                                            : true;
         if (m.outcome != want || !causeOk) {
@@ -671,7 +671,7 @@ int main(int argc, char** argv) {
                 if (endAt < 0) endAt = t;
                 if (t - endAt > 90) {
                     ++games;
-                    if (m.outcome == Outcome::Fail && !m.reviveUsed && rng.below(2) == 0) {
+                    if (m.outcome == Outcome::Fail && scene->revivesLeft() > 0 && rng.below(2) == 0) {
                         scene->tap({540, 1096});  // revive button
                         ++revives;
                     } else {
@@ -688,8 +688,8 @@ int main(int argc, char** argv) {
                 next = t + 20 + rng.below(40);
                 const uint32_t r = rng.below(100);
                 if (r < 70) {  // tap a car that can be tapped (lot, stall, stash)
-                    // mostly cars that can leave; ~15% of the taps may hit a blocked lot car (hearts
-                    // rule), so games last long enough to soak the later game too
+                    // mostly cars that can leave; ~15% of the taps may hit a blocked lot car (it
+                    // bounces), so games last long enough to soak the later game too
                     const bool anyCar = rng.below(100) < 15;
                     std::vector<VehicleId> cand;
                     for (const auto& v : m.vehicles)
@@ -825,13 +825,14 @@ int main(int argc, char** argv) {
                 EndDrawing();
                 return;
             }
+            scene->setHeld(host->dialogOpen());  // D40: the countdown waits while an ad dialog is open
             if (!transition.active()) {
                 if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
                 if (IsKeyPressed(KEY_R)) goLevel(scene->levelId());
                 if (IsKeyPressed(KEY_P)) scene->setPaused(!scene->paused());
                 if (IsKeyPressed(KEY_S)) saveGame();
                 if (IsKeyPressed(KEY_L)) loadGame();
-                if (host->dialogOpen()) {  // modal: the game keeps running underneath
+                if (host->dialogOpen()) {  // modal: the game is held underneath (D40)
                     if (down && !wasDown)
                         for (int i = 0; i < 3; ++i)
                             if (CheckCollisionPointRec(rv(mouse), AdDialog::button(i))) dialog.pressed = i;

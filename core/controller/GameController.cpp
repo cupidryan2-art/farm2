@@ -71,7 +71,7 @@ bool GameController::useProp(PropType p, VehicleId target) {
 }
 
 void GameController::requestRevive() {
-    if (model_.outcome != Outcome::Fail || model_.reviveUsed) return;
+    if (model_.outcome != Outcome::Fail || model_.stats.revives >= rules_.world().level.maxRevives) return;
     host_.requestRevive([this](bool granted) {
         if (granted) submit({0, CommandType::Revive, kInvalidId});
     });

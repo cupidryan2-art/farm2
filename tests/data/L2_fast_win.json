@@ -1,0 +1,165 @@
+{
+ "commands": [
+  {
+   "target": 19,
+   "tick": 0,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 10,
+   "tick": 12,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 13,
+   "tick": 396,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 15,
+   "tick": 708,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 11,
+   "tick": 732,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 21,
+   "tick": 984,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 19,
+   "tick": 1224,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 8,
+   "tick": 1236,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 12,
+   "tick": 1632,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 3,
+   "tick": 1644,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 13,
+   "tick": 1956,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 14,
+   "tick": 2220,
+   "type": "TapLotCar"
+  },
+  {
+   "target": -1,
+   "tick": 2532,
+   "type": "ExpandSlots"
+  },
+  {
+   "target": 9,
+   "tick": 2533,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 4,
+   "tick": 2545,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 1,
+   "tick": 2845,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 5,
+   "tick": 3109,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 0,
+   "tick": 3385,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 18,
+   "tick": 3661,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 14,
+   "tick": 3913,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 8,
+   "tick": 4129,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 9,
+   "tick": 4141,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 6,
+   "tick": 4549,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 20,
+   "tick": 4561,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 16,
+   "tick": 4573,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 2,
+   "tick": 4825,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 15,
+   "tick": 4849,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 17,
+   "tick": 4885,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 7,
+   "tick": 4957,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 9,
+   "tick": 5077,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 12,
+   "tick": 5197,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 15,
+   "tick": 5281,
+   "type": "TapStallCar"
+  }
+ ],
+ "level": "L2"
+}

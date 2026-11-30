@@ -24,7 +24,11 @@ struct LevelConfig {
     int ringCount = 3;
     std::vector<std::vector<ColorId>> rings;   // rings[k][j], k = 0 innermost, j in travel order
     int slots = 5;
-    int hearts = 3;   // RULES.md hearts rule: lives per game (and after the revive)
+    // D40 time limit (seconds of logic time, 0 = none) and the revives shared by both fail
+    // causes: a timeout revive adds reviveSeconds, a deadlock revive one slot.
+    int timeLimitSeconds = 0;
+    int maxRevives = 2;
+    int reviveSeconds = 30;
     // parking generation
     ParkingGenParams parking;
     float mixSmall = 1, mixMedium = 2, mixLarge = 2;  // size preference when splitting colors into cars

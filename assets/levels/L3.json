@@ -3,6 +3,7 @@
   "name": "困难",
   "seed": 30185,
   "slots": 5,
+  "timeLimit": 100,
   "comment": "Hard: 7 colors, 3 runs of 6 per ring; the inner colors (purple, green, red) are buried 3-4 cars deep in a maze with chains of 5-6. Difficulty by candidate selection (D18, D28): tools/tune_level.sh L3 30000 30399 200 measured every generator seed; this one gives a heuristic+1 fail rate inside the 70-85% target band (RULES.md 4.3).",
   "rings": [
     [["purple", 6], ["green", 6], ["red", 6]],

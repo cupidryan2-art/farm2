@@ -39,6 +39,9 @@ public:
     // D42: 1 or 2 logic ticks per 1/60 s in update(); also stored as the host preference.
     void setSpeed(int speed);
     int speed() const;
+    // D40: while the app's ad dialog is open the logic clock waits (the countdown too).
+    void setHeld(bool held);
+    int revivesLeft() const;  // D40: revives left this level (shared by both fail causes)
     // Tests (x1 / x2 consistency): called right before every logic tick, whatever drives it.
     void onBeforeTick(std::function<void()> f);
     // Debugging aid: called for every rule event after each tick.

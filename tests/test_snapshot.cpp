@@ -81,12 +81,18 @@ TEST_CASE("Replay: the same input twice gives the same state hash (L1, L2)") {
     }
 }
 
-TEST_CASE("Replay: every shipped solution played twice wins with the same state hash (L1, L2, L3)") {
+TEST_CASE("Replay: every shipped solution / fast win played twice wins with the same state hash (L1, L2, L3)") {
+    // <id>_solution.json: the solver's shortest solution, acting only at rest (D40: it proves the
+    // lot can be cleared, so it runs without the clock); <id>_fast_win.json: a fast-policy win
+    // within the level's time limit (the GameScene ctests play these)
+    for (const char* file : {"solution", "fast_win"})
     for (const char* id : {"L1", "L2", "L3"}) {
+        CAPTURE(file);
         std::string err;
         auto w = loadWorld(kAssets, id, &err);
         REQUIRE_MESSAGE(w.has_value(), err);
-        std::ifstream in(std::string(FARM2_TEST_DATA_DIR) + "/" + id + "_solution.json");
+        if (std::string(file) == "solution") w->level.timeLimitSeconds = 0;
+        std::ifstream in(std::string(FARM2_TEST_DATA_DIR) + "/" + id + "_" + file + ".json");
         REQUIRE(in);
         auto r = replayFromJson(nlohmann::json::parse(in), &err);
         REQUIRE_MESSAGE(r.has_value(), err);
