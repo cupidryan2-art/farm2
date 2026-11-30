@@ -22,6 +22,8 @@
 //   --bench N       render a frame for each of N ticks (no frame cap) and print frame times
 //   --speed 1|2     D42 x1 / x2: the monkey drives the game through update() at this speed (two
 //                   logic ticks per frame at x2); other offline runs only show the button state
+//   --sound-check   with --replay (D44): every sound file decodes, and playing the replay through the
+//                   scene's buses, every event the audio view would sound has a file (no device needed)
 //   --speed-check   with --replay: play it through update() at x1 and at x2 and compare the state
 //                   hash at every tick both reach (the rules never see the speed)
 //   --monkey SECONDS    soak test: SECONDS of game time (60 ticks each, one rendered frame per
@@ -65,6 +67,7 @@
 #include "view/TextUtil.h"
 #include "view/GameScene.h"
 #include "view/Skin.h"
+#include "view/AudioView.h"
 #include "view/StartScreen.h"
 #include "view/ResourceManager.h"
 #include "view/Viewport.h"
@@ -108,6 +111,7 @@ struct Args {
     long long monkey = 0;  // --monkey SECONDS
     int speed = 1;         // --speed 1|2 (D42)
     bool speedCheck = false;
+    bool soundCheck = false;  // D44
     TickSpec recordUntil{true, 120};
     float recordScale = 1.f;
 };
@@ -169,6 +173,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--monkey") a.monkey = std::atoll(next().c_str());
         else if (k == "--speed") a.speed = std::atoi(next().c_str()) == 2 ? 2 : 1;
         else if (k == "--speed-check") a.speedCheck = true;
+        else if (k == "--sound-check") a.soundCheck = true;
         else if (k == "--save-state") {
             const std::string v = next();
             const auto colon = v.find(':');
@@ -531,11 +536,55 @@ int runSpeedCheck(const Args& a, ResourceManager& res, IGameHost& host) {
 }
 } // namespace
 
+// D44: the files decode, and every sound the replay's events (and the UI events) ask for exists.
+int runSoundCheck(const Args& a, GameScene& scene, ResourceManager& res) {
+    std::map<std::string, double> seconds;
+    std::string err;
+    if (!AudioView::verifyFiles(res, seconds, &err)) {
+        std::fprintf(stderr, "sound check: %s\n", err.c_str());
+        return 1;
+    }
+    std::map<std::string, int> asked;
+    scene.onEvent([&](const GameEvent& e) {
+        if (const std::string s = AudioView::soundFor(e); !s.empty()) ++asked[s];
+    });
+    for (UiEvent u : {UiEvent::Button, UiEvent::SpeedX1, UiEvent::SpeedX2}) ++asked[AudioView::soundFor(u)];
+    for (int p = 0; p < 3; ++p) {  // the props (their events: tests/test_sound_events.cpp)
+        GameEvent e;
+        e.type = EventType::PropUsed;
+        e.a = p;
+        ++asked[AudioView::soundFor(e)];
+    }
+    Replay rep;
+    if (!a.replay.empty()) {
+        const auto r = replayFromJson(readJsonFile(a.replay), &err);
+        if (!r) {
+            std::fprintf(stderr, "sound check: %s\n", err.c_str());
+            return 1;
+        }
+        rep = *r;
+    }
+    size_t next = 0;  // each command at its recorded tick, like the offline runner
+    for (int t = 0; t < 60 * 600 && scene.model().outcome == Outcome::Playing; ++t) {
+        while (next < rep.commands.size() && rep.commands[next].tick <= scene.model().tick) scene.submit(rep.commands[next++]);
+        scene.tick();
+    }
+    int missing = 0;
+    for (const auto& [name, n] : asked) {
+        const bool ok = seconds.count(name) > 0;
+        missing += ok ? 0 : 1;
+        std::printf("  %-16s %4d events  %s\n", name.c_str(), n, ok ? TextFormat("%.2f s", seconds[name]) : "MISSING");
+    }
+    std::printf("sound check: %zu files decode, %zu sounds asked for, %d missing -> %s\n", seconds.size(), asked.size(), missing,
+                missing == 0 ? "all sounds present" : "FAILED");
+    return missing == 0 ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) return 2;
     const bool offline = !args.shots.empty() || args.bench > 0 || !args.recordDir.empty() || !args.saveStates.empty() ||
-                         !args.expect.empty() || args.monkey > 0 || args.speedCheck;
+                         !args.expect.empty() || args.monkey > 0 || args.speedCheck || args.soundCheck;
     nlohmann::json startState;
     if (!args.loadState.empty()) {  // the level comes from the save
         startState = readJsonFile(args.loadState);
@@ -592,6 +641,7 @@ int main(int argc, char** argv) {
     }();
     AdDialog dialog;
     bool wasDown = false;
+    std::function<void(GameScene&)> onSceneCreated;  // D44: the interactive run hooks the audio view here
     auto load = [&](const std::string& level) {
         std::string err;
         auto s = GameScene::create(res, level, *host, &err);
@@ -607,6 +657,7 @@ int main(int argc, char** argv) {
         host->cancelDialog();  // an unanswered ad of the old game
         scene = std::move(s);
         scene->debug = debug;
+        if (onSceneCreated) onSceneCreated(*scene);
         saver.written = 0;
         return true;
     };
@@ -755,6 +806,8 @@ int main(int argc, char** argv) {
                     rc == 0 ? "no crash, no lock-up" : "FAILED");
     } else if (args.speedCheck) {
         rc = runSpeedCheck(args, res, *host);
+    } else if (args.soundCheck) {
+        rc = runSoundCheck(args, *scene, res);
     } else if (offline) {
         if (args.speed == 2) scene->setSpeed(2);  // shows the x2 button (screenshots); ticks stay one per frame
         rc = runOffline(args, viewport, *scene, saver, res, strings);
@@ -763,6 +816,23 @@ int main(int argc, char** argv) {
         // animation frame on the web, see below)
         app::AudioGate audio;
         audio.startup();
+        // D44: sound listens to the scene's buses (rules + buttons); offline runs stay silent
+        AudioView sound(res, *host);
+        bool soundLoaded = false;
+        auto ensureSound = [&] {
+            if (soundLoaded || !audio.ready()) return;
+            std::string err;
+            soundLoaded = sound.load(&err);
+            std::fprintf(stderr, soundLoaded ? "sound on (music %s, effects %s)\n" : "sound off: %s\n",
+                         soundLoaded ? (host->flag(AudioView::kMuteMusicPref) ? "muted" : "playing") : err.c_str(),
+                         host->flag(AudioView::kMuteSfxPref) ? "muted" : "on");
+        };
+        ensureSound();
+        onSceneCreated = [&sound](GameScene& s) {
+            s.onEvent([&sound](const GameEvent& e) { sound.onGame(e); });
+            s.onUi([&sound](UiEvent e) { sound.onUi(e); });
+        };
+        onSceneCreated(*scene);
         app::installInput();
         // Start screen first (unless --level was given), and every level change through the iris
         // transition: the scene is swapped while the screen is covered (step 3).
@@ -772,6 +842,7 @@ int main(int argc, char** argv) {
             levels.push_back({"L" + std::to_string(i), lj.is_object() ? lj.value("name", std::string()) : std::string()});
         }
         auto startScreen = std::make_unique<StartScreen>(res, strings, levels);
+        startScreen->onUi([&sound](UiEvent e) { sound.onUi(e); });
         bool onStart = !args.levelGiven && startState.is_null();
         const double startedAt = GetTime();
         LevelTransition transition;
@@ -812,6 +883,8 @@ int main(int argc, char** argv) {
             const Vec2f mouse = fv(viewport.screenToLogical(ptr.pos));
             const bool down = ptr.down;
             if (down && !wasDown) audio.onPress();
+            ensureSound();  // web: the device opens on the first press
+            sound.update();
             if (onStart) {
                 const std::string chosen = transition.active() ? std::string() : startScreen->pointer(mouse, down, now);
                 wasDown = down;

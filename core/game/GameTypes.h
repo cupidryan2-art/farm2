@@ -49,12 +49,14 @@ enum class EventType : uint8_t {
     StateChanged,      // a = old state, b = new state
     Merged,            // entered the track
     FruitCollected,    // a = fruit id, b = column, c = color; t = exact contact time (tick fraction)
-    RefillCommitted,   // plan carried in GameEvent::refill
+    RefillCommitted,   // a = moves, b = moves from the supply pool (D39); plan via RuleEngine::drainRefills
     QuotaChanged,      // a = used, b = capacity
     Gone,              // drove off screen; quota released
     StashChanged,      // a = vehicle in the stash (or -1)
     LotShuffled,
     OutcomeChanged,    // a = Outcome, b = FailCause
+    PropUsed,          // D44: a prop was applied (a = 0 UFO, 1 claw, 2 shuffle: PropType order); before the events it causes
+    TimerTick,         // D44: the countdown passed a whole second in its last 10 s (a = seconds left)
 };
 
 struct RefillPlan;  // fwd (RefillPlanner.h)

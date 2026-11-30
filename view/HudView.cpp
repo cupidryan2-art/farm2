@@ -634,6 +634,10 @@ std::vector<PanelButton> HudView::overlayButtons(Overlay o) const {
         addRow(b, y, {btn(c_.str("retry"), SceneRequest::Retry, kStyleGray), btn(c_.str("select_level"), SceneRequest::Levels, kStyleBlue)});
         addRow(b, y, {btn(c_.str("save_game"), SceneRequest::Save, kStyleGray), btn(c_.str("load_game"), SceneRequest::Load, kStyleGray)});
         addRow(b, y, {btn(c_.str("home_page"), SceneRequest::Home, kStyleGray)});
+        // D44: music and sound effects switch separately (host preferences, see AudioView)
+        const bool musicOn = !host_.flag("pref_mute_music"), sfxOn = !host_.flag("pref_mute_sfx");
+        addRow(b, y, {btn(c_.str(musicOn ? "music_on" : "music_off"), SceneRequest::ToggleMusic, musicOn ? kStyleGreen : kStyleGray),
+                      btn(c_.str(sfxOn ? "sfx_on" : "sfx_off"), SceneRequest::ToggleSfx, sfxOn ? kStyleGreen : kStyleGray)});
     } else if (o == Overlay::PropInfo) {
         const bool owned = host_.propCount(static_cast<PropType>(propInfo_)) > 0;
         b.push_back(closeBtn(top, SceneRequest::Resume));

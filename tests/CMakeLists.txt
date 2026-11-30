@@ -14,6 +14,7 @@ add_executable(farm_tests
   test_timer.cpp
   test_supply.cpp
   test_stats.cpp
+  test_sound_events.cpp
 )
 target_link_libraries(farm_tests PRIVATE farm_core doctest::doctest farm2_warnings)
 # view/SpriteDir.h is header-only pure math; tests may include it without raylib.

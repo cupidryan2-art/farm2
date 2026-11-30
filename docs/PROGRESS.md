@@ -398,8 +398,14 @@
 - 失败率（`fast` 1 秒 + 时限，100 局）：L2 43% ✅；L3 59%（未进 60–75%，记入 SELF_REVIEW）。
 - L3 构造性有解证明（`tests/data/L3_fast_win.json`，RULES 4.6）；回放全部重新生成（L2 解、L2/L3 fast 获胜、L2/L3 死局、L2 超时）；容量牌不再压相邻车；ctest 21/21；截图 `docs/images/phase45_c_L2.png`、`phase45_c_L3.png`。
 
+### F（D44）音效 ✅（等用户试玩）
+- 素材：Kenney 5 个 CC0 包 + Happy Clappy Loop（用户手动下载到 `assets_raw/audio/`）；`tools/process_audio.py` 挑 15 个音效 + 1 首音乐进 `assets/audio/`（712 KB），来源表在 AI_USAGE 2.2。
+- core 新增通知 `PropUsed`、`TimerTick`（不改状态）；`view/AudioView` 订阅 EventBus + `UiBus`；暂停菜单"音乐 / 音效"开关存桌面偏好；水果上车节流。事件 → 音效对照表见 D44。
+- 测试：`tests/test_sound_events.cpp`（3 个）、ctest `sound_check_*`（3 个）；ctest 24/24；截图 `docs/images/phase45_f_pause.png`。
+
 ### 下一步
-- **做 F（D44 音效）**，然后 E（D43 封面）。
+- **等用户试玩 F**（音色、音量、节流）；E（D43 封面）等用户确认后再做。
+- （历史）做 F（D44 音效），然后 E（D43 封面）。
 - （历史）**等用户看 A 的汇报后做 C（D41）**：C 时先请用户决定 D47（大车与配色段长）；C 完成后按 D46 重新标定 L2、L3 时限和 urgentPos，复查 L2 不单调、L3 求解器验证、车尾容量牌压车角（验收项）。
 - （历史）做 A（D39）：补给池；做完先按 D39 跑 urgentPos 五档失败率（口径 = `fast` 1 秒 + 时限），用数据定方向，再进 C。
 - （历史）B 已完成，等用户试玩并决定 D46 后做 A（D39）。

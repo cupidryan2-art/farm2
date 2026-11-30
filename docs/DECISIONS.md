@@ -575,11 +575,37 @@
 - **提出者**：我；三个方案 AI。
 - **状态**：⏳ 方案已确认，待实现。
 
-## D44 音效（原第 4 步）⏳（Phase 4.5 F）
+## D44 音效（原第 4 步）✅（Phase 4.5 F，等我试玩）
 - **来源**：我。来源已确认：Kenney 6 个 CC0 包（interface-sounds、impact-sounds、ui-audio、music-jingles、digital-audio、casino-audio）；背景音乐 OpenGameArt "Happy Clappy Loop"（OwlishMedia，CC0）。
 - **决定**（我）：挪到 A–E 之后做；新增倒计时滴答、超时、×2 切换的音效。时间不够时只做音效、不放背景音乐。只在桌面版接入（网页版不再维护，D45）。
 - **提出者**：我；来源 AI 查找、我确认。
-- **状态**：⏳ 方案已确认，未开始。
+- **F 的要求**（我，2026-12-01）：只做桌面版；按已核实的 CC0 来源取素材（Kenney 包 + Happy Clappy Loop，UI Audio 备用包不用）；原始包放 `assets_raw/`，只把用到的文件转成 OGG 放 `assets/audio/`；至少覆盖下表的事件，水果上车要节流；播放全部由表现层订阅 EventBus 触发，规则层不知道声音；暂停菜单里音乐、音效分开静音，存进桌面端偏好；每个文件的来源、作者、授权写进 AI_USAGE；背景音乐偏小。素材最后由我手动下载（AI 在 Kenney 网站上的下载被拒，见 AI_USAGE 2.2）。
+- **实现**（AI）：
+  - core 只多发两种**通知**（不改任何状态）：`PropUsed`（道具生效，先于它引起的事件）、`TimerTick`（倒计时最后 10 秒每过一整秒一次）；`RefillCommitted` 的 b = 其中来自补给池的个数。
+  - `view/AudioView` 订阅 core 的 EventBus 和表现层的 `UiBus`（按钮、×1/×2，`view/UiEvents.h`）；app 只在交互运行时创建它，离线运行（截图、回放、ctest）没有声音。
+  - 节流：同一 tick 的多个水果上车只响一次，另外两次之间至少 60 ms（×2 时也不连成一片）；补位 250 ms、回弹 80 ms；同一辆车回弹期间再点不再响。飞碟的派车由道具音代替点车音。
+  - 静音：暂停菜单最下一行"音乐：开 / 关""音效：开 / 关"，偏好 `pref_mute_music`、`pref_mute_sfx`（桌面 `saves/prefs.txt`）。
+  - 音量（`assets/audio/audio.json`，按实测响度定）：音乐 0.22（原曲平均 −22.8 dB），音效 0.3–1.0，常响的水果 0.45、补位 0.3。
+
+| 事件（来源） | 音效文件 |
+|---|---|
+| 点车派出（`Dispatched`） | car_tap.ogg |
+| 车被挡回弹（`Bumped`，重复点击不响） | car_bump.ogg |
+| 水果上车（`FruitCollected`，节流） | fruit_load.ogg |
+| 满载离场（`StateChanged` → Leaving） | car_full_leave.ogg |
+| 补位 / 补给飞入（`RefillCommitted`） | refill.ogg |
+| 飞碟（`PropUsed` 0） | prop_ufo.ogg |
+| 抓钩（`PropUsed` 1） | prop_claw.ogg |
+| 刷新（`PropUsed` 2） | prop_shuffle.ogg |
+| 倒计时最后 10 秒（`TimerTick`） | timer_tick.ogg |
+| 超时（`OutcomeChanged` Fail / Timeout） | fail_timeout.ogg |
+| 死局（`OutcomeChanged` Fail / Deadlock） | fail_deadlock.ogg |
+| 胜利（`OutcomeChanged` Win） | win.ogg |
+| ×1 / ×2 切换（`UiEvent::SpeedX1 / X2`） | speed_x1.ogg / speed_x2.ogg |
+| 按钮点击（`UiEvent::Button`：菜单、结算、暂停、道具按钮、开始页） | button.ogg |
+| 背景音乐（循环） | music_happy_clappy.ogg |
+
+- **状态**：✅ 单元测试 "Sound events (D44): …"（3 个）；ctest `sound_check_L2_win`、`sound_check_L2_timeout`、`sound_check_L3_deadlock`（文件都能解码，胜利 / 超时 / 死局回放里每个要发声的事件都有文件）；ctest 24/24；截图 `docs/images/phase45_f_pause.png`。音色和音量 AI 没有试听，等我试玩。
 
 ## D45 网页版不再维护 ✅（范围调整）
 - **来源**：我（2026-11-30，确认 Phase 4.5 方案时）。

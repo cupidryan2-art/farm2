@@ -301,6 +301,7 @@ void RuleEngine::apply(const Command& c) {
             Vehicle* v = vehicle(c.target);
             if (!propOk || !v || v->state != VehicleState::InParking) { emit(EventType::NotWaiting, c.target); return; }
             if (!m_.slots.hasFree()) { emit(EventType::SlotsFull, v->id); return; }
+            emit(EventType::PropUsed, v->id, 0);
             v->stall = m_.slots.reserve(v->id);  // still takes a quota
             m_.lot.remove(v->id);                // lifted over the blockers
             v->liftFrom = world_.net.lotCarCenter(v->lotPose);
@@ -318,6 +319,7 @@ void RuleEngine::apply(const Command& c) {
                 emit(EventType::NotWaiting, c.target);
                 return;
             }
+            emit(EventType::PropUsed, v->id, 1);
             setState(*v, VehicleState::Stashed);
             release(*v);  // the stash does not count against the quota
             m_.stash = v->id;
@@ -349,6 +351,7 @@ void RuleEngine::apply(const Command& c) {
                 }
                 m_.lot = lot;
             }
+            emit(EventType::PropUsed, kInvalidId, 2);
             emit(EventType::LotShuffled);
             ++m_.stats.propsUsed;
             rescue();
@@ -603,7 +606,9 @@ void RuleEngine::refillIfNeeded() {
     std::string why;
     const bool ok = commitRefill(m_.board, plan, &why);
     FARM_ASSERT(ok, "planned refill failed validation: " + why);
-    emit(EventType::RefillCommitted, kInvalidId, static_cast<int>(plan.moves.size()));
+    int fromSupply = 0;
+    for (const auto& m : plan.moves) fromSupply += m.fromSupply ? 1 : 0;
+    emit(EventType::RefillCommitted, kInvalidId, static_cast<int>(plan.moves.size()), fromSupply);
     refills_.push_back(std::move(plan));
 }
 
@@ -688,7 +693,12 @@ void RuleEngine::step() {
     m_.peakQuota = std::max(m_.peakQuota, m_.slots.used());
     ++m_.tick;
     // 5. time limit (D40), then the outcome (evaluated on the state at the end of the tick)
-    if (m_.outcome == Outcome::Playing && m_.timeLeft > 0) --m_.timeLeft;
+    if (m_.outcome == Outcome::Playing && m_.timeLeft > 0) {
+        --m_.timeLeft;
+        // D44: one notification per whole second in the last 10 s (the view's countdown tick sound)
+        if (m_.timeLeft > 0 && m_.timeLeft % kTicksPerSecond == 0 && m_.timeLeft <= 10 * kTicksPerSecond)
+            emit(EventType::TimerTick, kInvalidId, static_cast<int>(m_.timeLeft / kTicksPerSecond));
+    }
     evaluateOutcome();
 }
 

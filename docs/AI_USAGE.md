@@ -28,6 +28,30 @@
   - 待办（Phase 4）：在仓库中附上 OFL 1.1 全文。
 - **风格化拉丁字体**（已停用）：资源包 `font.zip` 里的 PoetsenOne、Passion One（SIL OFL 1.1）曾用于 "LEVEL 1" 和数字；第 3 步去掉中英混搭后不再发布。
   - 待办（Phase 4）：在仓库中附上 OFL 1.1 全文。
+- **音效与背景音乐**（Phase 4.5 F，D44；全部 CC0 1.0，`http://creativecommons.org/publicdomain/zero/1.0/`）：
+  - 获取方式：来源由 AI 查找、用户确认（D44）。Kenney 网站拒绝命令行下载，AI 在内置浏览器里下载到 casino-audio、interface-sounds 两个包后，用户要求停止，其余三个包和音乐由**用户手动下载**，放在 `assets_raw/audio/`（不进仓库）。转换前逐个检查：5 个 zip 完整性校验通过，434 个 OGG 都能解码、时长都大于 0（最短的 click_002–005 本身就是 10 ms，不是截断）；HappyClappyLoop.wav 17.44 s、44.1 kHz 立体声（之前 AI 下载中断的那个只有 1.8 s，已被用户替换）。
+  - `tools/process_audio.py` 只挑用到的 15 个音效 + 1 首音乐放进 `assets/audio/`（共 712 KB）：Kenney 的 OGG 原样复制；`prop_shuffle` 截到 1.2 s 并淡出，音乐由 WAV 转 OGG（ffmpeg 内置 Vorbis 编码器）。音量写在 `assets/audio/audio.json`。
+
+| 文件（`assets/audio/`） | 来源包 / 原文件 | 作者 | 授权 |
+|---|---|---|---|
+| car_tap | Kenney Interface Sounds / select_001.ogg（`https://kenney.nl/assets/interface-sounds`） | Kenney（kenney.nl） | CC0 |
+| car_bump | Kenney Impact Sounds / impactSoft_medium_000.ogg（`https://kenney.nl/assets/impact-sounds`） | Kenney | CC0 |
+| fruit_load | Kenney Interface Sounds / pluck_001.ogg | Kenney | CC0 |
+| car_full_leave | Kenney Interface Sounds / confirmation_001.ogg | Kenney | CC0 |
+| refill | Kenney Interface Sounds / drop_002.ogg | Kenney | CC0 |
+| prop_ufo | Kenney Digital Audio / phaserUp1.ogg（`https://kenney.nl/assets/digital-audio`） | Kenney | CC0 |
+| prop_claw | Kenney Impact Sounds / impactMetal_light_000.ogg | Kenney | CC0 |
+| prop_shuffle | Kenney Casino Audio / card-shuffle.ogg（`https://kenney.nl/assets/casino-audio`），截 1.2 s | Kenney | CC0 |
+| timer_tick | Kenney Interface Sounds / tick_002.ogg | Kenney | CC0 |
+| fail_timeout | Kenney Music Jingles / Pizzicato jingles / jingles_PIZZI14.ogg（`https://kenney.nl/assets/music-jingles`） | Kenney | CC0 |
+| fail_deadlock | Kenney Music Jingles / jingles_PIZZI01.ogg | Kenney | CC0 |
+| win | Kenney Music Jingles / jingles_PIZZI02.ogg | Kenney | CC0 |
+| speed_x2 / speed_x1 | Kenney Interface Sounds / toggle_001.ogg / toggle_002.ogg | Kenney | CC0 |
+| button | Kenney Interface Sounds / click_001.ogg | Kenney | CC0 |
+| music_happy_clappy | OpenGameArt "Happy Clappy Loop" / HappyClappyLoop.wav（`https://opengameart.org/content/happy-clappy-loop`） | OwlishMedia | CC0 |
+
+  - 选择方式（AI）：按文件名的含义挑；三段结尾音乐用音高走向区分（AI 对每段算开头和结尾的主频：PIZZI02 260 → 415 Hz 上行作胜利，PIZZI14、PIZZI01 下行作超时、死局）。**AI 没有试听**，音色是否合适以用户试玩为准。
+  - UI Audio 包（备用）按用户决定没有使用。
 - **代码依赖**（CMake FetchContent 在构建时拉取，不提交进仓库）：raylib 5.5（zlib）、nlohmann/json 3.11.3（MIT）、doctest 2.4.11（MIT）。
 
 ### 2.3 程序绘制 / 占位资源

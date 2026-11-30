@@ -45,6 +45,7 @@ std::vector<PanelButton> StartScreen::buttons() const {
 }
 
 std::string StartScreen::onButton(const PanelButton& b) {
+    ui_.publish(UiEvent::Button);
     switch (b.action) {
         case SceneRequest::GoLevel: return b.level;
         case SceneRequest::Levels: levelsPage_ = true; return {};

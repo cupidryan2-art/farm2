@@ -31,6 +31,7 @@ struct GameScene::Impl {
     double accumulator = 0.0;
     int speed = 1;              // D42: logic ticks per 1/60 s of wall time in update()
     bool pressedSpeed = false;
+    UiBus ui;  // D44: buttons announce themselves here (sound); the rules never see it
     std::function<void()> beforeTick;
     SceneRequest request = SceneRequest::None;
     int select = -1;        // prop waiting for its target (PropType index), -1 none
@@ -132,6 +133,13 @@ struct GameScene::Impl {
                 hud->setHidden(true);
                 break;
             case SceneRequest::Resume: openOverlay(Overlay::None); break;
+            case SceneRequest::ToggleMusic:  // D44: host preferences, read by the audio view every frame
+            case SceneRequest::ToggleSfx: {
+                const char* key = r == SceneRequest::ToggleMusic ? "pref_mute_music" : "pref_mute_sfx";
+                if (host.flag(key)) host.clearFlag(key);
+                else host.setFlag(key);
+                break;
+            }
             case SceneRequest::Levels: openOverlay(Overlay::Levels); break;
             case SceneRequest::Back: openOverlay(Overlay::Pause); break;
             case SceneRequest::PropUse: {
@@ -154,6 +162,7 @@ struct GameScene::Impl {
         }
     }
     void onButton(const PanelButton& b) {
+        ui.publish(UiEvent::Button);
         if (b.action == SceneRequest::GoLevel) requestedLevel = b.level;
         onRequest(b.action);
     }
@@ -345,6 +354,7 @@ int GameScene::revivesLeft() const { return d_->hud->revivesLeft(); }
 int GameScene::speed() const { return d_->speed; }
 void GameScene::onBeforeTick(std::function<void()> f) { d_->beforeTick = std::move(f); }
 void GameScene::onEvent(std::function<void(const GameEvent&)> f) { d_->ctl->bus().subscribe(std::move(f)); }
+void GameScene::onUi(UiBus::Handler f) { d_->ui.subscribe(std::move(f)); }
 
 void GameScene::submit(const Command& c) { d_->ctl->replay(c); }
 
@@ -474,13 +484,19 @@ void GameScene::pointer(Vec2f p, bool down) {
     if (released && d.pressedSpeed) {
         d.pressedSpeed = false;
         d.hud->noteRelease(HudView::kKeySpeed);
-        if (d.speedLive() && CheckCollisionPointRec(rv(p), d.hud->speedHitRect())) d.setSpeed(3 - d.speed);
+        if (d.speedLive() && CheckCollisionPointRec(rv(p), d.hud->speedHitRect())) {
+            d.setSpeed(3 - d.speed);
+            d.ui.publish(d.speed == 2 ? UiEvent::SpeedX2 : UiEvent::SpeedX1);
+        }
         return;
     }
     if (released && d.pressedPause) {
         d.pressedPause = false;
         d.hud->noteRelease(HudView::kKeyPause);
-        if (CheckCollisionPointRec(rv(p), d.hud->pauseRect())) d.openOverlay(Overlay::Pause);
+        if (CheckCollisionPointRec(rv(p), d.hud->pauseRect())) {
+            d.ui.publish(UiEvent::Button);
+            d.openOverlay(Overlay::Pause);
+        }
         return;
     }
     if (pressed) {
@@ -507,7 +523,10 @@ void GameScene::pointer(Vec2f p, bool down) {
             d.onButton(buttons[static_cast<size_t>(d.pressedPanel)]);
         if (d.pressedPanel >= 0) d.hud->noteRelease(HudView::kKeyResult + d.pressedPanel);
         if (d.pressedProp >= 0) d.hud->noteRelease(HudView::kKeyProp + d.pressedProp);
-        if (d.pressedProp >= 0 && CheckCollisionPointRec(rv(p), d.hud->propHitRect(d.pressedProp))) d.onPropTap(d.pressedProp);
+        if (d.pressedProp >= 0 && CheckCollisionPointRec(rv(p), d.hud->propHitRect(d.pressedProp))) {
+            d.ui.publish(UiEvent::Button);
+            d.onPropTap(d.pressedProp);
+        }
         d.pressedPanel = d.pressedProp = -1;
     }
 }

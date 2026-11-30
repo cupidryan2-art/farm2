@@ -1,0 +1,22 @@
+{
+  "comment": "D44: volumes (0..1) per sound; files are made by tools/process_audio.py, sources in docs/AI_USAGE.md. The music stays well under the sound effects.",
+  "music": { "file": "music_happy_clappy.ogg", "volume": 0.22 },
+  "sounds": {
+    "car_tap": 0.8,
+    "car_bump": 0.7,
+    "fruit_load": 0.45,
+    "car_full_leave": 0.55,
+    "refill": 0.3,
+    "prop_ufo": 0.8,
+    "prop_claw": 0.9,
+    "prop_shuffle": 1.0,
+    "timer_tick": 0.9,
+    "fail_timeout": 0.8,
+    "fail_deadlock": 0.8,
+    "win": 0.8,
+    "speed_x2": 0.6,
+    "speed_x1": 0.6,
+    "button": 1.0
+  },
+  "throttle": { "fruit_load": 0.06, "refill": 0.25, "car_bump": 0.08 }
+}

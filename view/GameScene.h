@@ -25,6 +25,7 @@
 #include "core/controller/GameController.h"
 #include "view/HudView.h"
 #include "view/ResourceManager.h"
+#include "view/UiEvents.h"
 
 namespace farm::view {
 
@@ -44,8 +45,10 @@ public:
     int revivesLeft() const;  // D40: revives left this level (shared by both fail causes)
     // Tests (x1 / x2 consistency): called right before every logic tick, whatever drives it.
     void onBeforeTick(std::function<void()> f);
-    // Debugging aid: called for every rule event after each tick.
+    // Every rule event after each tick (the audio view, debugging aids).
     void onEvent(std::function<void(const GameEvent&)> f);
+    // D44: presentation events (a menu / prop / pause button fired, x1 / x2 switched).
+    void onUi(UiBus::Handler f);
     // Offline playback: queue a recorded command (applied at the start of tick max(c.tick, now)).
     void submit(const Command& c);
     // Interpolation factor within the current tick for the next draw (offline: 1 = latest tick).

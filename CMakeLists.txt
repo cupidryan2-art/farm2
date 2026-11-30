@@ -93,6 +93,13 @@ if(FARM2_BUILD_TESTS)
                COMMAND farm2 --level ${lv} --replay ${CMAKE_SOURCE_DIR}/tests/data/${lv}_fast_win.json --speed-check)
       set_tests_properties(speed_x1_x2_identical_${lv} PROPERTIES PASS_REGULAR_EXPRESSION "x1 and x2 identical")
     endforeach()
+    # D44: every sound file decodes, and every event of a win / a timeout / a deadlock (plus the
+    # props and the UI events) has its sound
+    add_test(NAME sound_check_L2_win COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/tests/data/L2_fast_win.json --sound-check)
+    add_test(NAME sound_check_L2_timeout COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L2_timeout.json --sound-check)
+    add_test(NAME sound_check_L3_deadlock COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --sound-check)
+    set_tests_properties(sound_check_L2_win sound_check_L2_timeout sound_check_L3_deadlock
+                         PROPERTIES PASS_REGULAR_EXPRESSION "0 missing -> all sounds present")
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json

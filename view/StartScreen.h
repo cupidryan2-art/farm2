@@ -10,6 +10,7 @@
 #include "view/HudView.h"
 #include "view/ResourceManager.h"
 #include "view/Skin.h"
+#include "view/UiEvents.h"
 
 namespace farm::view {
 
@@ -23,8 +24,10 @@ public:
     // same button. Returns the level to start ("" = nothing chosen yet).
     std::string pointer(Vec2f p, bool down, double now);
     std::string tap(Vec2f p);  // offline: an instant click
+    void onUi(UiBus::Handler f) { ui_.subscribe(std::move(f)); }  // D44: a button fired (sound)
 
 private:
+    UiBus ui_;
     std::vector<PanelButton> buttons() const;
     std::string onButton(const PanelButton& b);
     const Font& zh() const;

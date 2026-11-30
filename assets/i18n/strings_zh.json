@@ -97,5 +97,9 @@
   "start_game": "开始游戏",
   "start_subtitle": "派出小车 · 沿路收集水果",
   "home_page": "返回首页",
+  "music_on": "音乐：开",
+  "music_off": "音乐：关",
+  "sfx_on": "音效：开",
+  "sfx_off": "音效：关",
   "level_title": "第{n}关 · {name}"
 }
