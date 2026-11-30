@@ -6,6 +6,7 @@
 
 #include "core/game/GameTypes.h"
 #include "view/SceneContext.h"
+#include "view/Skin.h"
 
 namespace farm::view {
 
@@ -13,10 +14,10 @@ class VehicleView;
 
 class FxView {
 public:
-    FxView(SceneContext& ctx, const VehicleView& vehicles) : c_(ctx), vehicles_(vehicles) {}
+    FxView(SceneContext& ctx, const VehicleView& vehicles) : c_(ctx), vehicles_(vehicles), skin_(ctx.res) {}
 
     void onEvent(const GameEvent& e);
-    void toast(const std::string& text, double atTick);
+    void toast(const std::string& text, double atTick, const char* icon = nullptr);
 
     void drawFlights();  // above the cars
     void drawBursts();   // particles: a fruit lands on a roof, a car becomes full
@@ -43,11 +44,13 @@ private:
     struct Toast {
         std::string text;
         double start;
+        const char* icon;  // assets/ui sprite on the left, or null
     };
     SceneContext& c_;
     const VehicleView& vehicles_;
     std::vector<Flight> flights_;
     std::vector<Toast> toasts_;
+    Skin skin_;
 };
 
 } // namespace farm::view

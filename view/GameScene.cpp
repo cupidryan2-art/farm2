@@ -365,10 +365,10 @@ void GameScene::draw() {
         DrawRectangle(0, 0, 1080, 1920, {20, 14, 8, 130});
         for (const auto& v : d.model.vehicles)
             if (d.propTarget(d.select, v.id)) d.vehicles->drawHighlighted(v.id, pulse);
-        d.hud->drawBanner(d.ctx->str(d.select == 0 ? "prop_hint_ufo" : "prop_hint_claw") + "  ·  " + d.ctx->str("prop_cancel_hint"),
-                          pulse);
+        d.hud->drawBanner(d.ctx->str(d.select == 0 ? "prop_hint_ufo" : "prop_hint_claw") + " · " + d.ctx->str("prop_cancel_hint"),
+                          pulse, d.select == 0 ? "ui/icon_ufo.png" : "ui/icon_claw.png");
     } else if (d.model.outcome == Outcome::Fail && d.hud->hidden()) {
-        d.hud->drawBanner(d.ctx->str("use_props_banner"), 0.f);
+        d.hud->drawBanner(d.ctx->str("use_props_banner"), 0.f, "ui/icon_prop_count.png");
     } else if (d.tutorial < 3 && d.model.outcome == Outcome::Playing) {  // L1 tutorial
         if (d.tutorial == 1 && d.tutorialUntil >= 0 && d.ctx->renderTick > d.tutorialUntil) {
             d.tutorial = 2;
@@ -378,13 +378,13 @@ void GameScene::draw() {
         const float t = static_cast<float>(d.ctx->renderTick);
         if (d.tutorial == 0) {
             if (const VehicleId v = d.tutorialCar(); v != kInvalidId) {
-                d.hud->drawBanner(d.ctx->str("tutorial_tap"), 0.5f + 0.5f * std::sin(t * 0.1f));
+                d.hud->drawBanner(d.ctx->str("tutorial_tap"), 0.5f + 0.5f * std::sin(t * 0.1f), "ui/hand_point.png");
                 d.hud->drawHand(d.vehicles->pose(v).pos, t);
             }
         } else if (d.tutorial == 1) {
             d.hud->drawBanner(d.ctx->str("tutorial_collect"), 0.f);
         } else if (d.tutorial == 2) {
-            d.hud->drawBanner(d.ctx->str("tutorial_hearts"), 0.5f + 0.5f * std::sin(t * 0.1f));
+            d.hud->drawBanner(d.ctx->str("tutorial_hearts"), 0.5f + 0.5f * std::sin(t * 0.1f), "ui/icon_heart.png");
         }
     }
     d.fx->drawToasts();

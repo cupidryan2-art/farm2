@@ -5,14 +5,13 @@
 
 #include "view/DrawUtil.h"
 #include "view/Interp.h"
+#include "view/Skin.h"
 #include "view/TextUtil.h"
 
 namespace farm::view {
 namespace {
 constexpr Color kBg{240, 228, 203, 255};
 constexpr Color kBgDeep{230, 214, 184, 255};
-constexpr Color kFloor{222, 203, 168, 255};
-constexpr Color kFloorLine{208, 187, 150, 255};
 } // namespace
 
 BoardView::BoardView(SceneContext& ctx) : c_(ctx) {
@@ -99,16 +98,21 @@ void BoardView::bakeGround() {
     // parking floor: striped border, faint bay grid
     const float hc = L.halfCell(), gx = L.parkingOriginX(), gy = L.parkingOriginY;
     const float gw = static_cast<float>(L.parkingCols) * hc, gh = static_cast<float>(L.parkingRows) * hc;
-    roundedPanel({gx - 14, gy - 14, gw + 28, gh + 28}, 24, {236, 206, 120, 255}, kFloorLine);
-    for (float x = gx - 14; x < gx + gw + 14; x += 36.f)  // hazard stripes on the border
-        DrawTriangle({x, gy - 14}, {x + 10, gy - 4}, {x + 18, gy - 14}, {255, 236, 170, 160});
-    DrawRectangleRounded({gx - 6, gy - 6, gw + 12, gh + 12}, 0.06f, 8, kFloor);
+    // (D37 #6) the frame is the popups' panel skin at a small scale, 20 px outside the cars (so it
+    // never runs under them, and ends above the prop bar), a light floor with a soft shade under
+    // the top edge, and faint bay lines
+    const Skin skin(c_.res);
+    DrawRectangleRounded({gx - 16, gy - 10, gw + 32, gh + 32}, 0.08f, 12, {120, 84, 40, 50});  // drop shadow
+    skin.tile({gx - 20, gy - 20, gw + 40, gh + 40});
+    DrawRectangleRounded({gx - 7, gy - 7, gw + 14, gh + 14}, 0.06f, 10, {236, 224, 198, 255});
+    DrawRectangleGradientV(static_cast<int>(gx - 4), static_cast<int>(gy - 6), static_cast<int>(gw + 8), 26, {190, 166, 126, 90},
+                           {236, 224, 198, 0});
     for (int cx = 1; cx < L.parkingCols / 2; ++cx)
         DrawLineEx({gx + static_cast<float>(cx) * 2.f * hc, gy + 4}, {gx + static_cast<float>(cx) * 2.f * hc, gy + gh - 4}, 2.f,
-                   {255, 250, 236, 70});
+                   {255, 252, 244, 110});
     for (int cy = 1; cy < L.parkingRows / 2; ++cy)
         DrawLineEx({gx + 4, gy + static_cast<float>(cy) * 2.f * hc}, {gx + gw - 4, gy + static_cast<float>(cy) * 2.f * hc}, 2.f,
-                   {255, 250, 236, 70});
+                   {255, 252, 244, 110});
     EndTextureMode();
 }
 

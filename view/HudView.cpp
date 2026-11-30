@@ -32,7 +32,45 @@ void HudView::drawTopBar(bool pausePressed) {
     std::string title = c_.str("level_title");
     if (const auto k = title.find("{n}"); k != std::string::npos) title.replace(k, 3, std::to_string(levelNumber_));
     if (const auto k = title.find("{name}"); k != std::string::npos) title.replace(k, 6, c_.world.level.name);
-    drawTextOutlined(c_.zh(), title.c_str(), {540, y + h / 2}, 40, 3, {255, 196, 60, 255}, kOutline, 3.f, false);
+    // a hint takes the title's place (D37 #4): cross-fade over 0.2 s (wall time: hints also show
+    // while the game is frozen)
+    // frames that are not drawn continuously (offline screenshots draw only some frames) jump
+    // straight to the target instead of fading
+    const double gap = uiTime_ - hintTime_;
+    hintTime_ = uiTime_;
+    if (!hint_.empty()) { shownHint_ = hint_; shownIcon_ = hintIcon_; }
+    const float target = hint_.empty() ? 0.f : 1.f;
+    if (gap < 0.0 || gap > 0.1) hintK_ = target;
+    else hintK_ = std::clamp(hintK_ + static_cast<float>(gap / 0.2) * (target > 0.f ? 1.f : -1.f), 0.f, 1.f);
+    if (hintK_ < 1.f) {
+        uiAlpha() = 1.f - hintK_;
+        drawTextOutlined(c_.zh(), title.c_str(), {540, y + h / 2}, 40, 3, {255, 196, 60, 255}, kOutline, 3.f, false);
+        uiAlpha() = 1.f;
+    }
+    if (hintK_ > 0.f && !shownHint_.empty()) {
+        // the hint pill spans the space between the pause button and the hearts
+        const float x0 = pauseRect().x + pauseRect().width + 16.f, x1 = heartCenter(0).x - 46.f - 16.f;
+        const float s = 1.f + 0.03f * hintPulse_, cx = (x0 + x1) / 2, w = (x1 - x0) * s, hh = (h + 8.f) * s;
+        const Rectangle r{cx - w / 2, y - 4.f - (hh - h - 8.f) / 2, w, hh};
+        uiAlpha() = hintK_;
+        skin_.pill({r.x + 3, r.y + 7, r.width - 6, r.height}, {40, 24, 10, 60});
+        skin_.pill(r, {255, 236, 170, 255});
+        float size = 36.f;
+        const float iconW = shownIcon_ ? 46.f : 0.f;
+        float tw = measureVisible(c_.zh(), shownHint_.c_str(), size, 2).width;
+        if (tw + iconW + 48.f > r.width) {
+            size *= (r.width - iconW - 48.f) / tw;
+            tw = measureVisible(c_.zh(), shownHint_.c_str(), size, 2).width;
+        }
+        const float left = cx - (tw + iconW) / 2;
+        if (shownIcon_) {
+            const Texture2D& t = c_.res.texture(shownIcon_);
+            drawSpriteScaled(t, {left + 18.f, r.y + r.height / 2}, 40.f / static_cast<float>(std::max(t.width, t.height)));
+        }
+        drawTextCentered(c_.zh(), shownHint_.c_str(), {left + iconW + tw / 2, r.y + r.height / 2}, size, 2, kInk);
+        uiAlpha() = 1.f;
+    }
+    hint_.clear();
     const Rectangle r = pauseRect();
     const float press = pressOf(kKeyPause, pausePressed);
     skin_.pill({r.x + 2, r.y + 9, r.width - 4, r.height}, {40, 24, 10, 60});  // shadow
@@ -282,15 +320,10 @@ void HudView::drawPropIcon(int which, Vector2 c, float a, float size) {
     drawSpriteScaled(t, c, size / static_cast<float>(std::max(t.width, t.height)), 0.f, withAlpha(WHITE, a));
 }
 
-void HudView::drawBanner(const std::string& text, float pulse) {
-    const float y = c_.layout().topBarY + c_.layout().topBarH + 26.f;
-    const TextBox tb = measureVisible(c_.zh(), text.c_str(), 40, 2);
-    const float w = tb.width + 90.f;
-    const Rectangle r{540 - w / 2, y, w, 76};
-    DrawRectangleRounded({r.x, r.y + 6, r.width, r.height}, 0.9f, 12, {60, 40, 20, 90});
-    DrawRectangleRounded(r, 0.9f, 12, withAlpha({255, 214, 90, 255}, 0.92f + 0.08f * pulse));
-    DrawRectangleRoundedLinesEx(r, 0.9f, 12, 4.f, {214, 150, 40, 255});
-    drawTextCentered(c_.zh(), text.c_str(), {540, y + 38}, 40, 2, kInk);
+void HudView::drawBanner(const std::string& text, float pulse, const char* icon) {
+    hint_ = text;
+    hintIcon_ = icon;
+    hintPulse_ = pulse;
 }
 
 void HudView::drawHand(Vec2f tip, float t) {

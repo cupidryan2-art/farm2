@@ -68,7 +68,10 @@ public:
     Rectangle propHitRect(int i) const;  // the tap area: propRect grown by layout props.hitMargin (D35)
     // pressed: index of the prop button under a held pointer (-1 none); press in [0, 1]
     void drawProps(const std::array<PropUi, 3>& states, int pressed);
-    void drawBanner(const std::string& text, float pulse);
+    // A hint for this frame (tutorial, prop target, rescue mode): shown in the top bar in place
+    // of the level title (D37 #4: the space below the bar belongs to the fruits), with an
+    // optional icon (assets/ui) on its left. Call before drawTopBar, every frame it shows.
+    void drawBanner(const std::string& text, float pulse, const char* icon = nullptr);
     // L1 tutorial: a pointing hand whose fingertip taps `tip` (t = ticks, drives the tap loop).
     void drawHand(Vec2f tip, float t);
 
@@ -105,6 +108,11 @@ private:
     int propsUsed_ = 0;
     std::vector<LevelEntry> levels_;
     int propInfo_ = 0;
+    std::string hint_, shownHint_;  // hint asked for this frame / the one being shown (fades)
+    const char* hintIcon_ = nullptr;
+    const char* shownIcon_ = nullptr;
+    float hintPulse_ = 0.f, hintK_ = 0.f;  // hintK_: 0 = title, 1 = hint
+    double hintTime_ = -1e9;
     Skin skin_;
     double uiTime_ = 0.0, releasedAt_ = -1e9, resultClosingAt_ = -1e9;
     int releasedKey_ = -1;

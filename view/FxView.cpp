@@ -26,18 +26,18 @@ void FxView::onEvent(const GameEvent& e) {
         }
         case EventType::SlotsFull: toast(c_.str("slots_full"), static_cast<double>(e.tick)); break;
         case EventType::Bumped:
-            if (e.c == 0) toast(c_.str(e.b ? "blocked_heart" : "blocked"), static_cast<double>(e.tick));
+            if (e.c == 0) toast(c_.str(e.b ? "blocked_heart" : "blocked"), static_cast<double>(e.tick), e.b ? "ui/icon_heart.png" : nullptr);
             break;
         default: break;
     }
 }
 
-void FxView::toast(const std::string& text, double atTick) {
+void FxView::toast(const std::string& text, double atTick, const char* icon) {
     if (!toasts_.empty() && toasts_.back().text == text && atTick - toasts_.back().start < 20.0) {
         toasts_.back().start = atTick;  // repeated tap: keep one toast, restart its timer
         return;
     }
-    toasts_.push_back({text, atTick});
+    toasts_.push_back({text, atTick, icon});
     if (toasts_.size() > 2) toasts_.erase(toasts_.begin());
 }
 
@@ -131,15 +131,27 @@ void FxView::drawToasts() {
     const double now = c_.renderTick, life = c_.timing.toastSeconds * kTicksPerSecond;
     toasts_.erase(std::remove_if(toasts_.begin(), toasts_.end(), [&](const Toast& t) { return now - t.start > life; }),
                   toasts_.end());
-    // over the plaza band between the stalls and the lane, far from the HUD
+    // over the plaza band between the stalls and the lane, far from the HUD. A skinned pill
+    // (D37 #5): pops in (rises and grows), fades out at the end.
     float y = (c_.layout().stallRowY + c_.layout().laneY) * 0.5f + 30.f;
-    for (auto it = toasts_.rbegin(); it != toasts_.rend(); ++it, y -= 86.f) {
+    for (auto it = toasts_.rbegin(); it != toasts_.rend(); ++it, y -= 92.f) {
         const float age = static_cast<float>((now - it->start) / life);
-        const float a = age > 0.8f ? (1.f - age) / 0.2f : 1.f;
-        const TextBox box = measureVisible(c_.zh(), it->text.c_str(), 40, 2);
-        const float w = box.width + 64.f;
-        DrawRectangleRounded({540.f - w / 2, y - 34.f, w, 68.f}, 0.6f, 10, withAlpha({50, 40, 32, 255}, 0.82f * a));
-        drawTextCentered(c_.zh(), it->text.c_str(), {540, y}, 40, 2, withAlpha(WHITE, a));
+        const float in = clamp01(age / 0.12f), a = age > 0.8f ? (1.f - age) / 0.2f : clamp01(age / 0.06f);
+        const float sc = 0.7f + 0.3f * easeOutBack(in), rise = 18.f * (1.f - easeOutCubic(in));
+        const float size = 38.f * sc;
+        const float iconW = it->icon ? 46.f * sc : 0.f;
+        const TextBox box = measureVisible(c_.zh(), it->text.c_str(), size, 2);
+        const float w = box.width + iconW + 72.f * sc, h = 76.f * sc, cy = y + rise;
+        uiAlpha() = a;
+        skin_.pill({540.f - w / 2 + 3, cy - h / 2 + 7, w - 6, h}, {40, 24, 10, 70});
+        skin_.pill({540.f - w / 2, cy - h / 2, w, h});
+        const float left = 540.f - (box.width + iconW) / 2;
+        if (it->icon) {
+            const Texture2D& t = c_.res.texture(it->icon);
+            drawSpriteScaled(t, {left + 18.f * sc, cy}, 40.f * sc / static_cast<float>(std::max(t.width, t.height)));
+        }
+        drawTextCentered(c_.zh(), it->text.c_str(), {left + iconW + box.width / 2, cy}, size, 2, {110, 72, 40, 255});
+        uiAlpha() = 1.f;
     }
 }
 
