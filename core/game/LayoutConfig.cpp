@@ -88,6 +88,7 @@ std::optional<LayoutConfig> loadLayoutConfig(const std::string& path, std::strin
         c.propsCenterY = pr.at("centerY").get<float>();
         c.propSize = vec(pr.at("size"));
         c.propsPitch = pr.at("pitch").get<float>();
+        c.propHitMargin = pr.value("hitMargin", 0.1f);
         return c;
     } catch (const nlohmann::json::exception& e) {
         if (error) *error = std::string("layout.json: ") + e.what();

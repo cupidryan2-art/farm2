@@ -573,7 +573,7 @@ int main(int argc, char** argv) {
         std::vector<long long> still;
         long long pauseLeft = 0, next = 20, endAt = -1;
         nlohmann::json quick;
-        const Vec2f propAt[3] = {{270, 1832}, {540, 1832}, {810, 1832}};
+        const Vec2f propAt[3] = {{210, 1828}, {540, 1828}, {870, 1828}};  // prop button centres (layout props, D35)
         for (long long t = 0; t < total; ++t) {
             const double t0 = GetTime();
             const GameModel& m = scene->model();

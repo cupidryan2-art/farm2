@@ -232,6 +232,12 @@ void HudView::drawPropDemo(int which, Rectangle box, float seconds) {
     EndScissorMode();
 }
 
+Rectangle HudView::propHitRect(int i) const {
+    const Rectangle r = propRect(i);
+    const float mx = r.width * c_.layout().propHitMargin, my = r.height * c_.layout().propHitMargin;
+    return {r.x - mx, r.y - my, r.width + 2.f * mx, r.height + 2.f * my};
+}
+
 Rectangle HudView::propRect(int i) const {
     const LayoutConfig& L = c_.layout();
     const float cx = 540.f + L.propsPitch * static_cast<float>(i - 1);
@@ -256,9 +262,9 @@ void HudView::drawProps(const std::array<PropUi, 3>& states, int pressed) {
             DrawRectangleRoundedLinesEx({f.x - 6, f.y - 6, f.width + 12, f.height + 12}, 0.3f, 12, 6.f,
                                         withAlpha({255, 220, 80, 255}, 0.6f + 0.4f * std::sin(static_cast<float>(c_.renderTick) * 0.2f)));
         const float alpha = st == PropUi::Disabled ? 0.45f : 1.f;
-        drawPropIcon(i, {f.x + f.width / 2, f.y + 38}, alpha, 66.f);
+        drawPropIcon(i, {f.x + f.width / 2, f.y + f.height * 0.38f}, alpha, f.height * 0.66f);
         const std::string label = c_.strings["props"][names[i]].get<std::string>();
-        drawTextCentered(c_.zh(), label.c_str(), {f.x + f.width / 2, f.y + f.height - 20}, 28, 1, withAlpha(kInk, alpha));
+        drawTextCentered(c_.zh(), label.c_str(), {f.x + f.width / 2, f.y + f.height - 22}, 32, 1, withAlpha(kInk, alpha));
         // badge (D31): the count while some are owned, an ad mark at 0 (tap: watch an ad for one)
         const int n = host_.propCount(static_cast<PropType>(i));
         const Vector2 b{f.x + f.width - 14, f.y + 12};

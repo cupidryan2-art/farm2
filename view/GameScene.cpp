@@ -410,7 +410,7 @@ void GameScene::tap(Vec2f p) {
         if (CheckCollisionPointRec(rv(p), b.rect)) return d.onButton(b);
     if (!buttons.empty()) return;  // the panel is modal
     for (int i = 0; i < 3; ++i)
-        if (CheckCollisionPointRec(rv(p), d.hud->propRect(i))) return d.onPropTap(i);
+        if (CheckCollisionPointRec(rv(p), d.hud->propHitRect(i))) return d.onPropTap(i);
     if (d.select >= 0) {  // choosing the prop's target: a valid car uses it, anything else cancels
         const int prop = d.select;
         d.select = -1;
@@ -470,7 +470,7 @@ void GameScene::pointer(Vec2f p, bool down) {
             if (CheckCollisionPointRec(rv(p), buttons[i].rect)) { d.pressedPanel = static_cast<int>(i); return; }
         if (buttons.empty())
             for (int i = 0; i < 3; ++i)
-                if (CheckCollisionPointRec(rv(p), d.hud->propRect(i))) {
+                if (CheckCollisionPointRec(rv(p), d.hud->propHitRect(i))) {
                     d.pressedProp = i;
                     d.pressedPropAt = d.uiClock;
                     d.longPressed = false;
@@ -488,7 +488,7 @@ void GameScene::pointer(Vec2f p, bool down) {
             d.onButton(buttons[static_cast<size_t>(d.pressedPanel)]);
         if (d.pressedPanel >= 0) d.hud->noteRelease(HudView::kKeyResult + d.pressedPanel);
         if (d.pressedProp >= 0) d.hud->noteRelease(HudView::kKeyProp + d.pressedProp);
-        if (d.pressedProp >= 0 && CheckCollisionPointRec(rv(p), d.hud->propRect(d.pressedProp))) d.onPropTap(d.pressedProp);
+        if (d.pressedProp >= 0 && CheckCollisionPointRec(rv(p), d.hud->propHitRect(d.pressedProp))) d.onPropTap(d.pressedProp);
         d.pressedPanel = d.pressedProp = -1;
     }
 }

@@ -104,6 +104,18 @@ TEST_CASE("Layout: one scale per car size; medium/large cars are ~71% of the roa
     CHECK(parkingBottom < f.layout.propsCenterY - f.layout.propSize.y / 2);
     CHECK(f.layout.propsCenterY + f.layout.propSize.y / 2 <= f.layout.screenH);
     CHECK(f.layout.screenH - (f.layout.propsCenterY + f.layout.propSize.y / 2) <= 40.f);  // prop bar hugs the bottom
+    // D35: the enlarged tap areas (button + hitMargin on every side) neither overlap each other
+    // nor reach the parked cars, and the buttons stay on screen with their plinth and shadow
+    {
+        const float mx = f.layout.propSize.x * f.layout.propHitMargin, my = f.layout.propSize.y * f.layout.propHitMargin;
+        const float hitW = f.layout.propSize.x + 2.f * mx;
+        CHECK(f.layout.propsPitch - hitW > 20.f);
+        CHECK(1080.f / 2.f - f.layout.propsPitch - hitW / 2.f >= 0.f);  // outer tap areas stay on screen
+        const float hitTop = f.layout.propsCenterY - f.layout.propSize.y / 2.f - 8.f - my;  // drawn 8 px higher (HudView)
+        CHECK(hitTop > parkingBottom);
+        CHECK(f.layout.propsCenterY + f.layout.propSize.y / 2.f - 8.f + 12.f + 8.f <= f.layout.screenH);  // plinth + shadow
+        CHECK(f.layout.propSize.x >= 220.f);  // +15-20% over the 190 x 100 of the first version
+    }
 }
 
 TEST_CASE("Track cars never touch the inner fruit ring (visible gap), all sizes, whole loop") {

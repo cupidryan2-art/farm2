@@ -57,12 +57,14 @@
     }
   },
   "props": {
-    "centerY": 1840,
+    "comment": "Prop bar (D35, real-phone playtest: buttons were small and easy to miss): buttons 222 x 116 (+17%), pitch 330 (gap 108); the tap area extends 10% of the button size beyond every side (view/HudView propHitRect) and still stays below the parking lot (bottom 1748).",
+    "centerY": 1836,
     "size": [
-      190,
-      100
+      222,
+      116
     ],
-    "pitch": 270
+    "pitch": 330,
+    "hitMargin": 0.1
   },
   "stalls": {
     "comment": "Waiting stalls for not-yet-full cars, painted on the beige plaza below the legs (the task says the ROAD has 5 waiting slots; the reference shows no separate slot boxes, only the 2/5+ sign). Stall i is centred at (firstX + i*pitch, rowY), between the two corridors. Each stall is marked by two faint ground-colored lines; a parked car stands between them. Cars drive in nose first from the lane with a tight turn (turnRadius) and reverse out; headingDeg -98 = nose up, tilted 8 deg toward the left leg (D17: was 20 deg; the row moved down 3 px to keep the road clearance). count = default quota, max = after expansion.",

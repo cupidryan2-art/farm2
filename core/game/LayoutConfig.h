@@ -38,6 +38,7 @@ struct LayoutConfig {
     Vec2f carSize[3] = {{123, 76}, {167, 98}, {213, 100}};  // per VehicleSize: on-screen length, width
     float propsCenterY = 1854, propsPitch = 270;
     Vec2f propSize{190, 116};
+    float propHitMargin = 0.1f;  // tap area beyond each side, as a fraction of the button size (D35)
 
     float halfCell() const { return parkingCell * 0.5f; }
     // The single on-screen car width (all sizes, all areas): see layout.json "trackCar".

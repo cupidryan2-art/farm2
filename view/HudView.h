@@ -65,6 +65,7 @@ public:
     void drawOverlay(Overlay o, float seconds, int pressedButton, float closeK = 0.f);
     std::vector<PanelButton> overlayButtons(Overlay o) const;
     Rectangle propRect(int i) const;
+    Rectangle propHitRect(int i) const;  // the tap area: propRect grown by layout props.hitMargin (D35)
     // pressed: index of the prop button under a held pointer (-1 none); press in [0, 1]
     void drawProps(const std::array<PropUi, 3>& states, int pressed);
     void drawBanner(const std::string& text, float pulse);
