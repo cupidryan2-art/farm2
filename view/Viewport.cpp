@@ -18,11 +18,13 @@ void Viewport::beginLogical() { BeginTextureMode(canvas_); }
 void Viewport::endLogical() { EndTextureMode(); }
 
 Rectangle Viewport::destRect() const {
-    const float sw = static_cast<float>(GetScreenWidth());
-    const float sh = static_cast<float>(GetScreenHeight());
+    // the area left after the safe-area margins; the canvas is fitted and centred in it
+    const float x0 = insets_.x, y0 = insets_.y;
+    const float sw = std::max(1.f, static_cast<float>(GetScreenWidth()) - insets_.x - insets_.width);
+    const float sh = std::max(1.f, static_cast<float>(GetScreenHeight()) - insets_.y - insets_.height);
     const float scale = std::min(sw / kLogicalW, sh / kLogicalH);
     const float w = kLogicalW * scale, h = kLogicalH * scale;
-    return {(sw - w) * 0.5f, (sh - h) * 0.5f, w, h};
+    return {x0 + (sw - w) * 0.5f, y0 + (sh - h) * 0.5f, w, h};
 }
 
 void Viewport::present(Color letterbox) {

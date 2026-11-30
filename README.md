@@ -28,7 +28,8 @@ ctest --test-dir build --output-on-failure
 
 同一份代码用 Emscripten 编译成 WebAssembly（raylib PLATFORM_WEB，WebGL 2）。`core/` 与桌面版完全相同，网页相关的适配都在 `app/Platform.h`、`app/web/shell.html`：
 
-- 画布跟随浏览器窗口，游戏的 1080×1920 竖屏画布等比居中（横屏窗口两侧留边）；
+- 画布覆盖浏览器的可见区域（visualViewport，不含手机浏览器的地址栏和工具栏），按设备像素比渲染（最高 3 倍，Retina / iPhone 上清晰），游戏的 1080×1920 竖屏画面在刘海和底部手势条之外的安全区内等比居中（横屏两侧留边）；
+- 支持"添加到主屏幕"后全屏运行；页面不会滚动、缩放或下拉刷新；
 - 鼠标和手机触屏都可以玩（Pointer Events，比一帧还短的轻点也不会丢）；
 - 音频在第一次点击后才启动（浏览器限制）；
 - 存档 / 读档存在浏览器的 localStorage 里，刷新页面后仍可读档；

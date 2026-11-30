@@ -468,13 +468,14 @@ int main(int argc, char** argv) {
 
 #ifdef __EMSCRIPTEN__
     // web: the canvas is the browser window (Platform.h fitWindow keeps it so)
-    // (FLAG_WINDOW_HIGHDPI has no effect here: the canvas renders at CSS resolution)
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
+    // No FLAG_WINDOW_RESIZABLE: raylib's own browser-resize handler would reset the canvas to
+    // CSS pixels; the app sizes the canvas itself at the device's pixel density (Platform.h
+    // fitWindow). A tab opened in the background may report 0 x 0: start at 540 x 960 then.
+    SetConfigFlags(FLAG_MSAA_4X_HINT);
     SetTraceLogLevel(LOG_WARNING);
-    // a tab opened in the background may report a 0 x 0 window, and InitWindow(0, 0) fails:
-    // start at 540 x 960 then, fitWindow() follows the real size once there is one
-    const int bw = farm2_browser_width(), bh = farm2_browser_height();
-    InitWindow(bw > 0 ? bw : 540, bh > 0 ? bh : 960, "Farm 2");
+    int m[10];
+    farm2_viewport_metrics(m);
+    InitWindow(m[0] > 0 ? m[0] : 540, m[1] > 0 ? m[1] : 960, "Farm 2");
 #else
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
                    (offline ? FLAG_WINDOW_HIDDEN : 0));
@@ -667,7 +668,8 @@ int main(int argc, char** argv) {
         audio.startup();
         app::installInput();
         auto frame = [&] {
-            app::fitWindow();
+            const app::Insets safe = app::fitWindow();
+            viewport.setInsets(safe.l, safe.t, safe.r, safe.b);
             if (IsKeyPressed(KEY_F1)) scene->debug = !scene->debug;
             if (IsKeyPressed(KEY_R)) load(scene->levelId());
             if (IsKeyPressed(KEY_P)) scene->setPaused(!scene->paused());

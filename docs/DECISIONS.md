@@ -340,7 +340,22 @@
   3. raylib 网页版的触屏状态在手指抬起后可能仍是"按下"，导致第一次点按钮没反应、第二次才生效 → 改用 JS 的 Pointer Events 自己跟踪指针；同时加了"短按锁存"：按下和抬起发生在两帧之间时，仍算按下一帧；
   4. 抬手时的位置原来取鼠标位置，触屏不会更新它，"松开时在按钮上才触发"的按钮因此失效 → 位置一律用指针最后的位置；
   5. 在后台打开的标签页会报告 0×0 窗口，`InitWindow(0, 0)` 失败 → 这时先用 540×960，之后跟随窗口；
-  6. 尝试按 devicePixelRatio 渲染：raylib 的视口仍按 CSS 尺寸，画面只占左下四分之一；`FLAG_WINDOW_HIGHDPI` 在网页版上不起作用 → 暂按 CSS 分辨率渲染（手机上会比原生略软），记为已知限制。
+  6. 第一版按 CSS 分辨率渲染，手机上偏糊（见下方"真机试玩后的修复"第 1 项）。
 - **验证**（内置浏览器，桌面 1024×768 和手机模拟 375×812 触屏）：L1 正常显示并竖屏居中；鼠标单击、合成的触摸、工具的瞬时点击都能派车；暂停 → 存档（localStorage 里有 tick 38 的存档）→ 刷新页面 → 暂停 → 读档，车辆回到存档时的位置；道具说明 → 看广告获得 1 个 → 模拟广告弹窗 → 确定 → 直接进入选车状态；首次点击后音频设备打开，没有报错；ctest 16/16。
-- **未验证**：真机（你的电脑浏览器和手机）上试玩；整局通关；itch.io 上传（等你确认本地试玩没问题后再写步骤）。
-- **提出者**：我提出网页版和全部要求；AI 设计实现、发现并修复以上问题。
+- **真机试玩后的修复**（我用 iPhone + Chrome，devicePixelRatio = 3 试玩后提出，两项都必须修）：
+  1. **画面很糊**：原因是按 CSS 像素渲染，在 3 倍屏上被放大 3 倍。之前"只画在左下四分之一"说明 canvas 实际像素、raylib 的屏幕尺寸、GL 视口三者没有同步。
+     - 查 raylib 5.5 网页后端（`rcore_web.c`）发现的根因（AI）：开着 `FLAG_WINDOW_RESIZABLE` 时，raylib 自己的浏览器 resize 回调会把 canvas 和 GL 视口重设为 `innerWidth × innerHeight`（CSS 像素）；而每次 `EndTextureMode` 都会把视口恢复成 raylib 记录的渲染尺寸。
+     - 做法（按我给的方案）：网页版去掉 `FLAG_WINDOW_RESIZABLE`，由 `app/Platform.h` 的 `fitWindow()` 每帧检查可见区域：canvas 实际像素 = CSS 尺寸 × min(devicePixelRatio, 3)，用 `emscripten_set_canvas_element_size` 设置；同时 `SetWindowSize(实际像素)`，raylib 的窗口尺寸回调会把屏幕尺寸、渲染尺寸和 GL 视口一起设成实际像素；CSS 显示尺寸用 `emscripten_set_element_css_size` 保持为 CSS 尺寸（放在 SetWindowSize 之后，因为它可能改写样式）。指针坐标在 JS 里按 `canvas.width / CSS 宽度` 换算成实际像素，和屏幕尺寸一致。每帧比较尺寸，所以 resize、visualViewport resize、方向变化都会重新同步；没有用到备选方案（RenderTexture 本来就是 1080 × 1920，最后一步按实际像素缩放）。
+  2. **底部道具栏被浏览器工具栏遮挡**：原因是 `100vh` 包含了地址栏和底部工具栏的高度。
+     - 可见区域改用 `window.visualViewport` 的宽高和偏移（不支持时用 innerWidth / innerHeight），canvas 按它定位和定尺寸；
+     - 安全区：`viewport-fit=cover` + 读取 `env(safe-area-inset-*)`（隐藏的探测元素），作为像素边距交给 `Viewport::setInsets`，9:16 画面在扣掉刘海和手势条后的区域内等比居中；
+     - 禁止滚动、双击缩放、捏合缩放和下拉刷新（`touch-action: none`、`overflow: hidden`、`overscroll-behavior: none`、`position: fixed`，再拦截 iOS 的连续两次 touchend）；
+     - 加上 `apple-mobile-web-app-capable`、`mobile-web-app-capable`、`apple-mobile-web-app-status-bar-style`、`theme-color` 等 meta，"添加到主屏幕"后全屏运行。
+  - **验证**（内置浏览器）：
+    - iPhone 可见区 390 × 660 + 把 devicePixelRatio 改成 3：canvas 实际像素 1170 × 1980、CSS 390 × 660；画面占满 9:16 区域，左右各留约 10 px；顶栏和底部道具栏完整可见；原尺寸截图里文字、水果和描边边缘清晰；
+    - 点击位置准确：派车、暂停按钮、菜单里的"继续"都一次命中；
+    - 模拟刘海和底部手势条（上 47 px、下 34 px）：画面整体避开，"继续"仍点得准；
+    - 转成横屏 844 × 390：实际像素 2532 × 1170，画面左右留边居中；转回竖屏恢复 1170 × 1980；
+    - ctest 16/16（桌面版 `Viewport` 的边距默认为 0，行为不变）。
+- **未验证**：你的 iPhone 真机（真实的地址栏 / 工具栏、刘海和"添加到主屏幕"）；整局通关；itch.io 上传（等你确认本地试玩没问题后再写步骤）。
+- **提出者**：我提出网页版和全部要求，以及真机试玩后的两项修复和修复方案；AI 实现、查明 raylib 的根因，并发现、修复上面列出的其他问题。

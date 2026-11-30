@@ -18,6 +18,7 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
 #include <emscripten/em_js.h>
+#include <emscripten/html5.h>
 EM_JS_DEPS(farm2_platform, "$UTF8ToString,$stringToUTF8,$lengthBytesUTF8,malloc");
 // clang-format off
 EM_JS(void, farm2_storage_set, (const char* key, const char* value), {
@@ -31,8 +32,35 @@ EM_JS(char*, farm2_storage_get, (const char* key), {
     stringToUTF8(v, p, n);
     return p;
 });
-EM_JS(int, farm2_browser_width, (), { return window.innerWidth | 0; });
-EM_JS(int, farm2_browser_height, (), { return window.innerHeight | 0; });
+// The visible area (D34): window.visualViewport excludes the mobile browser's address and tool
+// bars (100vh / innerHeight may not), with the safe-area insets (notch, home indicator) read
+// from env(safe-area-inset-*) through a hidden probe element. out[0..9] = canvas pixel width,
+// height (CSS x min(devicePixelRatio, 3)), CSS width, height, CSS left, top, then the insets
+// left, top, right, bottom in canvas pixels.
+EM_JS(void, farm2_viewport_metrics, (int* out), {
+    var vv = window.visualViewport;
+    var cssW = vv ? vv.width : window.innerWidth, cssH = vv ? vv.height : window.innerHeight;
+    var left = vv ? vv.offsetLeft : 0, top = vv ? vv.offsetTop : 0;
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var probe = Module.farm2SafeProbe;
+    if (!probe) {
+        probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+            'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+        document.body.appendChild(probe);
+        Module.farm2SafeProbe = probe;
+    }
+    var cs = getComputedStyle(probe);
+    var v = [Math.round(cssW * dpr), Math.round(cssH * dpr), Math.round(cssW), Math.round(cssH), Math.round(left), Math.round(top),
+             Math.round(parseFloat(cs.paddingLeft) * dpr || 0), Math.round(parseFloat(cs.paddingTop) * dpr || 0),
+             Math.round(parseFloat(cs.paddingRight) * dpr || 0), Math.round(parseFloat(cs.paddingBottom) * dpr || 0)];
+    for (var i = 0; i < 10; i++) HEAP32[(out >> 2) + i] = v[i];
+});
+EM_JS(void, farm2_place_canvas, (int left, int top), {
+    var c = Module.canvas;
+    c.style.left = left + 'px';
+    c.style.top = top + 'px';
+});
 // Pointer (web): tracked here with Pointer Events (mouse, touch and pen alike) instead of
 // raylib's web touch state, which can keep a lifted finger "down" until the next touch.
 // Positions are in canvas pixels. A press shorter than one frame (fast tap, slow phone) is
@@ -107,11 +135,34 @@ inline std::optional<std::string> storageRead(const std::string& key) {
 #endif
 }
 
-// Web: keep the canvas the size of the browser window (call once per frame).
-inline void fitWindow() {
+// Web: the canvas covers the visible area at the device's pixel density (call once per frame;
+// polling also catches resize, visualViewport resize and orientation changes). Three sizes are
+// kept equal, or the GL viewport ends up smaller than the canvas: the canvas's pixel size
+// (emscripten_set_canvas_element_size), raylib's screen size (SetWindowSize: its window-size
+// callback also resets the render size and the GL viewport) -- and the CSS size stays the
+// visible area (emscripten_set_element_css_size). Pointer positions are measured in canvas
+// pixels (farm2_install_pointer), so they match GetScreenWidth/Height directly.
+// Returns the safe-area insets in canvas pixels (left, top, right, bottom).
+struct Insets {
+    float l = 0, t = 0, r = 0, b = 0;
+};
+inline Insets fitWindow() {
 #ifdef __EMSCRIPTEN__
-    const int w = farm2_browser_width(), h = farm2_browser_height();
-    if (w > 0 && h > 0 && (w != GetScreenWidth() || h != GetScreenHeight())) SetWindowSize(w, h);
+    int m[10];
+    farm2_viewport_metrics(m);
+    static int last[6] = {0, 0, 0, 0, -1, -1};
+    if (m[0] > 0 && m[1] > 0 &&
+        (m[0] != last[0] || m[1] != last[1] || m[2] != last[2] || m[3] != last[3] || m[4] != last[4] || m[5] != last[5] ||
+         m[0] != GetScreenWidth() || m[1] != GetScreenHeight())) {
+        emscripten_set_canvas_element_size("#canvas", m[0], m[1]);
+        SetWindowSize(m[0], m[1]);
+        emscripten_set_element_css_size("#canvas", m[2], m[3]);  // after SetWindowSize, which may restyle it
+        farm2_place_canvas(m[4], m[5]);
+        for (int i = 0; i < 6; ++i) last[i] = m[i];
+    }
+    return {static_cast<float>(m[6]), static_cast<float>(m[7]), static_cast<float>(m[8]), static_cast<float>(m[9])};
+#else
+    return {};
 #endif
 }
 
