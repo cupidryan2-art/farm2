@@ -72,6 +72,7 @@ std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorT
         L.seed = j.at("seed").get<uint64_t>();
         L.slots = j.value("slots", 5);
         L.timeLimitSeconds = j.value("timeLimit", 0);
+        L.introHint = j.value("introHint", std::string());
         L.maxRevives = j.value("revives", 2);
         L.reviveSeconds = j.value("reviveSeconds", 30);
         // "rings": [ [["green", 6], ["yellow", 6], ...], ... ]  runs in travel order

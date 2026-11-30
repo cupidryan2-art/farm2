@@ -41,9 +41,10 @@ if(FARM2_BUILD_TESTS)
   # Every shipped level must be solvable by the headless solver (small budget: finds a solution,
   # does not try to prove it shortest).
   add_test(NAME levels_are_solvable COMMAND farm_sim --all --solve --budget 60000 --max-resends 12)
-  # D40: the solver proves the lot can be cleared (without the clock); this proves each level
-  # can also be won within its time limit (the fast policy wins games, levels/<id>.json timeLimit)
-  add_test(NAME levels_winnable_in_time COMMAND farm_sim --all --random 20 --policy fast --require-win)
+  # D40: the solver proves the lot can be cleared (without the clock); this proves each timed
+  # level (L2, L3; L1 has no limit, D46) can also be won within its time limit (the fast policy
+  # at the standard 1 s reaction wins games, levels/<id>.json timeLimit)
+  add_test(NAME levels_winnable_in_time COMMAND farm_sim --level L2 --level L3 --random 50 --policy fast --require-win)
   if(FARM2_BUILD_VIEW)
     # The playable scene (hidden window) plays a winning L1 game through the click path
     # (D40: a fast-policy win from farm_sim, within the time limit; the shortest solutions act
@@ -68,10 +69,10 @@ if(FARM2_BUILD_TESTS)
              COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/tests/data/L3_fast_win.json --via-taps --expect win)
     add_test(NAME gamescene_fails_L3
              COMMAND farm2 --level L3 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L3_fail.json --expect fail-deadlock)
-    # D40 time limit: a heuristic+1 game (it acts only when everything is at rest, about 3x slower
-    # than the fast policy the limits come from) runs out of time through the click path.
-    add_test(NAME gamescene_fails_timeout_L1
-             COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L1_timeout.json --via-taps
+    # D40 time limit (L1 has none, D46): a heuristic+1 L2 game (it acts only when everything is
+    # at rest, about 3x slower than the fast policy) runs out of time through the click path.
+    add_test(NAME gamescene_fails_timeout_L2
+             COMMAND farm2 --level L2 --replay ${CMAKE_SOURCE_DIR}/docs/replays/L2_timeout.json --via-taps
                      --expect fail-timeout)
     # Soak test: 2 minutes of random play through the click path (props, pause, save / load,
     # level changes), rendering every frame; the 15-minute run is `farm2 --monkey 900`.

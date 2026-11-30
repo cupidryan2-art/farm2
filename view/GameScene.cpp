@@ -46,8 +46,8 @@ struct GameScene::Impl {
     std::string requestedLevel;
     std::deque<GameEvent> recent;  // F1: the latest contact / traffic events
     // L1 tutorial: 0 = point at a useful car until the first dispatch, 1 = "cars collect the same
-    // color" until the first fruit is collected + 2 s, 2 = "collect every fruit before the time
-    // runs out" for 3 s (D40), 3 = done
+    // color" until the first fruit is collected + 2 s, 2 = "a car whose way is blocked cannot
+    // leave" for 3 s (D46; L1 has no clock), 3 = done
     int tutorial = 3;
     double tutorialUntil = -1.0;
     bool held = false;  // D40: the app's ad dialog is open, the logic clock (and the countdown) waits
@@ -387,8 +387,12 @@ void GameScene::draw() {
         } else if (d.tutorial == 1) {
             d.hud->drawBanner(d.ctx->str("tutorial_collect"), 0.f);
         } else if (d.tutorial == 2) {
-            d.hud->drawBanner(d.ctx->str("tutorial_timer"), 0.5f + 0.5f * std::sin(t * 0.1f), "ui/icon_clock.png");
+            d.hud->drawBanner(d.ctx->str("tutorial_blocked"), 0.5f + 0.5f * std::sin(t * 0.1f));
         }
+    } else if (!d.world.level.introHint.empty() && d.model.outcome == Outcome::Playing &&
+               d.ctx->renderTick < 3.0 * kTicksPerSecond) {  // D46: e.g. L2 "the clock starts with this level"
+        d.hud->drawBanner(d.ctx->str(d.world.level.introHint.c_str()), 0.5f + 0.5f * std::sin(static_cast<float>(d.ctx->renderTick) * 0.1f),
+                          "ui/icon_clock.png");
     }
     d.fx->drawToasts();
     d.hud->drawTopBar(d.pressedPause);

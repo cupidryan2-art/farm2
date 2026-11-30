@@ -6,7 +6,7 @@
 //   farm_sim --level L1 --random 1000         policy failure rates: uniform, greedy, heuristic (D18)
 //            [--policy heuristic+1|fast]      only one policy
 //            [--no-time-limit]                ignore the level time limits (D40: deriving them)
-//            [--react SECONDS]                fast policy: time between looks at the board (default 0.2)
+//            [--react SECONDS]                fast policy: time between looks at the board (default 1, D46)
 //            [--require-win]                  exit 1 if a level has no win in the random games
 //
 // Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
@@ -67,13 +67,13 @@ struct Args {
 //   heuristic+1: the heuristic that may also tap "+" (one extra quota, an ad in the real game)
 //              once, when it is stuck (every tap would end in Fail), as in the user's L2 playtest.
 //   fast       : (D40, "acts at once") heuristic+1 that does not wait for the rest point: every
-//              kFastReactTicks it looks for a useful tap (tier 1: a car whose color is on the
+//              kFastReactTicks (D46 standard: 1 s) it looks for a useful tap (tier 1: a car whose color is on the
 //              inner ring that the cars already on their way cannot carry away, with the same
 //              lookahead) and makes it while cars are still driving;
 //              digging and every other tap wait for the rest point, where it plays like heuristic+1.
 //              The time limits are derived from its winning times.
 enum class Policy { Uniform, Greedy, Heuristic, HeuristicPlus, Fast };
-int kFastReactTicks = 12;  // 0.2 s between looks at the board (--react SECONDS)
+int kFastReactTicks = 60;  // D46 standard: one look at the board per second (--react SECONDS)
 const char* policyName(Policy p) {
     switch (p) {
     case Policy::Uniform: return "uniform    ";

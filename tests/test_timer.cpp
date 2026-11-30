@@ -74,11 +74,14 @@ const GameEvent* find(const std::vector<GameEvent>& ev, EventType t) {
 }
 } // namespace
 
-TEST_CASE("Timer: the level limit in ticks, one tick less per logic tick while playing") {
-    for (const char* id : {"L1", "L2", "L3"}) {
+TEST_CASE("Timer: the level limit in ticks, one tick less per logic tick while playing; L1 has none") {
+    Fixture tutorial("L1");  // D46: the tutorial has no clock (no "timeLimit" in L1.json)
+    CHECK(tutorial.world.level.timeLimitSeconds == 0);
+    CHECK(tutorial.model.timeLeft == -1);
+    for (const char* id : {"L2", "L3"}) {
         Fixture f(id);
         CAPTURE(id);
-        REQUIRE(f.world.level.timeLimitSeconds > 0);  // every level has a limit (assets/levels)
+        REQUIRE(f.world.level.timeLimitSeconds > 0);  // the timed levels (assets/levels)
         CHECK(f.model.timeLeft == static_cast<Tick>(f.world.level.timeLimitSeconds) * kTicksPerSecond);
         f.rules().run(100);
         CHECK(f.model.timeLeft == static_cast<Tick>(f.world.level.timeLimitSeconds) * kTicksPerSecond - 100);

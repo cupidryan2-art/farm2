@@ -147,8 +147,20 @@ void HudView::drawFruitCount(float alpha) {
 
 void HudView::drawTimer() {
     const Tick left = c_.model.timeLeft;
-    if (left < 0) return;  // a level without a time limit
     const Rectangle r = timerRect();
+    if (left < 0) {  // D46: a level without a limit (L1 tutorial) counts the time used, frozen at the outcome
+        const double used = c_.outcomeTick >= 0 ? c_.outcomeTick : static_cast<double>(c_.model.tick);
+        const int secs = static_cast<int>(used / kTicksPerSecond);
+        char text[16];
+        std::snprintf(text, sizeof text, "%d:%02d", secs / 60, secs % 60);
+        DrawRectangleRounded({r.x + 4, r.y + 7, r.width - 8, r.height}, 0.9f, 12, ua({120, 80, 30, 60}));
+        skin_.pill(r);
+        const Texture2D& clock = c_.res.texture("ui/icon_clock.png");
+        const float cy = r.y + r.height / 2, iconX = r.x + 40.f;
+        drawSpriteScaled(clock, {iconX, cy}, 44.f / static_cast<float>(std::max(clock.width, clock.height)));
+        drawTextOutlined(c_.zh(), text, {iconX + 28.f + (r.x + r.width - 18.f - iconX - 28.f) / 2, cy}, 44.f, 2, WHITE, kOutline, 3.f, false);
+        return;
+    }
     // the last 10 s (while playing): red figures that jump at every second, a reddish pill
     const bool alarm = c_.model.outcome == Outcome::Playing && left <= 10 * kTicksPerSecond;
     const bool out = left == 0;
@@ -171,6 +183,7 @@ void HudView::drawTimer() {
 }
 
 // Stars on the win panel (D40): by the share of the time limit left; a revived game gets at most 2.
+// D46: a level without a limit (L1) always gives 3 (2 if revived).
 int HudView::starsEarned() const {
     int stars = 3;
     if (c_.world.level.timeLimitSeconds > 0 && c_.model.timeLeft >= 0) {
