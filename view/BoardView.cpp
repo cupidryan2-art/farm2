@@ -253,7 +253,20 @@ void BoardView::drawTrack() {
     }
 }
 
-Vec2f BoardView::fruitPosition(int ring, int index) const { return c_.world.rings.cell(ring, index).center; }
+Vec2f BoardView::fruitPosition(int ring, int index) const {
+    const RingLayout& rings = c_.world.rings;
+    if (ring < rings.ringCount()) return rings.cell(ring, index).center;
+    // D39: the supply pool lies beyond the outermost ring: a fruit from it starts just off
+    // screen on its radial (the line from the inner cell through the outer cell, extended)
+    const Vec2f outer = rings.cell(rings.ringCount() - 1, index).center, inner = rings.cell(0, index).center;
+    Vec2f d = outer - inner;
+    const float len = std::sqrt(d.lengthSq());
+    d = len > 0.f ? d * (1.f / len) : Vec2f{0.f, -1.f};
+    const float m = rings.fruitSize(rings.ringCount() - 1);
+    Vec2f p = outer;
+    for (int i = 0; i < 400 && p.x > -m && p.x < c_.layout().screenW + m && p.y > -m && p.y < c_.layout().screenH + m; ++i) p = p + d * 8.f;
+    return p;
+}
 
 void BoardView::drawFruits() {
     const RingLayout& rings = c_.world.rings;
@@ -286,7 +299,8 @@ void BoardView::drawFruits() {
                                                        std::max<double>(1.0, static_cast<double>(mv.readyTick - mv.startTick))));
             const float e = c_.timing.refillEasing == "linear" ? t : easeOutCubic(t);
             it.pos = lerp(fruitPosition(mv.from.ring, mv.from.index), cell.center, e);
-            it.size = rings.fruitSize(mv.from.ring) + (rings.fruitSize(cell.ring) - rings.fruitSize(mv.from.ring)) * e;
+            const float from = rings.fruitSize(std::min(mv.from.ring, rings.ringCount() - 1));  // supply: outer-ring size
+            it.size = from + (rings.fruitSize(cell.ring) - from) * e;
             it.ring = t < 1.f ? -1 : cell.ring;  // moving fruits are drawn above the resting ones
         }
         items.push_back(it);

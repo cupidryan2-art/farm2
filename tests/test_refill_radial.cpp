@@ -70,6 +70,7 @@ TEST_CASE("Refill (D14): played-out L1 / L2 solutions only refill along radials,
                 checkRadial(p);
                 for (const auto& mv : p.moves) {
                     ++moves;
+                    if (mv.fromSupply) continue;  // D39: flies in from off screen along its radial (checkRadial)
                     const RingCell& a = w->rings.cell(mv.from.ring, mv.from.index);
                     const RingCell& b = w->rings.cell(mv.to.ring, mv.to.index);
                     longest = std::max(longest, distance(a.center, b.center));

@@ -7,6 +7,7 @@
     "minGap": 14,
     "refillMoveTicks": 18,
     "refillWaveGapTicks": 6,
+    "supplyMoveTicks": 30,
     "bumpTicks": 18
   },
   "view": {

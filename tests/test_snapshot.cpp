@@ -77,7 +77,7 @@ TEST_CASE("Replay: the same input twice gives the same state hash (L1, L2)") {
         CHECK(h1 == h2);
         MESSAGE(std::string(id) << ": " << r.commands.size() << " commands, " << a.board.remaining()
                                 << " fruits left after 40 s, hash " << h1);
-        CHECK(a.board.remaining() < w->level.ringCount * w->layout.rings.perRing);  // the game progressed
+        CHECK(a.board.total() < w->level.ringCount * w->layout.rings.perRing + static_cast<int>(w->supply.size()));  // the game progressed
     }
 }
 

@@ -8,11 +8,12 @@ namespace farm {
 
 CarSizeSpec carSpec(VehicleSize size) {
     switch (size) {
-        case VehicleSize::Small: return {3, 2};
-        case VehicleSize::Medium: return {4, 3};
-        case VehicleSize::Large: return {5, 4};
+        // D41 capacities 4 / 6 / 8 (brought forward with the supply pool, D47)
+        case VehicleSize::Small: return {3, 4};
+        case VehicleSize::Medium: return {4, 6};
+        case VehicleSize::Large: return {5, 8};
     }
-    return {4, 3};
+    return {4, 6};
 }
 
 int ParkingCar::width() const { return dir == Dir4::Up || dir == Dir4::Down ? 2 : carSpec(size).lengthHalf; }

@@ -315,3 +315,25 @@ TEST_CASE("Baked lots == regenerated lots (determinism)" * doctest::test_suite("
         }
     }
 }
+
+TEST_CASE("Supply fly-in (D39): every radial, extended from the outer ring to off screen, stays clear of the road") {
+    Fixture f;
+    RingLayoutParams p = f.layout.rings;
+    p.ringCount = 3;
+    RingLayout rings;
+    REQUIRE(rings.build(f.track, p));
+    const float m = rings.fruitSize(2);
+    float worst = 1e9f;
+    int worstJ = -1;
+    for (int j = 0; j < rings.perRing(); ++j) {
+        const Vec2f outer = rings.cell(2, j).center, inner = rings.cell(0, j).center;
+        Vec2f d = outer - inner;
+        d = d * (1.f / std::sqrt(d.lengthSq()));
+        for (Vec2f q = outer; q.x > -m && q.x < f.layout.screenW + m && q.y > -m && q.y < f.layout.screenH + m; q = q + d * 4.f) {
+            const float g = projectOntoTrack(f.track, q).distance - f.track.halfWidth() - m * 0.5f;
+            if (g < worst) { worst = g; worstJ = j; }
+        }
+    }
+    MESSAGE("supply fly-in: worst road clearance " << worst << " px (radial " << worstJ << ")");
+    CHECK(worst >= 0.f);
+}

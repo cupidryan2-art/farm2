@@ -13,6 +13,13 @@
 // Playback order follows dependencies: a move into a cell that another move vacates may only
 // start after that move started (the target is emptied first). order = dependency depth;
 // startTick = planTick + order * waveGapTicks; readyTick = startTick + moveTicks.
+//
+// D39 supply pool (the "further ring" beyond the outermost one, task: "外圈取尽则继续由更外
+// 一圈补"): after the inward moves, the cells that are still empty are filled from the head of
+// the board's supply queue, inner rings first, in travel order, until the queue is empty. A
+// supply fruit flies in along its radial from off screen (from.ring = ringCount); it starts
+// after every move on that radial has started (and after the supply fruits bound further in),
+// and becomes collectable after supplyMoveTicks. Same plan / commit transaction.
 #include <string>
 #include <vector>
 
@@ -23,6 +30,7 @@ namespace farm {
 struct RefillTiming {
     int moveTicks = 18;     // one fruit's move (+ shrink) animation
     int waveGapTicks = 6;   // delay between a move and the moves that depend on it
+    int supplyMoveTicks = 30;  // D39: a supply fruit's flight from off screen to its cell
 };
 
 struct RefillMove {
@@ -31,6 +39,8 @@ struct RefillMove {
     int dependsOn = -1;   // index of the move that vacates `to` (-1: target was already empty)
     int order = 0;        // dependency depth
     Tick startTick = 0, readyTick = 0;
+    bool fromSupply = false;            // D39: a new fruit from the supply pool (from.ring = ringCount)
+    ColorId color = kInvalidColor;      // its color (fromSupply only)
 };
 
 struct RefillPlan {

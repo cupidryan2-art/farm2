@@ -64,6 +64,8 @@ json saveSnapshot(const GameModel& m) {
             cells.push_back(f.valid() ? json{f.id, f.color, f.readyTick} : json(nullptr));
         }
     board["cells"] = cells;
+    board["supply"] = m.board.supply();  // D39
+    board["supplyTaken"] = m.board.supplyTaken();
     j["board"] = board;
     json lot;
     lot["cols"] = m.lot.cols();
@@ -108,6 +110,8 @@ bool loadSnapshot(const json& j, GameModel& out, std::string* error) {
                 if (!c.is_null()) m.board.put(rr, k, Fruit{c[0].get<BlockId>(), c[1].get<ColorId>(), c[2].get<Tick>()});
             }
         m.board.setNextId(b.at("nextId").get<BlockId>());
+        if (b.contains("supply"))  // D39 (older saves: no pool)
+            m.board.setSupply(b.at("supply").get<std::vector<ColorId>>(), b.value("supplyTaken", 0));
         const auto& l = j.at("lot");
         m.lot = ParkingLot(l.at("cols").get<int>(), l.at("rows").get<int>());
         for (const auto& c : l.at("cars")) m.lot.place(carFrom(c));

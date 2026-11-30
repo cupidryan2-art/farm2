@@ -7,6 +7,8 @@
 //            [--policy heuristic+1|fast]      only one policy
 //            [--no-time-limit]                ignore the level time limits (D40: deriving them)
 //            [--react SECONDS]                fast policy: time between looks at the board (default 1, D46)
+//            [--urgent-pos X]                 D39: override the level's supply urgentPos (0 head .. 1 tail)
+//            [--supply-seed S]                D39: override the seed that shuffles the supply segments
 //            [--require-win]                  exit 1 if a level has no win in the random games
 //
 // Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
@@ -48,6 +50,8 @@ struct Args {
     std::string policy;                // "" = all five
     bool noTimeLimit = false;          // D40: play without the level time limit
     bool requireWin = false;
+    float urgentPos = -1.f;            // D39 sweep (< 0: the level's own)
+    long long supplySeed = -1;
 };
 
 // D18 policies, acting at every rest point, no props, no revive. Ties are broken at random,
@@ -112,7 +116,8 @@ void advance(const World& w, GameModel& m, int n) {
 }
 
 Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, Policy policy, int* actionsOut,
-                   Replay* record = nullptr, FailCause* causeOut = nullptr, Tick* endTickOut = nullptr) {
+                   Replay* record = nullptr, FailCause* causeOut = nullptr, Tick* endTickOut = nullptr,
+                   double* collectedOut = nullptr) {
     GameModel m = start;
     Rng rng(seed);
     int actions = 0, plusLeft = 1;
@@ -246,6 +251,7 @@ Outcome randomGame(const World& w, const GameModel& start, uint64_t seed, Policy
     if (actionsOut) *actionsOut = actions;
     if (causeOut) *causeOut = m.failCause;
     if (endTickOut) *endTickOut = m.tick;
+    if (collectedOut) *collectedOut = 1.0 - static_cast<double>(m.board.total()) / std::max(1, start.board.total());
     return m.outcome;
 }
 
@@ -280,6 +286,11 @@ int run(const Args& a) {
         auto world = loadWorld(a.assets, id, &err);
         if (!world) { std::fprintf(stderr, "%s: %s\n", id.c_str(), err.c_str()); return 2; }
         if (a.noTimeLimit) world->level.timeLimitSeconds = 0;
+        if (a.urgentPos >= 0.f || a.supplySeed >= 0) {
+            if (a.urgentPos >= 0.f) world->level.urgentPos = a.urgentPos;
+            if (a.supplySeed >= 0) world->level.supplySeed = static_cast<uint64_t>(a.supplySeed);
+            rebuildSupply(*world);
+        }
         std::printf("time limit: %s\n", world->level.timeLimitSeconds > 0 ? (std::to_string(world->level.timeLimitSeconds) + " s").c_str() : "none");
         GameModel m;
         if (!newGame(*world, m, &err)) { std::fprintf(stderr, "%s: %s\n", id.c_str(), err.c_str()); return 2; }
@@ -291,6 +302,9 @@ int run(const Args& a) {
         for (const auto& v : m.vehicles) cap[static_cast<size_t>(v.color)] += v.capacity;
         const bool capOk = cap == fruits;
         std::printf("== %s (%s) ==\n", id.c_str(), world->level.name.c_str());
+        std::printf("supply pool %d (urgent color %s, urgentPos %.2f)\n", m.board.supplyLeft(),
+                    world->supplyUrgent >= 0 ? world->colors.keys[static_cast<size_t>(world->supplyUrgent)].c_str() : "-",
+                    world->level.urgentPos);
         std::printf("fruits %d in %d rings x %d; cars %zu; quota %d (max %d)\n", m.board.remaining(),
                     world->level.ringCount, world->rings.perRing(), m.vehicles.size(), m.slots.capacity(),
                     m.slots.maxCapacity());
@@ -355,12 +369,16 @@ int run(const Args& a) {
             int wins = 0, fails = 0, timeouts = 0, stuck = 0;
             long long actionSum = 0;
             std::vector<double> winSeconds;
+            double collectedSum = 0.0;
             for (int g = 0; g < a.randomGames; ++g) {
                 int n = 0;
                 Replay rep{id, {}};
                 FailCause cause = FailCause::None;
                 Tick end = 0;
-                const Outcome o = randomGame(*world, m, 0xD18ull * 1000003ull + static_cast<uint64_t>(g), pol, &n, &rep, &cause, &end);
+                double collected = 0.0;
+                const Outcome o = randomGame(*world, m, 0xD18ull * 1000003ull + static_cast<uint64_t>(g), pol, &n, &rep, &cause, &end,
+                                             &collected);
+                collectedSum += collected;
                 if (!a.replayOut.empty()) {
                     if (o == Outcome::Fail && cause == FailCause::Deadlock && fails - timeouts == 0 && pol == Policy::Heuristic)
                         std::ofstream(a.replayOut + "/" + id + "_heuristic_fail.json") << replayToJson(rep).dump(1);
@@ -378,12 +396,13 @@ int run(const Args& a) {
             auto pct = [&](double q) { return winSeconds.empty() ? 0.0 : winSeconds[static_cast<size_t>(q * static_cast<double>(winSeconds.size() - 1) + 0.5)]; };
             const double rate = static_cast<double>(fails) / a.randomGames;
             std::printf("%s policy (%d games%s): fail %.1f%% (%d: %d deadlock, %d timeout), win %d, gave up %d, avg %.1f actions; "
-                        "win time p25 %.1f s, median %.1f s, p75 %.1f s\n",
+                        "win time p25 %.1f s, median %.1f s, p75 %.1f s; fruits collected %.1f%%\n",
                         policyName(pol), a.randomGames, a.noTimeLimit ? ", no time limit" : "", rate * 100.0, fails,
                         fails - timeouts, timeouts, wins, stuck, static_cast<double>(actionSum) / a.randomGames, pct(0.25),
-                        pct(0.5), pct(0.75));
+                        pct(0.5), pct(0.75), 100.0 * collectedSum / a.randomGames);
             nlohmann::json r{{"games", a.randomGames}, {"failRate", rate}, {"wins", wins}, {"fails", fails},
                              {"timeouts", timeouts}, {"gaveUp", stuck}, {"medianWinSeconds", pct(0.5)},
+                             {"collected", collectedSum / a.randomGames},
                              {"timeLimit", a.noTimeLimit ? 0 : world->level.timeLimitSeconds}};
             const char* key = pol == Policy::Uniform ? "randomUniform" : pol == Policy::Greedy ? "randomGreedy"
                             : pol == Policy::Heuristic ? "heuristic" : pol == Policy::Fast ? "fast" : "heuristicPlus1";
@@ -420,6 +439,8 @@ int main(int argc, char** argv) {
         else if (k == "--no-time-limit") a.noTimeLimit = true;
         else if (k == "--react") kFastReactTicks = std::max(1, static_cast<int>(std::atof(next().c_str()) * kTicksPerSecond + 0.5));
         else if (k == "--require-win") a.requireWin = true;
+        else if (k == "--urgent-pos") a.urgentPos = static_cast<float>(std::atof(next().c_str()));
+        else if (k == "--supply-seed") a.supplySeed = std::atoll(next().c_str());
         else { std::fprintf(stderr, "unknown argument %s\n", k.c_str()); return 2; }
     }
     if (!a.bake.empty()) return bake(a);

@@ -1,6 +1,7 @@
 #include "core/game/LevelConfig.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 
 #include <nlohmann/json.hpp>
@@ -41,6 +42,7 @@ std::vector<int> LevelConfig::fruitCountByColor(size_t colorCount) const {
     std::vector<int> n(colorCount, 0);
     for (const auto& ring : rings)
         for (ColorId c : ring) ++n.at(static_cast<size_t>(c));
+    for (const auto& [c, k] : supply) n.at(static_cast<size_t>(c)) += k;
     return n;
 }
 
@@ -98,6 +100,20 @@ std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorT
         L.parking.minUrgentDepth = p.value("minUrgentDepth", 1);
         L.parking.maxUrgentDepth = p.value("maxUrgentDepth", 99);
         L.parking.seed = L.seed;
+        if (const auto sp = j.find("supply"); sp != j.end()) {  // D39
+            for (const auto& run : sp->at("fruits")) {
+                const ColorId c = colors.find(run.at(0).get<std::string>());
+                if (c == kInvalidColor) return fail("supply: unknown color " + run.at(0).get<std::string>());
+                L.supply.push_back({c, run.at(1).get<int>()});
+            }
+            L.urgentPos = sp->value("urgentPos", 0.5f);
+            L.supplySeed = sp->value("seed", L.seed);
+            if (sp->contains("segment")) {
+                L.supplySegMin = (*sp)["segment"].at(0).get<int>();
+                L.supplySegMax = (*sp)["segment"].at(1).get<int>();
+            }
+            if (L.supplySegMin < 1 || L.supplySegMax < L.supplySegMin) return fail("supply: bad segment lengths");
+        }
         if (p.contains("mix")) {
             L.mixSmall = p["mix"].value("small", 1.f);
             L.mixMedium = p["mix"].value("medium", 2.f);
@@ -105,7 +121,8 @@ std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorT
         }
         for (size_t c = 0; c < colors.keys.size(); ++c) {
             const int n = L.fruitCountByColor(colors.keys.size())[c];
-            if (n == 1) return fail("color " + colors.keys[c] + " has exactly 1 fruit: no car capacity fits");
+            if (n != 0 && (n % 2 != 0 || n < 4))  // capacities 4 / 6 / 8 make every even count >= 4
+                return fail("color " + colors.keys[c] + " has " + std::to_string(n) + " fruits: no set of car capacities (4/6/8) fits");
         }
         return L;
     } catch (const nlohmann::json::exception& e) {
@@ -116,6 +133,50 @@ std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorT
 std::vector<CarRequest> carsForLevel(const LevelConfig& level, size_t colorCount) {
     return carsForFruits(level.fruitCountByColor(colorCount), level.seed, level.mixSmall, level.mixMedium,
                          level.mixLarge, level.colorUrgency(colorCount));
+}
+
+std::vector<ColorId> buildSupply(const LevelConfig& level, const ParkingLot& lot, size_t colorCount, ColorId* urgentOut) {
+    std::vector<int> count(colorCount, 0);
+    for (const auto& [c, k] : level.supply) count[static_cast<size_t>(c)] += k;
+    // the deepest buried color among the supplied ones
+    std::vector<int> minDepth(colorCount, 1 << 20);
+    for (const auto& [id, depth] : blockerDepths(lot)) {
+        const ParkingCar* car = lot.find(id);
+        if (car) minDepth[static_cast<size_t>(car->color)] = std::min(minDepth[static_cast<size_t>(car->color)], depth);
+    }
+    const auto urgency = level.colorUrgency(colorCount);
+    ColorId urgent = kInvalidColor;
+    for (size_t c = 0; c < colorCount; ++c) {
+        if (count[c] == 0) continue;
+        const auto u = static_cast<size_t>(urgent);
+        if (urgent == kInvalidColor || minDepth[c] > minDepth[u] || (minDepth[c] == minDepth[u] && urgency[c] > urgency[u]))
+            urgent = static_cast<ColorId>(c);
+    }
+    if (urgentOut) *urgentOut = urgent;
+    // single-color segments of segMin..segMax fruits (a short rest joins the last segment)
+    Rng rng(level.supplySeed ^ 0x5D9911ull);
+    struct Segment { ColorId color; int n; };
+    std::vector<Segment> others, urgentBlock;
+    for (size_t c = 0; c < colorCount; ++c) {
+        int left = count[c];
+        while (left > 0) {
+            int n = level.supplySegMin + static_cast<int>(rng.below(static_cast<uint32_t>(level.supplySegMax - level.supplySegMin + 1)));
+            if (n >= left || left - n < level.supplySegMin) n = left;
+            (static_cast<ColorId>(c) == urgent ? urgentBlock : others).push_back({static_cast<ColorId>(c), n});
+            left -= n;
+        }
+    }
+    rng.shuffle(others.begin(), others.end());
+    for (size_t i = 1; i < others.size(); ++i)  // no two segments of one color in a row where avoidable
+        if (others[i].color == others[i - 1].color)
+            for (size_t k = i + 1; k < others.size(); ++k)
+                if (others[k].color != others[i - 1].color) { std::swap(others[i], others[k]); break; }
+    const float pos = std::clamp(level.urgentPos, 0.f, 1.f);
+    const auto at = static_cast<std::ptrdiff_t>(std::lround(pos * static_cast<float>(others.size())));
+    others.insert(others.begin() + at, urgentBlock.begin(), urgentBlock.end());
+    std::vector<ColorId> out;
+    for (const Segment& s : others) out.insert(out.end(), static_cast<size_t>(s.n), s.color);
+    return out;
 }
 
 int urgentColorDepth(const LevelConfig& level, const ParkingLot& lot, size_t colorCount) {
@@ -138,14 +199,15 @@ std::vector<CarRequest> carsForFruits(const std::vector<int>& countByColor, uint
     const float weights[3] = {mixSmall, mixMedium, mixLarge};
     for (size_t color = 0; color < countByColor.size(); ++color) {
         int left = countByColor[color];
-        FARM_ASSERT(left != 1, "a color with exactly one fruit cannot be served by any car");
+        const int minCap = carSpec(VehicleSize::Small).capacity;
+        FARM_ASSERT(left == 0 || left >= minCap, "a color with fewer fruits than the smallest car cannot be served");
         while (left > 0) {
             float total = 0;
             float w[3];
             for (int i = 0; i < 3; ++i) {
                 const int cap = carSpec(sizes[i]).capacity;
                 const int rest = left - cap;
-                w[i] = (rest == 0 || rest >= 2) ? weights[i] : 0.f;  // never leave exactly 1
+                w[i] = (rest == 0 || rest >= minCap) ? weights[i] : 0.f;  // never leave less than one small car
                 total += w[i];
             }
             FARM_ASSERT(total > 0.f, "carsForFruits: no capacity fits");

@@ -12,6 +12,7 @@ add_executable(farm_tests
   test_snapshot.cpp
   test_controller.cpp
   test_timer.cpp
+  test_supply.cpp
   test_stats.cpp
 )
 target_link_libraries(farm_tests PRIVATE farm_core doctest::doctest farm2_warnings)

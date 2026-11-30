@@ -389,7 +389,7 @@ int runOffline(const Args& a, Viewport& vp, GameScene& scene, ReplaySaver& saver
             const bool ok = vp.exportPng(s.path.c_str());
             std::printf("%s %s (frame %lld, tick %lld, quota %d/%d, fruits left %d)\n", ok ? "saved" : "FAILED to save",
                         s.path.c_str(), t, static_cast<long long>(scene.model().tick),
-                        scene.model().slots.used(), scene.model().slots.capacity(), scene.model().board.remaining());
+                        scene.model().slots.used(), scene.model().slots.capacity(), scene.model().board.total());
             s.done = true;
         }
         if (a.bench > 0) {

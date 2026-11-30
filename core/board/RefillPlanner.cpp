@@ -47,6 +47,34 @@ RefillPlan planRefill(const BoardModel& board, Tick now, const RefillTiming& tim
             plan.moves.push_back(mv);
         }
     }
+    // D39: what is still empty is filled from the supply pool, inner rings first, travel order
+    std::vector<int> radialOrder(static_cast<size_t>(N), -1);  // latest playback order on each radial
+    for (const auto& m : plan.moves) {
+        int& o = radialOrder[static_cast<size_t>(m.to.index)];
+        o = std::max(o, m.order);
+    }
+    int next = board.supplyTaken();
+    BlockId id = board.nextId();
+    const auto& queue = board.supply();
+    for (int k = 0; k < R && next < static_cast<int>(queue.size()); ++k) {
+        for (int j = 0; j < N && next < static_cast<int>(queue.size()); ++j) {
+            if (at(k, j) != kInvalidId) continue;
+            RefillMove mv;
+            mv.fromSupply = true;
+            mv.color = queue[static_cast<size_t>(next++)];
+            mv.fruit = id++;
+            mv.from = {R, j};
+            mv.to = {k, j};
+            mv.dependsOn = vacatedBy[static_cast<size_t>(k * N + j)];
+            int& o = radialOrder[static_cast<size_t>(j)];
+            mv.order = o + 1;  // after everything already moving on this radial
+            o = mv.order;
+            mv.startTick = now + static_cast<Tick>(mv.order) * timing.waveGapTicks;
+            mv.readyTick = mv.startTick + timing.supplyMoveTicks;
+            at(k, j) = mv.fruit;
+            plan.moves.push_back(mv);
+        }
+    }
     return plan;
 }
 
@@ -60,8 +88,29 @@ bool validateRefill(const BoardModel& board, const RefillPlan& plan, std::string
     for (int r = 0; r < R; ++r)
         for (int j = 0; j < N; ++j) occ[static_cast<size_t>(r * N + j)] = board.at(r, j).id;
     std::vector<BlockId> movedFruits;
+    int supplyUsed = 0;
     for (size_t i = 0; i < plan.moves.size(); ++i) {
         const RefillMove& m = plan.moves[i];
+        if (m.fromSupply) {  // D39: the next fruit of the pool, a fresh id, into an empty cell
+            if (m.from.ring != R || m.from.index != m.to.index || m.to.ring < 0 || m.to.ring >= R || m.to.index < 0 ||
+                m.to.index >= N)
+                return fail("supply move out of range");
+            const int q = board.supplyTaken() + supplyUsed;
+            if (q >= static_cast<int>(board.supply().size())) return fail("supply pool exhausted");
+            if (board.supply()[static_cast<size_t>(q)] != m.color) return fail("supply fruit out of queue order");
+            if (m.fruit != board.nextId() + supplyUsed) return fail("supply fruit id out of order");
+            auto& dst = occ[static_cast<size_t>(m.to.ring * N + m.to.index)];
+            if (dst != kInvalidId) return fail("supply target cell not empty");
+            if (m.dependsOn >= 0) {
+                if (m.dependsOn >= static_cast<int>(i)) return fail("dependency on a later move");
+                const RefillMove& d = plan.moves[static_cast<size_t>(m.dependsOn)];
+                if (!(d.from == m.to) || m.startTick < d.startTick) return fail("supply move starts before its target is vacated");
+            }
+            if (m.readyTick < m.startTick) return fail("readyTick before startTick");
+            dst = m.fruit;
+            ++supplyUsed;
+            continue;
+        }
         if (m.from.ring < 0 || m.from.ring >= R || m.to.ring < 0 || m.to.ring >= R || m.from.index < 0 ||
             m.from.index >= N || m.to.index < 0 || m.to.index >= N)
             return fail("move out of range");
@@ -91,12 +140,20 @@ bool commitRefill(BoardModel& board, const RefillPlan& plan, std::string* why) {
     if (!validateRefill(board, plan, why)) return false;
     BoardModel next = board;  // apply to a copy: no partial state is ever visible
     std::vector<Fruit> lifted;
+    int supplied = 0;
     for (const auto& m : plan.moves) {
+        if (m.fromSupply) {
+            const BlockId id = next.spawn(m.to.ring, m.to.index, m.color, m.readyTick);
+            FARM_ASSERT(id == m.fruit, "commitRefill: supply id diverged");
+            ++supplied;
+            continue;
+        }
         Fruit f = next.take(m.from.ring, m.from.index);
         FARM_ASSERT(f.id == m.fruit, "commitRefill: validated plan diverged");
         f.readyTick = m.readyTick;
         next.put(m.to.ring, m.to.index, f);
     }
+    next.takeSupply(supplied);
     board = std::move(next);
     return true;
 }

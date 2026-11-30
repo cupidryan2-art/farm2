@@ -74,6 +74,7 @@ struct LogicTiming {
     float minGap = 14.f;         // bumper-to-bumper gap kept between moving cars
     int refillMoveTicks = 18;
     int refillWaveGapTicks = 6;
+    int supplyMoveTicks = 30;  // D39: a supply fruit's flight in from off screen
     // A blocked tap starts a bounce of this many ticks; tapping the same car again while it
     // still bounces does not restart it.
     int bumpTicks = 18;

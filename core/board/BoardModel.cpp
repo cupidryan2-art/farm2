@@ -41,6 +41,17 @@ void BoardModel::setReadyTick(int ring, int index, Tick t) {
     c.readyTick = t;
 }
 
+void BoardModel::setSupply(std::vector<ColorId> queue, int taken) {
+    FARM_ASSERT(taken >= 0 && taken <= static_cast<int>(queue.size()), "BoardModel::setSupply: bad taken count");
+    supply_ = std::move(queue);
+    supplyTaken_ = taken;
+}
+
+void BoardModel::takeSupply(int n) {
+    FARM_ASSERT(n >= 0 && n <= supplyLeft(), "BoardModel::takeSupply: more than the pool holds");
+    supplyTaken_ += n;
+}
+
 int BoardModel::remaining() const {
     int n = 0;
     for (const auto& f : cells_) n += f.valid();
@@ -75,6 +86,8 @@ bool BoardModel::settled(Tick now) const {
 uint64_t BoardModel::hash(bool includeIds) const {
     Hasher h;
     h.add(rings_).add(perRing_);
+    h.add(static_cast<uint64_t>(supply_.size())).add(supplyTaken_);
+    for (size_t i = static_cast<size_t>(supplyTaken_); i < supply_.size(); ++i) h.add(supply_[i]);
     for (const auto& f : cells_) {
         h.add(f.valid() ? f.color : -1);
         if (includeIds) h.add(f.id).add(f.readyTick);

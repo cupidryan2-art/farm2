@@ -58,9 +58,12 @@ bool loadLogicTiming(const std::string& path, LogicTiming& out, std::string* err
     out.minGap = l.value("minGap", out.minGap);
     out.refillMoveTicks = l.value("refillMoveTicks", out.refillMoveTicks);
     out.refillWaveGapTicks = l.value("refillWaveGapTicks", out.refillWaveGapTicks);
+    out.supplyMoveTicks = l.value("supplyMoveTicks", out.supplyMoveTicks);
     out.bumpTicks = l.value("bumpTicks", out.bumpTicks);
     return true;
 }
+
+void rebuildSupply(World& w) { w.supply = buildSupply(w.level, w.lot.lot, w.colors.keys.size(), &w.supplyUrgent); }
 
 std::optional<World> loadWorld(const std::string& dir, const std::string& levelId, std::string* error) {
     World w;
@@ -84,6 +87,7 @@ std::optional<World> loadWorld(const std::string& dir, const std::string& levelI
     auto lot = levelParking(dir, w.level, w.layout, w.colors.keys.size(), &w.lotSource, error);
     if (!lot) return std::nullopt;
     w.lot = std::move(*lot);
+    rebuildSupply(w);
     const TrackPath& t = w.net.track();
     for (int k = 0; k < 3; ++k) {
         const float half = w.net.carLength(static_cast<VehicleSize>(k)) * 0.5f;

@@ -19,6 +19,7 @@ bool newGame(const World& w, GameModel& m, std::string* error) {
     for (int k = 0; k < w.level.ringCount; ++k)
         for (int j = 0; j < w.layout.rings.perRing; ++j)
             m.board.spawn(k, j, w.level.rings[static_cast<size_t>(k)][static_cast<size_t>(j)], 0);
+    m.board.setSupply(w.supply);  // D39
 
     m.lot = w.lot.lot;  // World: baked or generated once per level load
     if (m.lot.cars().empty()) {
@@ -596,7 +597,7 @@ void RuleEngine::resolveContacts(std::vector<Contact>& contacts) {
 
 void RuleEngine::refillIfNeeded() {
     if (m_.board.emptyInner().empty()) return;
-    const RefillTiming timing{world_.timing.refillMoveTicks, world_.timing.refillWaveGapTicks};
+    const RefillTiming timing{world_.timing.refillMoveTicks, world_.timing.refillWaveGapTicks, world_.timing.supplyMoveTicks};
     RefillPlan plan = planRefill(m_.board, m_.tick, timing);
     if (plan.empty()) return;
     std::string why;

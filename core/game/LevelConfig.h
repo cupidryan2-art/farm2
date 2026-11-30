@@ -29,13 +29,20 @@ struct LevelConfig {
     // deadlock revive one slot.
     int timeLimitSeconds = 0;
     std::string introHint;  // D46: strings key shown in the top bar for the first 3 s (view only)
+    // D39 supply pool: fruits per color waiting off screen (order: buildSupply), the urgentPos
+    // knob (0 = the most deeply buried color's fruits at the head of the queue, 1 = at its tail)
+    // and the length of the single-color segments the queue is made of.
+    std::vector<std::pair<ColorId, int>> supply;
+    float urgentPos = 0.5f;
+    int supplySegMin = 3, supplySegMax = 6;
+    uint64_t supplySeed = 1;  // shuffles the other colors' segments ("supply.seed", default: the level seed)
     int maxRevives = 2;
     int reviveSeconds = 30;
     // parking generation
     ParkingGenParams parking;
     float mixSmall = 1, mixMedium = 2, mixLarge = 2;  // size preference when splitting colors into cars
 
-    std::vector<int> fruitCountByColor(size_t colorCount) const;
+    std::vector<int> fruitCountByColor(size_t colorCount) const;  // rings + supply pool
     // 1 for the color the first car can collect (first fruit of the inner ring in travel order),
     // decreasing by first appearance (inner ring first, then outward); colors absent -> 0.
     std::vector<float> colorUrgency(size_t colorCount) const;
@@ -44,12 +51,19 @@ struct LevelConfig {
 std::optional<LevelConfig> loadLevelConfig(const std::string& path, const ColorTable& colors,
                                            int perRing, std::string* error = nullptr);
 
-// Splits every color's fruit count into car capacities (2 / 3 / 4) so that the capacity sum
+// Splits every color's fruit count into car capacities (4 / 6 / 8) so that the capacity sum
 // per color equals the fruit count. Deterministic for a given seed.
 std::vector<CarRequest> carsForFruits(const std::vector<int>& countByColor, uint64_t seed,
                                       float mixSmall, float mixMedium, float mixLarge,
                                       const std::vector<float>& urgencyByColor = {});
 std::vector<CarRequest> carsForLevel(const LevelConfig& level, size_t colorCount);
+
+// D39: the supply queue of a level (deterministic: level seed + the baked lot). The "urgent"
+// color is the one buried deepest in the lot (largest blocker depth of its most accessible car;
+// ties: the more urgent color by ring order); its fruits form one block placed at urgentPos of
+// the queue, the other colors' segments are shuffled with the level seed.
+std::vector<ColorId> buildSupply(const LevelConfig& level, const ParkingLot& lot, size_t colorCount,
+                                 ColorId* urgentOut = nullptr);
 
 // How deep the most urgent color is buried: the smallest blocker depth among the cars of the
 // most urgent color (1 = one of them can leave right away).

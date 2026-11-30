@@ -133,7 +133,7 @@ void HudView::drawFruitCount(float alpha) {
     uiAlpha() = alpha;
     DrawRectangleRounded({r.x + 4, r.y + 7, r.width - 8, r.height}, 0.9f, 12, ua({120, 80, 30, 60}));
     skin_.pill(r);
-    const std::string n = std::to_string(c_.model.board.remaining());
+    const std::string n = std::to_string(c_.model.board.total());  // D39: board + supply pool
     const float size = 46.f, tw = measureVisible(c_.zh(), n.c_str(), size, 2).width, iw = 50.f, gap = 12.f;
     const float x0 = r.x + r.width / 2 - (iw + gap + tw) / 2, cy = r.y + r.height / 2;
     if (!c_.world.level.rings.empty() && !c_.world.level.rings[0].empty()) {
@@ -522,7 +522,7 @@ void HudView::drawResult(int pressedButton) {
         const std::string l2 = comma == std::string::npos ? "" : desc.substr(comma + 3);
         drawTextCentered(c_.zh(), l1.c_str(), {540, top + 104}, 40, 2, kInk);
         if (!l2.empty()) drawTextCentered(c_.zh(), l2.c_str(), {540, top + 156}, 40, 2, kInk);
-        drawStatCard({330, top + 196, 420, 170}, c_.str("fruits_left"), std::to_string(c_.model.board.remaining()),
+        drawStatCard({330, top + 196, 420, 170}, c_.str("fruits_left"), std::to_string(c_.model.board.total()),
                      {255, 140, 70, 255});
         // revives left this level (D40: shared by both causes); a deadlock may also be rescued by props
         std::string hint = c_.str(revivesLeft() > 0 ? "revives_left_hint" : "no_revive_hint");

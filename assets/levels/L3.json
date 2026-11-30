@@ -10,6 +10,7 @@
     [["blue", 6], ["yellow", 6], ["pink", 6]],
     [["orange", 6], ["blue", 6], ["purple", 6]]
   ],
+  "supply": { "comment": "D39 supply pool off screen (same color mix as the rings); urgentPos: 0 = the most deeply buried color at the head of the queue, 1 = at its tail", "fruits": [["purple", 12], ["green", 6], ["red", 6], ["blue", 12], ["yellow", 6], ["pink", 6], ["orange", 6]], "urgentPos": 0.5, "segment": [3, 6] },
   "parking": { "minDepth": 5, "maxDepth": 6, "verticalChance": 0.4, "inwardBias": 0.7, "minUrgentDepth": 3, "maxUrgentDepth": 4, "urgentBurial": 1.0,
-               "mix": { "small": 5, "medium": 2, "large": 1 } }
+               "mix": { "small": 5, "medium": 2, "large": 0 } }
 }

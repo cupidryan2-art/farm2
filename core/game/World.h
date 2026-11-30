@@ -25,10 +25,15 @@ struct World {
     ParkingGenResult lot;               // the level's initial parking lot (baked or generated)
     LotSource lotSource = LotSource::Generated;
     std::array<float, 3> goneS{};  // per VehicleSize: track s where the car is fully off screen
+    std::vector<ColorId> supply;   // D39: the supply queue (buildSupply), copied into every new game
+    ColorId supplyUrgent = kInvalidColor;
 
     float carLength(VehicleSize s) const { return net.carLength(s); }
     float carWidth(VehicleSize s) const { return net.carWidth(s); }
 };
+
+// D39: rebuild the supply queue after changing level.supply / urgentPos (farm_sim sweeps).
+void rebuildSupply(World& w);
 
 std::optional<World> loadWorld(const std::string& assetDir, const std::string& levelId, std::string* error = nullptr);
 
