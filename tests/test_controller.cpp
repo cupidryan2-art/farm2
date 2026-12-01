@@ -108,6 +108,9 @@ TEST_CASE("Props: UFO lifts a blocked car (takes a quota); claw frees a quota; s
     CHECK_FALSE(f.ctl->useProp(PropType::Shuffle));
 }
 
+// Tests GameController's own accumulator (GameController::update / setPaused). The game app does
+// not use it: GameScene::update keeps its own accumulator and calls GameController::stepOnce (that
+// path is covered by ctest pause_freezes_game and speed_x1_x2_identical_*).
 TEST_CASE("Controller: fixed 60 Hz steps independent of frame time; pause freezes logic; '+' via host") {
     Fixture f("L1");
     for (int i = 0; i < 15; ++i) f.ctl->update(1.0 / 30.0);  // 0.5 s at 30 fps -> 30 ticks

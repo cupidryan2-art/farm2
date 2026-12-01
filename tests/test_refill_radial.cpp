@@ -19,14 +19,28 @@ namespace {
 const std::string kAssets = FARM2_ASSET_DIR;
 const std::string kData = FARM2_TEST_DATA_DIR;
 
-void checkRadial(const RefillPlan& plan) {
+// Every move stays on its radial (D14), except the D52 fallback: into the inner cell of a radial
+// that had no fruit further out, with the supply pool empty, from another radial's outer ring.
+void checkRadial(const RefillPlan& plan, const BoardModel* before = nullptr) {
     for (const auto& m : plan.moves) {
         CAPTURE(m.from.ring);
         CAPTURE(m.from.index);
         CAPTURE(m.to.ring);
         CAPTURE(m.to.index);
-        CHECK(m.from.index == m.to.index);
         CHECK(m.from.ring > m.to.ring);
+        if (!m.alongRing) {
+            CHECK(m.from.index == m.to.index);
+            continue;
+        }
+        CHECK(m.to.ring == 0);
+        CHECK(m.from.index != m.to.index);
+        // nothing else in the plan feeds that radial: it had no fruit further out, and no supply fruit
+        for (const auto& o : plan.moves)
+            if (!o.alongRing) CHECK(o.to.index != m.to.index);
+        if (before) {  // the board the plan was made on: the radial is empty and the pool is used up
+            CHECK(before->supplyTaken() >= static_cast<int>(before->supply().size()));
+            for (int r = 0; r < before->ringCount(); ++r) CHECK_FALSE(before->occupied(r, m.to.index));
+        }
     }
 }
 } // namespace
@@ -41,7 +55,7 @@ TEST_CASE("Refill (D14): every move keeps its radial index, on random boards") {
             for (int j = 0; j < N; ++j)
                 if (rng.below(100) < 55) b.spawn(r, j, static_cast<ColorId>(rng.below(5)));
         const RefillPlan plan = planRefill(b, 0, timing);
-        checkRadial(plan);
+        checkRadial(plan, &b);
         REQUIRE(commitRefill(b, plan));
         // T4/T5 per radial: an inner cell stays empty only if its whole radial is empty
         for (int j = 0; j < N; ++j)
@@ -73,7 +87,7 @@ TEST_CASE("Refill (D14): played-out L1-L3 fast wins (with the supply pool) only 
                 checkRadial(p);
                 for (const auto& mv : p.moves) {
                     ++moves;
-                    if (mv.fromSupply) continue;  // D39: flies in from off screen along its radial (checkRadial)
+                    if (mv.fromSupply || mv.alongRing) continue;  // D39 / D52: checked by checkRadial (off screen / along the ring)
                     const RingCell& a = w->rings.cell(mv.from.ring, mv.from.index);
                     const RingCell& b = w->rings.cell(mv.to.ring, mv.to.index);
                     longest = std::max(longest, distance(a.center, b.center));

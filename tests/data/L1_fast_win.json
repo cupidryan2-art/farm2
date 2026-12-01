@@ -106,18 +106,13 @@
    "type": "TapLotCar"
   },
   {
-   "target": 16,
-   "tick": 1800,
-   "type": "TapStallCar"
-  },
-  {
    "target": 10,
-   "tick": 1860,
+   "tick": 1680,
    "type": "TapLotCar"
   },
   {
    "target": 18,
-   "tick": 2160,
+   "tick": 1860,
    "type": "TapStallCar"
   }
  ],

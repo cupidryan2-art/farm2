@@ -20,6 +20,14 @@
 // supply fruit flies in along its radial from off screen (from.ring = ringCount); it starts
 // after every move on that radial has started (and after the supply fruits bound further in),
 // and becomes collectable after supplyMoveTicks. Same plan / commit transaction.
+//
+// D52 fallback ("until the inner ring is full or there are no fruits left"): when a radial is
+// exhausted (no fruit left further out on it) AND the supply pool is empty, its empty inner cell is
+// filled from the nearest fruit on another radial (smallest radial distance; on that radial the
+// outermost fruit, so no gap opens in front of another fruit; a fruit this plan already moves is
+// never taken). The fruit travels along the ring arc, then
+// inward (alongRing); it starts after every other move of the plan and becomes collectable after
+// moveTicks + ringStepTicks * radial distance. In every other case refills stay on their radial.
 #include <string>
 #include <vector>
 
@@ -31,6 +39,7 @@ struct RefillTiming {
     int moveTicks = 18;     // one fruit's move (+ shrink) animation
     int waveGapTicks = 6;   // delay between a move and the moves that depend on it
     int supplyMoveTicks = 30;  // D39: a supply fruit's flight from off screen to its cell
+    int ringStepTicks = 4;     // D52: per radial step of a fallback move along the ring
 };
 
 struct RefillMove {
@@ -41,6 +50,7 @@ struct RefillMove {
     Tick startTick = 0, readyTick = 0;
     bool fromSupply = false;            // D39: a new fruit from the supply pool (from.ring = ringCount)
     ColorId color = kInvalidColor;      // its color (fromSupply only)
+    bool alongRing = false;             // D52: fallback move to another radial (exhausted radial, empty pool)
 };
 
 struct RefillPlan {

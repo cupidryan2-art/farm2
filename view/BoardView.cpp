@@ -303,7 +303,26 @@ void BoardView::drawFruits() {
             const float t = clamp01(static_cast<float>((now - static_cast<double>(mv.startTick)) /
                                                        std::max<double>(1.0, static_cast<double>(mv.readyTick - mv.startTick))));
             const float e = c_.timing.refillEasing == "linear" ? t : easeOutCubic(t);
-            it.pos = lerp(fruitPosition(mv.from.ring, mv.from.index), cell.center, e);
+            if (mv.alongRing) {  // D52 fallback: along its ring's arc to the target radial, then inward
+                std::vector<Vec2f> path;
+                const int step = mv.to.index > mv.from.index ? 1 : -1;
+                for (int j = mv.from.index; j != mv.to.index + step; j += step) path.push_back(fruitPosition(mv.from.ring, j));
+                for (int r = mv.from.ring - 1; r >= 0; --r) path.push_back(fruitPosition(r, mv.to.index));
+                float pathLen = 0.f;
+                for (size_t q = 1; q < path.size(); ++q) pathLen += (path[q] - path[q - 1]).length();
+                float want = e * pathLen;
+                it.pos = path.back();
+                for (size_t q = 1; q < path.size(); ++q) {
+                    const float seg = (path[q] - path[q - 1]).length();
+                    if (want <= seg || q + 1 == path.size()) {
+                        it.pos = lerp(path[q - 1], path[q], seg > 0.f ? std::min(1.f, want / seg) : 1.f);
+                        break;
+                    }
+                    want -= seg;
+                }
+            } else {
+                it.pos = lerp(fruitPosition(mv.from.ring, mv.from.index), cell.center, e);
+            }
             const float from = rings.fruitSize(std::min(mv.from.ring, rings.ringCount() - 1));  // supply: outer-ring size
             it.size = from + (rings.fruitSize(cell.ring) - from) * e;
             it.ring = t < 1.f ? -1 : cell.ring;  // moving fruits are drawn above the resting ones

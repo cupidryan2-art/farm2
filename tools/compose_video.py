@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Composes the final video from docs/video/EDIT_PLAN (tools/make_edit_plan.py SEG list):
-1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v6.mp4 (not committed).
+1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v7.mp4 (not committed).
 
 - game segments: takes/<take>.mp4 picture + takes/edit/<take>.sfx.wav (sound effects only, from
   farm2 --render ... --render-audio X --no-music), so ONE music track can run under the whole cut
@@ -9,7 +9,7 @@
 - every segment fades in and out over 0.2 s (picture and effects); the music does not restart
 - terminal segments: cropped, enlarged and centred on a warm background
 - end card: docs/images/architecture.png with a slow push-in; title card first (2 s)
-Usage: python3 tools/compose_video.py [--appendix] [--out PATH]   (default takes/final_v6.mp4,
+Usage: python3 tools/compose_video.py [--appendix] [--out PATH]   (default takes/final_v7.mp4,
        --appendix: takes/appendix_L2_uncut.mp4)
 """
 import pathlib
@@ -28,7 +28,7 @@ APPENDIX = "--appendix" in sys.argv
 SEGMENTS = plan.APPENDIX if APPENDIX else plan.SEG
 PREFIX = "appendix_" if APPENDIX else ""
 TITLE_SUB = "附录：L2 完整一局（不剪辑）" if APPENDIX else None
-DEFAULT_OUT = "takes/appendix_L2_uncut.mp4" if APPENDIX else "takes/final_v6.mp4"
+DEFAULT_OUT = "takes/appendix_L2_uncut.mp4" if APPENDIX else "takes/final_v7.mp4"
 OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else DEFAULT_OUT)
 W, H, FPS, FADE = 1080, 1920, 60, 0.2
 ZCOOL = str(ROOT / "assets_raw/zcool_kuaile/ZCOOLKuaiLe-Regular.ttf")

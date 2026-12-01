@@ -31,6 +31,7 @@
 //                   mixed offline at their frame times (AAC). OUT "-": no video, hashes only.
 //   --frame-hashes PATH   with --render: one "frame hash" line per frame (determinism ctest)
 //   --no-hand       with --render: no pointer hand over the video
+//   --start-screen-shot PATH   one frame of the start screen (1 s after it opened) as a PNG, then exit
 //   --render-audio PATH [--no-music]  with --render: also write the mix as a WAV (effects only with
 //                   --no-music, for an edit with one continuous music track)
 //   --render-log PATH  with --render: one line per highlight with its video time (supply fly-in, x2,
@@ -139,6 +140,7 @@ struct Args {
     std::string frameHashes;            // step 5: --frame-hashes PATH (one line per rendered frame)
     bool hand = true;                   // step 5: --no-hand hides the pointer hand in the video
     int debugPanel = 0;                 // --debug-panel 0|1|2: the F1 text panel at the bottom / top / hidden (F2)
+    std::string startScreenShot;        // --start-screen-shot PATH: one frame of the start screen (1 s in), then exit
     std::string renderAudio;            // --render-audio PATH: also write the render's mix as a WAV
     bool noMusic = false;               // --no-music: that WAV without the music (sound effects only)
     std::string renderLog;              // --render-log PATH: timestamped highlights of the render (editing)
@@ -174,6 +176,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--verbose") a.verbose = true;
         else if (k == "--render-log") a.renderLog = next();
         else if (k == "--render-audio") a.renderAudio = next();
+        else if (k == "--start-screen-shot") a.startScreenShot = next();
         else if (k == "--no-music") a.noMusic = true;
         else if (k == "--debug-panel") a.debugPanel = std::atoi(next().c_str());
         else if (k == "--replay") a.replay = next();
@@ -710,7 +713,8 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     if (!parseArgs(argc, argv, args)) return 2;
     const bool offline = !args.shots.empty() || args.bench > 0 || !args.recordDir.empty() || !args.saveStates.empty() ||
-                         !args.expect.empty() || args.monkey > 0 || args.speedCheck || args.soundCheck;
+                         !args.expect.empty() || args.monkey > 0 || args.speedCheck || args.soundCheck ||
+                         !args.startScreenShot.empty();
     const bool rendering = !args.renderIn.empty(), recordingInput = !args.recordInput.empty();
     app::InputLog inputLog;
     if (rendering) {  // the level, the start screen and the preferences come from the recording
@@ -821,6 +825,22 @@ int main(int argc, char** argv) {
         saver.written = 0;
         return true;
     };
+    if (!args.startScreenShot.empty()) {  // the start screen alone, offline (video title)
+        std::vector<LevelEntry> levels;
+        for (int i = 1; FileExists(res.path("levels/L" + std::to_string(i) + ".json").c_str()); ++i) {
+            const nlohmann::json lj = readJsonFile(res.path("levels/L" + std::to_string(i) + ".json"));
+            levels.push_back({"L" + std::to_string(i), lj.is_object() ? lj.value("name", std::string()) : std::string()});
+        }
+        StartScreen start(res, strings, levels);
+        viewport.beginLogical();
+        start.draw(1.0);
+        viewport.endLogical();
+        const bool ok = viewport.exportPng(args.startScreenShot.c_str());
+        std::printf("%s %s\n", ok ? "wrote" : "cannot write", args.startScreenShot.c_str());
+        releaseGraphics();
+        CloseWindow();
+        return ok ? 0 : 1;
+    }
     if (!load(args.level)) {
         releaseGraphics();
         CloseWindow();

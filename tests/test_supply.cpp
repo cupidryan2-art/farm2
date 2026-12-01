@@ -200,16 +200,17 @@ TEST_CASE("Supply (D39): snapshot and state hash include the pool") {
 TEST_CASE("Supply (D39): an empty pool is exactly the task's rule (outer rings only, no fruit from off screen)") {
     // Task text: holes are filled from the adjacent outer ring, then the next outer ring, "until the
     // inner ring is full or there are no fruits left". With no supply pool (level JSON without
-    // "supply", or an empty one) nothing else happens: a radial with no fruit left stays empty.
+    // "supply", or an empty one) only the rings on screen feed the refill: first along each radial,
+    // and (D52) an exhausted radial's inner cell from the nearest other radial's outer ring.
     BoardModel b = fullBoard(3, 6, {});
     b.take(0, 1);                                  // collected from the inner ring
     for (int r = 0; r < 3; ++r) b.take(r, 2);      // radial 2 is exhausted
-    REQUIRE(commitRefill(b, planRefill(b, 0, kTiming)));
+    const RefillPlan plan = planRefill(b, 0, kTiming);
+    CHECK(std::none_of(plan.moves.begin(), plan.moves.end(), [](const RefillMove& m) { return m.fromSupply; }));  // nothing from off screen
+    REQUIRE(commitRefill(b, plan));
     CHECK(b.at(0, 1).valid());                     // refilled from further out on its radial
-    CHECK_FALSE(b.at(2, 1).valid());               // the outermost cell of that radial is now empty
-    for (int r = 0; r < 3; ++r) CHECK_FALSE(b.at(r, 2).valid());  // nothing comes from off screen
-    const RefillPlan again = planRefill(b, 1, kTiming);
-    CHECK(std::none_of(again.moves.begin(), again.moves.end(), [](const RefillMove& m) { return m.fromSupply; }));
+    CHECK(b.at(0, 2).valid());                     // D52: the exhausted radial's inner cell, from a neighbour
+    for (int j = 0; j < 6; ++j) CHECK(b.at(0, j).valid());  // "until the inner ring is full"
     // cleared = the board alone is empty
     for (int r = 0; r < 3; ++r)
         for (int j = 0; j < 6; ++j)

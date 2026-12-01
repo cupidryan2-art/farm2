@@ -1,6 +1,8 @@
 #include "core/board/RefillPlanner.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <initializer_list>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -79,6 +81,44 @@ RefillPlan planRefill(const BoardModel& board, Tick now, const RefillTiming& tim
             plan.moves.push_back(mv);
         }
     }
+    // D52 fallback: radial exhausted and supply pool empty -> nearest fruit on another radial
+    if (next >= static_cast<int>(queue.size())) {
+        std::vector<char> planned(static_cast<size_t>(R * N), 0);  // cells whose fruit this plan already moves
+        for (const auto& m : plan.moves) planned[static_cast<size_t>(m.to.ring * N + m.to.index)] = 1;
+        int base = -1;
+        for (const auto& m : plan.moves) base = std::max(base, m.order);
+        for (int j = 0; j < N; ++j) {
+            if (at(0, j) != kInvalidId) continue;
+            bool exhausted = true;
+            for (int r = 1; r < R && exhausted; ++r) exhausted = at(r, j) == kInvalidId;
+            if (!exhausted) continue;
+            int bestR = -1, bestJ = -1;
+            for (int dist = 1; dist < N && bestR < 0; ++dist)
+                for (const int jj : {j - dist, j + dist}) {
+                    if (jj < 0 || jj >= N || bestR >= 0) continue;
+                    int outer = -1;  // only that radial's outermost fruit: no gap opens in front of another
+                    for (int r = R - 1; r >= 1 && outer < 0; --r)
+                        if (at(r, jj) != kInvalidId) outer = r;
+                    if (outer >= 1 && !planned[static_cast<size_t>(outer * N + jj)]) {  // already moving: not this radial
+                        bestR = outer;
+                        bestJ = jj;
+                    }
+                }
+            if (bestR < 0) break;  // no fruit left in the outer rings: the inner cell stays empty
+            RefillMove mv;
+            mv.alongRing = true;
+            mv.fruit = at(bestR, bestJ);
+            mv.from = {bestR, bestJ};
+            mv.to = {0, j};
+            mv.order = base + 1;
+            mv.startTick = now + static_cast<Tick>(mv.order) * timing.waveGapTicks;
+            mv.readyTick = mv.startTick + timing.moveTicks + timing.ringStepTicks * std::abs(bestJ - j);
+            at(0, j) = mv.fruit;
+            at(bestR, bestJ) = kInvalidId;
+            planned[static_cast<size_t>(j)] = 1;
+            plan.moves.push_back(mv);
+        }
+    }
     return plan;
 }
 
@@ -119,7 +159,15 @@ bool validateRefill(const BoardModel& board, const RefillPlan& plan, std::string
             m.from.index >= N || m.to.index < 0 || m.to.index >= N)
             return fail("move out of range");
         if (m.to.ring >= m.from.ring) return fail("refill must move inward");
-        if (m.to.index != m.from.index) return fail("refill must stay on its radial (D14)");
+        if (m.alongRing) {  // D52: only into the inner ring of an exhausted radial, with the pool empty
+            if (m.to.ring != 0 || m.to.index == m.from.index) return fail("fallback move must change radial into the inner ring");
+            if (board.supplyTaken() + supplyUsed < static_cast<int>(board.supply().size()))
+                return fail("fallback move while the supply pool still has fruits");
+            for (int r = 1; r < R; ++r)
+                if (occ[static_cast<size_t>(r * N + m.to.index)] != kInvalidId) return fail("fallback move into a radial that is not exhausted");
+        } else if (m.to.index != m.from.index) {
+            return fail("refill must stay on its radial (D14)");
+        }
         if (std::find(movedFruits.begin(), movedFruits.end(), m.fruit) != movedFruits.end())
             return fail("fruit moved twice");
         auto& src = occ[static_cast<size_t>(m.from.ring * N + m.from.index)];

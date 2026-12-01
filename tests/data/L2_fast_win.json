@@ -164,16 +164,6 @@
    "target": 8,
    "tick": 3600,
    "type": "TapLotCar"
-  },
-  {
-   "target": 4,
-   "tick": 3960,
-   "type": "TapStallCar"
-  },
-  {
-   "target": 8,
-   "tick": 4080,
-   "type": "TapStallCar"
   }
  ],
  "level": "L2"

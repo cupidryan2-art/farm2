@@ -68,7 +68,7 @@ flowchart TB
 
 1. **配置 → 世界**：`loadWorld`（`core/game/World.cpp`）读 `assets/layout.json`、`levels/<id>.json`、`color_table.json`、`anim_config.json`、`route_centerline.json`，生成 `RouteNetwork`、`RingLayout`、停车场（烘焙文件 `levels/<id>.lot.json`）和补给队列（`buildSupply`）。`World` 只读。
 2. **输入 → 指令**：`GameScene::pointer` 做命中检测 → `GameController::tapVehicle / useProp / tapPlus / requestRevive` → 生成带 tick 的 `Command`，同时记进回放（`Replay`）→ `RuleEngine::submit` 放入待处理队列。
-3. **规则推进**：`GameController::update` 按固定 1/60 s 步长调用 `RuleEngine::step`。一个 tick 内依次：应用到期指令 → 轨道与场外车辆行驶（车身检查、冲突区）→ 收集接触结算 → 车驶离环形段时补位 → tick + 1 → 时限 → 胜负判定。全部改动只落在 `GameModel`。
+3. **规则推进**：游戏里实际走的路径是 `GameScene::update`（`view/GameScene.cpp`）：它自己维护累加器，按墙钟时间（×2 时加倍）累计，每满 1/60 s 调一次 `GameScene::Impl::tick` → `GameController::stepOnce` → `RuleEngine::step`；暂停菜单、道具说明或看广告弹窗打开时直接停表（不累计、不推进）。录制和离线渲染用帧时钟，同样每帧 1/60 s。`GameController::update` 是控制器自带的同类累加器，只在单元测试里用。一个 tick 内依次：应用到期指令 → 轨道与场外车辆行驶（车身检查、冲突区）→ 收集接触结算 → 车驶离环形段时补位 → tick + 1 → 时限 → 胜负判定。全部改动只落在 `GameModel`。
 4. **事件 → 表现**：规则把 `GameEvent` 攒在 `RuleEngine` 里，`GameController::publishEvents` 在 tick 结束后发布到 `EventBus`；`VehicleView`、`FxView`、`HudView`、`AudioView` 订阅，只启动动画和声音；补位计划经 `drainRefills` 交给 `BoardView::onRefill` 播放。
 5. **绘制**：`GameScene::draw` 读取 `GameModel` 和上一 tick 的位姿，用 `renderTick`（tick + 插值系数）插值；所有动画都是 `renderTick` 的函数，暂停、×2、离线渲染时自然一致。
 6. **持久化**：`saveSnapshot / loadSnapshot / stateHash`（`core/game/Snapshot.cpp`）覆盖全部规则状态（含补给池、剩余时间、统计）；回放 = 关卡 + 指令序列；视频录制另存每帧输入（`app/InputLog.h`），离线以同一时钟重放。
@@ -148,7 +148,7 @@ stateDiagram-v2
 | 宿主接入 | `IGameHost` + `FakeGameHost`（广告弹窗、库存、偏好） | `Props via ads (D31): …` |
 | 动画与美术调度 | 表现层按 `renderTick` 插值（`view/Interp.h`），8 方向贴图 + 残余角旋转（`view/SpriteDir.h`） | `interpolate: …`、`pickSpriteDir: …` |
 | 易变算法隔离 | `planRefill`、`ParkingGenerator`、`RouteNetwork`、`buildSupply` 独立于 `RuleEngine` | `Refill …`、`Baked lots == regenerated lots`、`Lot exit routes …` |
-| 暂停与恢复 | `GameController::setPaused`；表现层动画随逻辑时钟冻结 | ctest `pause_freezes_game` |
+| 暂停与恢复 | `GameScene::update`：暂停菜单、道具说明、看广告弹窗打开时不累计时间、不调用 `GameController::stepOnce`，逻辑 tick（含倒计时）停住；所有游戏动画都是逻辑时钟的函数，一起冻结，菜单动画走墙钟 | ctest `pause_freezes_game`（走真实的 `GameScene` 路径：第 600 tick 点暂停按钮，到第 900 帧逻辑 tick 仍是 600） |
 | 上下区域可独立复用 | `core/board/` 与 `core/parking/` 互不 include，只在 `RuleEngine` 里组合 | ctest `core_has_no_engine_includes`（`tools/check_core_deps.sh` 同时检查两个目录互不 include）；模块依赖见上图 |
 | 存档读档 | `saveSnapshot / loadSnapshot`，读档后继续 = 不存档 | `Snapshot: save mid-game (cars driving, refill in flight), load, continue == never saved`；ctest `save_state_L1`、`load_state_continues_L1`、`loaded_game_recording_replays_L1` |
 

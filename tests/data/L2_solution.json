@@ -136,44 +136,44 @@
    "type": "TapLotCar"
   },
   {
-   "target": 21,
-   "tick": 8185,
-   "type": "TapStallCar"
-  },
-  {
-   "target": 11,
-   "tick": 8459,
-   "type": "TapStallCar"
-  },
-  {
-   "target": 15,
-   "tick": 8722,
-   "type": "TapStallCar"
-  },
-  {
    "target": 7,
-   "tick": 9002,
+   "tick": 8185,
    "type": "TapLotCar"
   },
   {
-   "target": 22,
-   "tick": 9251,
-   "type": "TapStallCar"
-  },
-  {
    "target": 4,
-   "tick": 9498,
+   "tick": 8456,
    "type": "TapLotCar"
   },
   {
    "target": 19,
-   "tick": 9773,
+   "tick": 8765,
    "type": "TapLotCar"
   },
   {
    "target": 6,
-   "tick": 10019,
+   "tick": 9053,
    "type": "TapLotCar"
+  },
+  {
+   "target": 11,
+   "tick": 9317,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 15,
+   "tick": 9580,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 21,
+   "tick": 9860,
+   "type": "TapStallCar"
+  },
+  {
+   "target": 22,
+   "tick": 10134,
+   "type": "TapStallCar"
   }
  ],
  "level": "L2"

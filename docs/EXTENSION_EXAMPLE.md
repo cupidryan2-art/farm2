@@ -7,6 +7,7 @@
 **彩虹炸弹**：选中候车位上停着的一辆车，最内圈所有与它同色、已就绪的水果立即飞进这辆车，直到装满（不足就装完为止）；然后照常补位，这辆车自动重新发车、离场。
 
 规则上的约束（保持现有规则自洽）：
+
 - **只能对停着的车（`Parked`）使用**，且它的颜色必须在当前最内圈（否则按钮置灰，与抓钩、飞碟的"无目标"处理相同）。
 - 水果仍然进同色的车，**每种颜色的容量总和 = 水果总数**这条不变（[RULES.md](RULES.md) 第 3 节），不会出现收不完的水果。
 - 收集仍然发生在逻辑 tick 内：在 `RuleEngine::apply` 里一次结算，每个水果发一条 `FruitCollected` 事件，表现层沿用现有的"水果飞进车"动画，不需要新的规则回调。
@@ -35,10 +36,12 @@
 |---|---|---|
 | `assets/layout.json` | `props` 节 | 道具栏从 3 个按钮变 4 个：`pitch` 330 → 约 250，按钮宽度相应缩小（`tests/test_layout.cpp` 会校验不压停车场） |
 | `view/HudView.h/.cpp` | `propRect`（按 `i - 1` 居中 → 按数量居中）、`drawProps(const std::array<PropUi, 3>&, …)`、`drawPropIcon`、`drawPropDemo`、`names[3]` / `keys[3]` 数组 | 数组长度改为 `kPropTypeCount`，加彩虹炸弹的图标和说明面板里的循环示意 |
-| `view/GameScene.cpp` | `propStates()`（`std::array<PropUi, 3>`）、`onPropTap` 的"无目标"提示 | 长度改为 `kPropTypeCount`；无目标时提示 `prop_no_target_rainbow` |
+| `view/GameScene.cpp` | `Impl::propStates()`（`std::array<PropUi, 3>`，其中 `for (int i = 0; i < 3; ++i)`）、`GameScene::tap` 和 `GameScene::pointer` 里命中道具按钮的两处 `for (int i = 0; i < 3; ++i)` | 3 改为 `kPropTypeCount`（否则第 4 个按钮点不到） |
+| `view/GameScene.cpp` | `GameScene::draw` 里选目标时的提示横幅：`d.hud->drawBanner(d.ctx->str(d.select == 0 ? "prop_hint_ufo" : "prop_hint_claw") …, d.select == 0 ? "ui/icon_ufo.png" : "ui/icon_claw.png")` | 二选一改成按道具查表：彩虹炸弹用 `prop_hint_rainbow`（"选择候车位上的一辆车，同色水果会全部飞进它"）和 `ui/prop_rainbow.png` |
+| `view/GameScene.cpp` | `Impl::onPropTap` 的"无目标"提示 | 无目标时提示 `prop_no_target_rainbow` |
 | `view/FxView.cpp` | `onEvent` | 不用改：每个 `FruitCollected` 已经会播放"水果飞进车"；可选加一个彩虹光圈（`PropUsed` a = 3） |
 | `view/AudioView.cpp` | `soundFor`（`PropUsed`） | `a == 3` → `"prop_rainbow"` |
-| `assets/i18n/strings_zh.json` | `props.rainbow`、`prop_desc.rainbow`、`prop_no_target_rainbow` | 名称、说明、提示文案；新字要跑 `python3 tools/subset_font.py` 重新子集化字体 |
+| `assets/i18n/strings_zh.json` | `props.rainbow`、`prop_desc.rainbow`、`prop_hint_rainbow`、`prop_no_target_rainbow` | 名称、说明、提示文案；新字要跑 `python3 tools/subset_font.py` 重新子集化字体 |
 | `assets_raw/icons/` → `assets/ui/prop_rainbow.png` | `tools/process_assets.py` | 新图标（AI 生图），在 `docs/AI_USAGE.md`"资源说明"登记生成工具与提示词 |
 | `assets_raw/audio/` → `assets/audio/prop_rainbow.ogg` | `tools/process_audio.py` 的 `SOUNDS` 表、`assets/audio/audio.json` | 从已有的 Kenney CC0 包挑一个音效，登记来源 |
 

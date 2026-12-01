@@ -122,32 +122,37 @@
   },
   {
    "target": 22,
-   "tick": 6965,
+   "tick": 6971,
    "type": "TapStallCar"
   },
   {
-   "target": 21,
-   "tick": 7212,
+   "target": 18,
+   "tick": 7219,
    "type": "TapStallCar"
   },
   {
    "target": 11,
-   "tick": 7551,
+   "tick": 7517,
    "type": "TapLotCar"
   },
   {
    "target": 6,
-   "tick": 7863,
+   "tick": 7829,
    "type": "TapLotCar"
   },
   {
    "target": 21,
-   "tick": 8127,
+   "tick": 8139,
    "type": "TapStallCar"
   },
   {
    "target": 4,
-   "tick": 8466,
+   "tick": 8413,
+   "type": "TapLotCar"
+  },
+  {
+   "target": 20,
+   "tick": 8688,
    "type": "TapLotCar"
   }
  ],

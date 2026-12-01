@@ -88,11 +88,12 @@ void StartScreen::draw(double seconds) {
     // background: warm ground with a soft light behind the title
     DrawRectangleGradientV(0, 0, 1080, 1920, {255, 240, 208, 255}, {236, 214, 170, 255});
     DrawCircleGradient(540, 620, 620, {255, 250, 232, 200}, {255, 250, 232, 0});
-    // an arc of fruits, gently bobbing (the ring of the game)
+    // an arc of fruits, gently bobbing (the ring of the game); its ends stay above the title
+    // (209..331 degrees around a centre at y 700: the last fruits sit at y ~530, the title at 605..795)
     for (int i = 0; i < 13; ++i) {
-        const float a = kPi * (1.08f + 0.84f * static_cast<float>(i) / 12.f);
+        const float a = kPi * (1.16f + 0.68f * static_cast<float>(i) / 12.f);
         const float r = 430.f;
-        const Vector2 c{540.f + std::cos(a) * r, 760.f + std::sin(a) * r * 0.82f + std::sin(t * 2.f + static_cast<float>(i)) * 8.f};
+        const Vector2 c{540.f + std::cos(a) * r, 700.f + std::sin(a) * r * 0.82f + std::sin(t * 2.f + static_cast<float>(i)) * 8.f};
         const Texture2D& tex = res_.texture(std::string("fruits/fruit_") + kFruits[i % 7] + ".png");
         const float size = 112.f + 10.f * std::sin(static_cast<float>(i) * 1.7f);
         DrawEllipse(static_cast<int>(c.x + 4), static_cast<int>(c.y + size * 0.42f), size * 0.36f, size * 0.1f, {90, 60, 30, 40});
