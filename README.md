@@ -59,7 +59,7 @@ ctest --test-dir build --output-on-failure
 - 录完结尾多渲染 0.5 秒（`--render-tail N` 改帧数）。
 - 录制时游戏按"每帧 1/60 秒"推进（与渲染同一套计算），机器卡顿时游戏会相应变慢，但录出的视频不受影响。
 - 自检：录制结束时打印 `end of recording (frame N): L1 tick T, state hash H` 和按下次数，并把这个结束状态写进文件；渲染跑到第 N 帧时打印同样一行并比较，一致显示 `matches the recording`，不一致显示 `MISMATCH` 且退出码为 1。之后的 tail 帧另打一行 `after 30 tail frames: …`。
-- 成片合成：`python3 tools/make_edit_plan.py`（剪辑表 + 字幕，`docs/video/`）→ 各条素材另渲染一份只有音效的 WAV（`--render-audio takes/edit/<名>.sfx.wav --no-music`）→ `python3 tools/compose_video.py`（截取拼接、字幕烧录、段间 0.2 s 淡入淡出、背景音乐跨段连续，输出 `takes/final_v1.mp4`）。
+- 成片合成：`python3 tools/make_edit_plan.py`（剪辑表 + 字幕，`docs/video/`）→ 各条素材另渲染一份只有音效的 WAV（`--render-audio takes/edit/<名>.sfx.wav --no-music`）→ `python3 tools/compose_video.py`（截取拼接、字幕烧录、段间 0.2 s 淡入淡出、背景音乐跨段连续，输出 `takes/final_v2.mp4`）。
 - 样例：`docs/video/sample_input.json`（脚本 `tools/make_sample_input.py` 生成，格式与录制文件相同）→ `docs/video/sample.mp4`。
 
 ## 网页版（WebAssembly，已停止维护）

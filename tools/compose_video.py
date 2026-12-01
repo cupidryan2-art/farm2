@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Composes the final video from docs/video/EDIT_PLAN (tools/make_edit_plan.py SEG list):
-1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v1.mp4 (not committed).
+1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v2.mp4 (not committed).
 
 - game segments: takes/<take>.mp4 picture + takes/edit/<take>.sfx.wav (sound effects only, from
   farm2 --render ... --render-audio X --no-music), so ONE music track can run under the whole cut
@@ -9,7 +9,7 @@
 - every segment fades in and out over 0.2 s (picture and effects); the music does not restart
 - terminal segments: cropped, enlarged and centred on a warm background
 - end card: docs/images/architecture.png with a slow push-in; title card first (2 s)
-Usage: python3 tools/compose_video.py [--out takes/final_v1.mp4]
+Usage: python3 tools/compose_video.py [--out takes/final_v2.mp4]
 """
 import pathlib
 import subprocess
@@ -22,7 +22,7 @@ import make_edit_plan as plan  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "takes/edit"
-OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "takes/final_v1.mp4")
+OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "takes/final_v2.mp4")
 W, H, FPS, FADE = 1080, 1920, 60, 0.2
 ZCOOL = str(ROOT / "assets_raw/zcool_kuaile/ZCOOLKuaiLe-Regular.ttf")
 FALLBACK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
@@ -31,8 +31,10 @@ MUSIC = ROOT / "assets/audio/music_happy_clappy.ogg"
 MUSIC_GAIN = 0.22  # the in-game music volume (assets/audio/audio.json)
 
 # terminal crops (x, y, w, h) in the 2566 x 1318 recording, by the segment's source start time
-TERMINAL_CROP = {0.0: (0, 0, 1300, 760)}
-TERMINAL_CROP_DEFAULT = (0, 470, 1300, 760)  # the newest lines at the bottom of the window
+# Full width (x 40-2490): the text reaches x 2466 (ctest pads its rows with dots to the window edge,
+# farm_sim lines wrap at it), so a narrower crop would cut lines; the text is smaller instead.
+TERMINAL_CROP = {0.0: (40, 30, 2450, 600)}   # ctest just started: the first lines at the top
+TERMINAL_CROP_DEFAULT = (40, 627, 2450, 610)  # the newest lines at the bottom of the window
 
 
 def run(cmd):
@@ -52,17 +54,40 @@ class Fonts:
         return self.main if ord(ch) in self.cmap or ch.isspace() else self.alt
 
 
-def layout(text, fonts, max_w):
-    lines, cur, w = [], "", 0.0
+def tokens(text):
+    """Unbreakable units: an ASCII run (identifier, path, number, "::", "->") stays whole; CJK and
+    punctuation are single characters; a space is its own token (dropped at a line start)."""
+    out, cur = [], ""
     for ch in text:
-        cw = fonts.font(ch).getlength(ch)
-        if w + cw > max_w and cur:
-            lines.append(cur)
-            cur, w = "", 0.0
-        cur += ch
-        w += cw
+        if ch.isascii() and not ch.isspace():
+            cur += ch
+            continue
+        if cur:
+            out.append(cur)
+            cur = ""
+        out.append(ch)
     if cur:
-        lines.append(cur)
+        out.append(cur)
+    return out
+
+
+def width(s, fonts):
+    return sum(fonts.font(c).getlength(c) for c in s)
+
+
+def layout(text, fonts, max_w):
+    if "\n" in text:  # explicit lines (the edit plan breaks long subtitles itself)
+        return [ln for part in text.split("\n") for ln in layout(part, fonts, max_w)]
+    lines, cur = [], ""
+    for tok in tokens(text):
+        if cur and width(cur + tok, fonts) > max_w:
+            lines.append(cur.rstrip())
+            cur = "" if tok.isspace() else tok
+            continue
+        # CJK closing punctuation never starts a line: keep it with the previous token
+        cur += tok
+    if cur:
+        lines.append(cur.rstrip())
     return lines
 
 
@@ -84,6 +109,9 @@ def draw_text(img, text, fonts, center_y, fill=(255, 255, 255), stroke=(52, 34, 
 def subtitle_png(text, path, center_y, band=False):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     fonts = Fonts(44)
+    lines = layout(text, fonts, 960)
+    if len(lines) > 2 or any(width(ln, fonts) > 960 for ln in lines):
+        sys.exit(f"subtitle longer than two lines, shorten it in tools/make_edit_plan.py: {text!r} -> {lines}")
     if band:  # over a busy picture (the architecture card): a translucent dark band behind the lines
         n = len(layout(text, fonts, 960))
         h = int(44 * 1.35) * n + 36
@@ -93,12 +121,27 @@ def subtitle_png(text, path, center_y, band=False):
 
 
 def title_png(path):
-    img = Image.new("RGB", (W, H), WARM)
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((90, 700, 990, 1180), 48, fill=(255, 246, 228), outline=(214, 150, 70), width=8)
-    draw_text(img, "Farm 二测 · 环形轨道模式", Fonts(64), 880, fill=(120, 60, 20), stroke=(255, 246, 228), stroke_w=0, max_w=860)
-    draw_text(img, "C++17 + raylib · 邱睿劼", Fonts(44), 1040, fill=(150, 110, 70), stroke=(255, 246, 228), stroke_w=0)
-    img.save(path)
+    """The L2 opening frame, blurred, under a translucent dark wash; big title on top."""
+    frame = WORK / "title_bg_src.png"
+    run(["ffmpeg", "-v", "error", "-y", "-ss", "0.3", "-i", str(ROOT / "takes/t2_L2.mp4"), "-frames:v", "1", str(frame)])
+    img = Image.open(frame).convert("RGB").resize((W, H)).filter(ImageFilter.GaussianBlur(14))
+    wash = Image.new("RGBA", (W, H), (36, 22, 10, 150))
+    img = Image.alpha_composite(img.convert("RGBA"), wash)
+    stroke = (70, 38, 14)
+    draw_text(img, "Farm 二测", Fonts(150), 780, stroke=stroke, stroke_w=10)
+    draw_text(img, "环形轨道模式", Fonts(110), 975, stroke=stroke, stroke_w=9)
+    draw_text(img, "C++17 + raylib · 邱睿劼", Fonts(52), 1150, fill=(255, 236, 200), stroke=stroke, stroke_w=6)
+    img.convert("RGB").save(path)
+
+
+def end_card_png(path, scale=0.9):
+    """docs/images/architecture.png at 90 % on its own background colour: the push-in to 1.1x ends
+    at 99 %, so every box stays fully inside the frame for the whole shot."""
+    art = Image.open(ROOT / "docs/images/architecture.png").convert("RGB")
+    canvas = Image.new("RGB", (W, H), art.getpixel((5, 5)))
+    small = art.resize((int(W * scale), int(H * scale)), Image.LANCZOS)
+    canvas.paste(small, ((W - small.width) // 2, (H - small.height) // 2))
+    canvas.save(path)
 
 
 def terminal_bg(path, box):
@@ -127,8 +170,10 @@ def segment(i, seg, dst):
         chain.append(f"[0:v]fps={FPS},format=yuv420p[v0]")
     elif src == "architecture.png":
         frames = int(round(d * FPS))
-        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d}", "-i", str(ROOT / "docs/images/architecture.png")]
-        chain.append(f"[0:v]scale=2160:3840,zoompan=z='1+0.08*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+        card = WORK / "end_card.png"
+        end_card_png(card)
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d}", "-i", str(card)]
+        chain.append(f"[0:v]scale=2160:3840,zoompan=z='1+0.1*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                      f":d=1:s={W}x{H}:fps={FPS},format=yuv420p[v0]")
     elif src == "terminal":
         cx, cy, cw, ch = TERMINAL_CROP.get(a, TERMINAL_CROP_DEFAULT)
