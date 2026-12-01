@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/cupidryan2-art/farm2/actions/workflows/ci.yml/badge.svg)](https://github.com/cupidryan2-art/farm2/actions/workflows/ci.yml)
 
-> CI 日志见 [docs/ci/](docs/ci/)（[ubuntu.txt](docs/ci/ubuntu.txt)、[macos.txt](docs/ci/macos.txt)，提交 `f1cbf28` 的运行）。仓库为私有，GitHub 上的 CI 徽章和运行页面仅供有权限的人查看。
+> CI 日志见 [docs/ci/](docs/ci/)（[ubuntu.txt](docs/ci/ubuntu.txt)、[macos.txt](docs/ci/macos.txt)，提交 `7ee2ecb` 的运行；之后的提交只更新这两份日志和引用它们的文字，代码相同）。仓库为私有，GitHub 上的 CI 徽章和运行页面仅供有权限的人查看。
 
 C++17 + raylib 5.5，CMake 构建。纯 C++ 玩法核心（`core/`，不依赖引擎）+ raylib 表现层（`view/`）+ 宿主模拟（`app/`）。
 

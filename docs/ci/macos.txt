@@ -1,7 +1,7 @@
 GitHub Actions CI log (trimmed) - job: macos
-run: https://github.com/cupidryan2-art/farm2/actions/runs/46600212473
-commit: f1cbf28
-started 2026-12-01T07:39:59Z, finished 2026-12-01T07:41:14Z
+run: https://github.com/cupidryan2-art/farm2/actions/runs/46621452419
+commit: 7ee2ecb
+started 2026-12-01T09:55:53Z, finished 2026-12-01T09:57:05Z
 
 == Environment
   OS: macOS 26.7.2 25G332
@@ -10,8 +10,8 @@ started 2026-12-01T07:39:59Z, finished 2026-12-01T07:41:14Z
   -- The CXX compiler identification is AppleClang 21.0.0.21000101
 
 == Configure: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-  -- Configuring done (7.7s)
-  -- Generating done (0.1s)
+  -- Configuring done (9.3s)
+  -- Generating done (0.0s)
   -- Build files have been written to: /Users/runner/work/farm2/farm2/build
   CMake warnings during configure: 3 (from third-party CMakeLists: raylib / doctest)
 
@@ -31,14 +31,14 @@ started 2026-12-01T07:39:59Z, finished 2026-12-01T07:41:14Z
    window, ctest label "gui", are excluded here; they run in the Ubuntu job and on a real Mac)
   Test project /Users/runner/work/farm2/farm2/build
       Start  1: levels_are_solvable
-  1/4 Test  #1: levels_are_solvable ..............   Passed   26.10 sec
+  1/4 Test  #1: levels_are_solvable ..............   Passed   23.07 sec
       Start  2: levels_winnable_in_time
-  2/4 Test  #2: levels_winnable_in_time ..........   Passed    4.21 sec
+  2/4 Test  #2: levels_winnable_in_time ..........   Passed    4.83 sec
       Start 27: core_has_no_engine_includes
-  3/4 Test #27: core_has_no_engine_includes ......   Passed    0.01 sec
+  3/4 Test #27: core_has_no_engine_includes ......   Passed    0.02 sec
       Start 28: farm_tests
-  4/4 Test #28: farm_tests .......................   Passed    7.95 sec
+  4/4 Test #28: farm_tests .......................   Passed    8.14 sec
   100% tests passed out of 4
-  Total Test time (real) =  38.29 sec
+  Total Test time (real) =  36.07 sec
 
 job result: success

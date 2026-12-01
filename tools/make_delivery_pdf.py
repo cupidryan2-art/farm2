@@ -118,7 +118,7 @@ def build_html(pages):
     if ci == commit:
         ci_note = f"CI 日志（docs/ci/）对应同一提交 {ci}"
     elif ci == parent:
-        ci_note = f"CI 日志（docs/ci/）对应提交 {ci}；{commit} 只在它之上加入这两份日志，代码相同"
+        ci_note = f"CI 日志（docs/ci/）对应提交 {ci}；{commit} 只在它之上更新 CI 日志和引用它的提交号，代码相同"
     else:
         ci_note = f"CI 日志（docs/ci/）对应提交 {ci}"
     cover = f"""<section class="cover"><h1>Farm 二测 · 环形轨道模式<br>交付文档合集</h1>
