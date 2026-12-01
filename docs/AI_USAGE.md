@@ -135,7 +135,6 @@
 | `icon_ad.png` | 128×128 | "+"和复活按钮旁的看广告标记：圆角屏幕里一个播放三角 |
 | `icon_clock.png` / `icon_prop_count.png` | 96×96 | 胜利面板统计卡：用时（闹钟）、使用道具（小礼盒） |
 | `hand_point.png` | 200×240 | L1 新手引导手指：白色卡通手套伸出食指向左上方点，蓝色袖口，指尖在图片左上角附近 |
-
 | `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光。D40 删除爱心制后不再使用，已从 `assets/ui` 删除（原图只留在本地 `assets_raw/`，不发布） |
 
 - **用户用 ChatGPT 生成的图标**（13 张，`assets_raw/icons/`，由用户用 ChatGPT 生成，按上表清单命名；处理后在 `assets/ui/`；icon_heart 随爱心制删除，现发布 12 张，全部已接入）：

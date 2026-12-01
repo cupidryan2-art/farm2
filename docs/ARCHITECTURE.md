@@ -136,7 +136,7 @@ stateDiagram-v2
 | 名额释放幂等 | `SlotManager::release`（重复释放无效果）；`RuleEngine::release` 的 `FARM_ASSERT`（只允许 Gone / Stashed） | `SlotManager: reserve binds a stall, release is idempotent, capacity limits`；上一条 |
 | 补位是事务（plan / commit） | `core/board/RefillPlanner.cpp`：`planRefill`（纯函数，虚拟占用表）、`validateRefill`、`commitRefill`（副本上落地再替换，补给池同一事务） | `Refill: plan is pure, cascades outward, commit is atomic, playback follows dependencies`；`Supply (D39): plan is pure; …`；`Supply (D39): an invalid plan changes nothing, the pool included; …` |
 | 补位按依赖顺序播放 | `RefillMove::dependsOn / order / startTick`（腾空目标格的那一步先开始）；`BoardView::onRefill` 按 `startTick` 播放 | 上一条；`Refill (D14): every move keeps its radial index, on random boards` |
-| 多车按精确接触时刻仲裁 | `RuleEngine::moveTrack` 记录 `Contact::time`（弧长换算的小数时刻）；`resolveContacts` 先按时刻、再按 vehicleId | `Contacts in the same tick: exact contact time first, vehicle id only on ties`；`A full car never collects` |
+| 多车按精确接触时刻仲裁 | `RuleEngine::moveTrack` 记录 `Contact::time`（弧长换算的小数时刻）；`resolveContacts` 先按时刻、再按 vehicleId。如实说明：单车道的最小车距大于每 tick 位移，同一格同一 tick 两车接触在几何上不会发生，这条仲裁是防御性设计 | `resolveContacts: one column, two cars in one tick - …`（直接构造接触列表）；`Contacts in the same tick: …`（排序函数；引擎里前车先收、后车碰不到）；`A full car never collects` |
 | 规则不依赖动画回调 | 所有影响规则的时间（行驶、接触、`readyTick`、离场、倒计时）都在 `RuleEngine::step` 内按 tick 推进；`EventBus` 只通知 | `readyTick: a refilled fruit is not collectable until its move has finished`；`Controller: fixed 60 Hz steps independent of frame time; …`；ctest `speed_x1_x2_identical_L1/L2/L3`、`render_twice_identical`、`render_matches_recording_L1` |
 
 一测加分清单的对应：

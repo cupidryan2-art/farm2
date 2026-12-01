@@ -561,7 +561,7 @@ void HudView::drawStars(float cy, float t) {
         for (int k = 0; k < 10; ++k) DrawTriangle(c, in[(k + 1) % 10], in[k], fill);
     };
     for (int i = 0; i < max; ++i) {
-        const Vector2 c{540.f + 120.f * static_cast<float>(i - (max - 1) / 2.f) , cy + (i == 1 ? -14.f : 0.f)};
+        const Vector2 c{540.f + 120.f * (static_cast<float>(i) - static_cast<float>(max - 1) / 2.f), cy + (i == 1 ? -14.f : 0.f)};
         const float r = i == 1 ? 50.f : 42.f;
         star(c, r, 0.f, ua({214, 200, 180, 255}), ua({176, 156, 128, 255}));  // socket
         if (i >= earned) continue;

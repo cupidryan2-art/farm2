@@ -215,7 +215,7 @@ struct GameScene::Impl {
             const VehicleId h = z < model.zoneHolder.size() ? model.zoneHolder[z] : kInvalidId;
             if (h != kInvalidId) DrawRectangleRec(r, {255, 140, 0, 50});
             DrawRectangleLinesEx(r, 2.f, {255, 140, 0, 160});
-            char id[24];
+            char id[48];  // "Z" + a size_t + ":#" + an int: room for the widest values (GCC -Wformat-truncation)
             std::snprintf(id, sizeof id, "Z%zu%s%d", z, h != kInvalidId ? ":#" : "", h != kInvalidId ? h : 0);
             DrawText(h != kInvalidId ? id : TextFormat("Z%zu", z), static_cast<int>(std::max(4.f, c.x0 + 4)), static_cast<int>(c.y0 + 4), 20,
                      {160, 80, 0, 230});
