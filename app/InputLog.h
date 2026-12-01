@@ -13,9 +13,11 @@
 //            and the keys pressed that frame (F1 / F2 / R / P / S / L)
 //   frames : the session length in frames
 //   end    : level, logic tick and state hash when the recording ended; a render checks it
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>

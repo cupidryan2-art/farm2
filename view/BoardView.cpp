@@ -2,8 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <functional>
+#include <initializer_list>
+#include <string>
+#include <vector>
 
 #include "view/DrawUtil.h"
 #include "view/Interp.h"

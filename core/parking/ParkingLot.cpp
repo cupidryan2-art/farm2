@@ -1,6 +1,8 @@
 #include "core/parking/ParkingLot.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <vector>
 
 #include "core/common/Assert.h"
 

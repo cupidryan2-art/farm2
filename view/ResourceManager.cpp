@@ -1,15 +1,21 @@
 #include "view/ResourceManager.h"
 
+#include <string>
 #include <utility>
 
 namespace farm::view {
 
 ResourceManager::ResourceManager(std::string assetRoot) : root_(std::move(assetRoot)) {}
 
-ResourceManager::~ResourceManager() {
+ResourceManager::~ResourceManager() { unloadAll(); }
+
+void ResourceManager::unloadAll() {
     for (auto& [k, t] : textures_) UnloadTexture(t);
     for (auto& [k, f] : fonts_) UnloadFont(f);
     if (placeholder_.id != 0) UnloadTexture(placeholder_);
+    textures_.clear();
+    fonts_.clear();
+    placeholder_ = {};
 }
 
 const Texture2D& ResourceManager::texture(const std::string& rel) {

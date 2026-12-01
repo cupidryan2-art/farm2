@@ -11,9 +11,9 @@
 | 角色 | 工具 | 做什么 |
 |---|---|---|
 | 我（开发者） | — | 理解题面、定规则取舍、试玩验收、决定做什么和不做什么 |
-| 聊天助手 | 通用对话 AI | 帮我拆需求、写给编码 AI 的指令、审查它的汇报 |
+| 聊天助手 | Anthropic 的 Claude（网页对话） | 帮我拆需求、写给编码 AI 的指令、审查它的汇报；起草生图提示词 |
 | 编码 AI | Claude Code（Anthropic） | 写代码、跑测试和模拟、截图、维护文档；按 [CLAUDE.md](../CLAUDE.md) 的协作规则工作 |
-| 生图 | AI 生图工具（由我操作） | 道具图标、游戏内飞碟和抓钩、界面皮肤（第 3.3 节逐张登记） |
+| 生图 | OpenAI 的 ChatGPT（由我操作） | 13 张图标（道具、飞碟和抓钩、手指等）和 8 张界面皮肤（第 3.3 节逐张列出） |
 
 协作规则写在仓库根目录的 [CLAUDE.md](../CLAUDE.md)（题面所说的 Agent 协同 md）：core 禁止引擎依赖、题面是基线、规则不依赖动画回调、确定性、结论要有验证、布局锁定、每阶段停下汇报、决策留痕等。没有使用自定义 Skill。
 
@@ -119,7 +119,7 @@
 - 三个道具图标（飞碟、抓钩、刷新）在 Phase 2–3 是代码画的占位图标，Phase 4 已换成用户提供的 AI 图标（见下）。
 - Phase 3 由代码绘制的还有：暂停菜单与选关面板、F1 调试面板、收集落顶闪光、满载星环（L1 新手引导手指已在 Phase 4 换成 `hand_point.png`）。
 - Phase 2b 起由代码绘制的还有：飞碟的光束（碟身已换成 `ufo_side.png`）、抓钩的绳子（爪子已换成 `claw_open/closed.png`）、刷新翻转、彩带粒子、立体按钮、"+" 模拟广告弹窗、地面颗粒纹理、车道和走廊的路面、停车场边框条纹和格线、车辆和水果的投影、道路白色边线。
-- **需要用 AI 生图替换的图标清单**（已发给用户；用户提供后，在这里逐个记录生成工具和提示词）：
+- **AI 生图清单与提示词**：13 张图标和 8 张界面皮肤由用户用 OpenAI 的 ChatGPT 生成。提示词按下面的"统一要求"加上表中每一行的"用途和风格"组织（由聊天 AI 起草、用户发送）；生成后由 `tools/process_icons.py` 处理（去棋盘格底、裁边、缩放），并人工检查边缘（三种底色的总览图和逐张放大图）。
   - 统一要求：透明背景 PNG；明亮、圆润的卡通风格，与现有车辆、水果素材一致；粗描边，柔和高光，轻微立体感；不带文字；主体居中，四周留约 8% 空白。
   - 文件放 `assets_raw/icons/`，由 `tools/process_assets.py` 缩放进 `assets/ui/`。
 
@@ -138,12 +138,12 @@
 
 | `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光。D40 删除爱心制后不再使用，已从 `assets/ui` 删除（原图只留在本地 `assets_raw/`，不发布） |
 
-- **用户用 AI 生图工具生成的图标**（13 张，`assets_raw/icons/`，由用户使用 AI 生图工具生成，按上表清单命名；处理后在 `assets/ui/`；icon_heart 随爱心制删除，现发布 12 张，全部已接入）：
+- **用户用 ChatGPT 生成的图标**（13 张，`assets_raw/icons/`，由用户用 ChatGPT 生成，按上表清单命名；处理后在 `assets/ui/`；icon_heart 随爱心制删除，现发布 12 张，全部已接入）：
   - 处理：`tools/process_icons.py`。7 张自带真实透明通道（icon_heart、icon_ad、icon_claw、icon_clock、icon_revive、icon_ufo、hand_point），按 alpha > 8 的可见范围裁边、留 4 px、在预乘 alpha 下缩放（长边 256 px，手指 320 px），避免软边出现黑边或白边。
   - 6 张的"透明棋盘格"是画进 RGB 里的（claw_open、claw_closed、ufo_side、icon_shuffle、icon_pause、icon_prop_count），先去底：从图像边缘泛洪填充浅色、无彩色的棋盘格（图标的粗深色描边会挡住填充）；被描边围住的洞（刷新箭头中间、合拢的抓钩爪子之间）只有在明暗按格子交替（7–24 px 滞后自相关 ≤ −0.5）时才算背景，所以白色高光和银色金属不会被挖掉；描边外 2–3 px 的抗锯齿边按"离棋盘格亮度有多远"反算 alpha，颜色取最近的实心前景色，不留浅色毛边。
   - 检查：`python3 tools/process_icons.py --check out.png` 把每张图放在深色、米色、品红三种底色上拼成总览（`docs/images/phase4_icons.png`），并逐张放大 3 倍检查边缘（抓钩爪间、刷新箭头中间、飞碟边缘、礼盒）：没有白边或棋盘格残留。
   - 用途：道具按钮和道具说明面板（icon_ufo / icon_claw / icon_shuffle）、游戏内飞碟和抓钩（ufo_side、claw_open / claw_closed）、暂停按钮（icon_pause）、顶栏倒计时（icon_clock，D40）、看广告标记（icon_ad）、复活按钮（icon_revive）、胜利面板统计卡（icon_clock、icon_prop_count、icon_revive）、L1 引导手指（hand_point）。
-- **用户用 AI 生图工具生成的界面皮肤**（8 张，`assets_raw/ui/`：ui_panel、ui_ribbon、ui_btn_green / blue / orange / gray、ui_close、ui_badge；处理后在 `assets/ui/skin/`）：
+- **用户用 ChatGPT 生成的界面皮肤**（8 张，`assets_raw/ui/`：ui_panel、ui_ribbon、ui_btn_green / blue / orange / gray、ui_close、ui_badge；处理后在 `assets/ui/skin/`）：
   - 处理：`python3 tools/process_icons.py --skin`。ui_btn_green、ui_btn_blue、ui_btn_orange 的棋盘格画进了 RGB，用与图标相同的方法去底；其余为真透明，只裁边缩放。
   - 切片（`assets/ui/skin/skin.json`）：ui_panel 按整个圆角（源图约 225 px）做九宫格，四角不拉伸，另导出两个小尺寸（ui_panel_s 用于道具按钮，ui_panel_xs 用于顶栏胶囊和暂停按钮）；按钮和横幅做三段（两端圆头 / 飘带不拉伸，中间拉伸）。
   - 代码叠加：按钮下方同色系深色底座（按钮高度的 12%）和两层柔和投影，按下沉到底座、松开带回弹；面板投影、关闭按钮投影。

@@ -5,7 +5,13 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <initializer_list>
+#include <map>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "core/controller/GameController.h"
 #include "core/game/Snapshot.h"

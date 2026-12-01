@@ -4,8 +4,13 @@
 #include <fstream>
 
 #include <nlohmann/json.hpp>
+#include <cmath>
+#include <cstddef>
+#include <initializer_list>
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "core/board/RingLayout.h"
 #include "core/game/LayoutConfig.h"

@@ -5,6 +5,7 @@
 // D39 supply pool: an ordered queue of fruits waiting off screen, beyond the outermost ring.
 // Refills take from its head (RefillPlanner); the game is cleared only when the board AND the
 // queue are empty.
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 

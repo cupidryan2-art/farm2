@@ -2,8 +2,15 @@
 
 #include <algorithm>
 #include <cstdlib>  // std::abs(int)
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <initializer_list>
+#include <optional>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "core/common/Assert.h"
 #include "core/common/Rng.h"

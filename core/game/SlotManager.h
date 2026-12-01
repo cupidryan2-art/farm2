@@ -3,6 +3,7 @@
 // accepted and bound to one stall; it is released only when the car is Gone (or moved to the
 // stash by the claw). release() is idempotent: releasing a car that holds nothing is a no-op
 // that returns false.
+#include <cstddef>
 #include <vector>
 
 #include "core/common/Types.h"

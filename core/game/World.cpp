@@ -1,7 +1,11 @@
 #include "core/game/World.h"
 
 #include <cmath>
+#include <cstddef>
 #include <fstream>
+#include <optional>
+#include <string>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 

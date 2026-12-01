@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <fstream>
+#include <map>
+#include <string>
 #include <vector>
 
 #include <nlohmann/json.hpp>

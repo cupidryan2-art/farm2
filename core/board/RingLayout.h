@@ -10,6 +10,7 @@
 // - The angular span is the widest symmetric span (about the loop's vertical axis) for which
 //   no fruit of any ring overlaps the road, legs included.
 // Pure geometry: no rules, no engine types.
+#include <cstddef>
 #include <string>
 #include <vector>
 

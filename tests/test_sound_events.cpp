@@ -3,7 +3,11 @@
 // each of its last 10 whole seconds once, and a refill says how many fruits came from the pool.
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <fstream>
+#include <functional>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 

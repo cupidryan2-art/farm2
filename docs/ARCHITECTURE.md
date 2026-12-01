@@ -62,7 +62,7 @@ flowchart TB
 | 宿主与入口 | `app/`：`main.cpp`、`FakeGameHost`、`Platform.h`、`InputLog.h` | 窗口与输入；模拟平台（广告弹窗、道具库存、偏好、存档）；离线回放、截图、录制输入、渲染视频 | 不含玩法规则 |
 | 工具 | `tools/`：`farm_sim`、`process_assets.py`、`process_audio.py`、`extract_route.py`、`subset_font.py`、`check_core_deps.sh` | 无界面模拟（策略、求解器、失败率、停车场烘焙）；资源处理 | 不参与运行时 |
 
-边界由构建保证：`farm_core` 目标拿不到 raylib 头文件，`tools/check_core_deps.sh` 接入 ctest（`core_has_no_engine_includes`），core 一旦 include 引擎头文件测试即失败。棋盘和停车场两个半区互不依赖，由 `RuleEngine` 组合。
+边界由构建保证：`farm_core` 目标拿不到 raylib 头文件，`tools/check_core_deps.sh` 接入 ctest（`core_has_no_engine_includes`），core 一旦 include 引擎头文件测试即失败。棋盘和停车场两个半区互不依赖，由 `RuleEngine` 组合；同一个检查脚本也保证 `core/board` 与 `core/parking` 互不 include。
 
 ## 2. 数据流
 
@@ -147,7 +147,7 @@ stateDiagram-v2
 | 动画与美术调度 | 表现层按 `renderTick` 插值（`view/Interp.h`），8 方向贴图 + 残余角旋转（`view/SpriteDir.h`） | `interpolate: …`、`pickSpriteDir: …` |
 | 易变算法隔离 | `planRefill`、`ParkingGenerator`、`RouteNetwork`、`buildSupply` 独立于 `RuleEngine` | `Refill …`、`Baked lots == regenerated lots`、`Lot exit routes …` |
 | 暂停与恢复 | `GameController::setPaused`；表现层动画随逻辑时钟冻结 | ctest `pause_freezes_game` |
-| 上下区域可独立复用 | `core/board/` 与 `core/parking/` 互不 include | `core_has_no_engine_includes`；模块依赖见上图 |
+| 上下区域可独立复用 | `core/board/` 与 `core/parking/` 互不 include，只在 `RuleEngine` 里组合 | ctest `core_has_no_engine_includes`（`tools/check_core_deps.sh` 同时检查两个目录互不 include）；模块依赖见上图 |
 | 存档读档 | `saveSnapshot / loadSnapshot`，读档后继续 = 不存档 | `Snapshot: save mid-game (cars driving, refill in flight), load, continue == never saved`；ctest `save_state_L1`、`load_state_continues_L1`、`loaded_game_recording_replays_L1` |
 
 ## 7. 运行模式（同一套代码）

@@ -4,6 +4,7 @@
 // shop, ...), result screens, analytics, small player preferences.
 // Approvals are asynchronous: the controller turns an approval into a Command for the next
 // logic tick, so the rules never block on the host.
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <string>

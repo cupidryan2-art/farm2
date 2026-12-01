@@ -1,3 +1,8 @@
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "core/board/BoardModel.h"
 
 #include "core/common/Assert.h"

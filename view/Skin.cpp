@@ -1,7 +1,9 @@
 #include "view/Skin.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <string>
 
 #include <nlohmann/json.hpp>
 

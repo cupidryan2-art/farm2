@@ -2,6 +2,7 @@
 // Arc-length parameterised polyline: the centerline of the Ω track.
 // Built from assets/route_centerline.json (source-image pixels) and placed into logical
 // coordinates with a uniform scale + offset. Vehicles move along it by arc length s.
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>

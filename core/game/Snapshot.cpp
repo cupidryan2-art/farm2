@@ -1,6 +1,13 @@
 #include "core/game/Snapshot.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "core/common/Hash.h"
 

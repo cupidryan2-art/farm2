@@ -1,8 +1,10 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <initializer_list>
 #include <ostream>
 #include <string>
+#include <vector>
 
 #include "TestGeometry.h"
 #include "core/board/RingLayout.h"

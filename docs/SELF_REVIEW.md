@@ -44,7 +44,7 @@
 | 架构约束有测试守护：core 不 include 引擎头文件 | ctest `core_has_no_engine_includes` |
 | 视频 | 1:29 死局 → 1:32 复活、1:40 超时 → 1:41 复活、1:50 复活次数用完只能重试；2:13 存档、2:16 读档；2:18–2:30 ctest 27 项通过；2:30–2:47 farm_sim 失败率与求解器 |
 
-全部测试：ctest 27 项全部通过；其中 `farm_tests` 跑 65 个单元测试用例（另有 1 个 slow 套件用例"烘焙的停车场 == 重新生成"，`-DFARM2_SLOW_TESTS=ON` 时运行）。
+全部测试：ctest 27 项全部通过；其中 `farm_tests` 跑 66 个单元测试用例（另有 1 个 slow 套件用例"烘焙的停车场 == 重新生成"，`-DFARM2_SLOW_TESTS=ON` 时运行）。
 
 ### 1.4 交付项
 
@@ -70,6 +70,7 @@
 | 帧哈希只在同一台机器上可比 | 不同 GPU / 驱动的像素可能不同，`render_twice_identical` 比较的是同一台机器上的两次渲染 | 规则层的状态哈希与平台无关（`Rng: golden values are platform independent`） |
 | 依赖 raylib 5.5 内部的 GLFW | 点击锁存把 GLFW 的鼠标回调串在 raylib 的回调前面，换 raylib 版本需要复查 | `app/Platform.h` 写明原因；有 ctest 覆盖录制中的点击 |
 | 音效由 AI 按文件名和频谱挑选 | 音色可能不合适 | 用户已试玩，只换了 ×1 / ×2 切换音（D44） |
+| 只在 macOS + Apple Clang 上完整验证 | Linux（GCC / Clang）和 Windows 没有完整跑过编译和测试，可能遇到编译器差异或缺少系统库 | README 写明 Linux 需要的系统库和 `xvfb-run`；标准头文件已逐个补齐（不依赖间接 include）；编译开 `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` 无警告 |
 | 只在桌面用鼠标测试过 | 手机触屏的点击精度、性能未在当前版本验证 | 网页版旧版本曾在 iPhone 上试玩（D34） |
 
 ## 4. 下一步

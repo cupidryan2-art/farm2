@@ -1,3 +1,5 @@
+#include <cstdint>
+
 #include "core/common/Rng.h"
 
 #include "core/common/Assert.h"

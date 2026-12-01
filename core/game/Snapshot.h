@@ -2,6 +2,7 @@
 // Save / load of the COMPLETE game state (vehicles mid-drive, refills in flight via readyTick,
 // RNG state, pending commands) as JSON, plus a deterministic state hash.
 // Floats round-trip exactly (JSON numbers are written with 17 significant digits).
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>

@@ -2,9 +2,16 @@
 
 #include <rlgl.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
-#include <cstdlib>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "view/DrawUtil.h"
 #include "view/Interp.h"
@@ -64,8 +71,9 @@ void HudView::drawTopBar(bool pausePressed) {
     const float y = c_.layout().topBarY, h = c_.layout().topBarH;
     // D40: pause | fruits left | countdown. The level name only shows on the transition card and
     // in the pause menu.
-    // a hint takes the fruit count's place (D37 #4): cross-fade over 0.2 s (wall time: hints also
-    // show while the game is frozen)
+    // a hint takes the fruit count's place (D37 #4) over 0.2 s (wall time: hints also show while the
+    // game is frozen), one after the other, never both at once: the count fades out in the first
+    // half, then the hint fades in (and the reverse when the hint goes)
     // frames that are not drawn continuously (offline screenshots draw only some frames) jump
     // straight to the target instead of fading
     const double gap = uiTime_ - hintTime_;
@@ -74,13 +82,15 @@ void HudView::drawTopBar(bool pausePressed) {
     const float target = hint_.empty() ? 0.f : 1.f;
     if (gap < 0.0 || gap > 0.1) hintK_ = target;
     else hintK_ = std::clamp(hintK_ + static_cast<float>(gap / 0.2) * (target > 0.f ? 1.f : -1.f), 0.f, 1.f);
-    if (hintK_ < 1.f) drawFruitCount(1.f - hintK_);
-    if (hintK_ > 0.f && !shownHint_.empty()) {
+    const float countAlpha = std::clamp(1.f - 2.f * hintK_, 0.f, 1.f);
+    const float hintAlpha = std::clamp(2.f * hintK_ - 1.f, 0.f, 1.f);
+    if (countAlpha > 0.f) drawFruitCount(countAlpha);
+    if (hintAlpha > 0.f && !shownHint_.empty()) {
         // the hint pill spans the space between the pause button and the countdown
         const float x0 = pauseRect().x + pauseRect().width + 16.f, x1 = timerRect().x - 16.f;
         const float s = 1.f + 0.03f * hintPulse_, cx = (x0 + x1) / 2, w = (x1 - x0) * s, hh = (h + 8.f) * s;
         const Rectangle r{cx - w / 2, y - 4.f - (hh - h - 8.f) / 2, w, hh};
-        uiAlpha() = hintK_;
+        uiAlpha() = hintAlpha;
         skin_.pill({r.x + 3, r.y + 7, r.width - 6, r.height}, {40, 24, 10, 60});
         skin_.pill(r, {255, 236, 170, 255});
         float size = 36.f;

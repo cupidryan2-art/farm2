@@ -2,7 +2,9 @@
 // HUD: level pill + pause button (Phase 3), the prop bar (normal / disabled / active), the
 // prop-selection banner, and the win / fail panels (pop-in, confetti, stats, 3D buttons).
 #include <array>
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/controller/IGameHost.h"

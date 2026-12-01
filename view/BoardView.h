@@ -1,5 +1,6 @@
 #pragma once
 // Ground, track, fruit rings (with refill moves) and the "x/5 +" sign.
+#include <functional>
 #include <unordered_map>
 
 #include "core/board/RefillPlanner.h"

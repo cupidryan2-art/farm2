@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <string>
+#include <vector>
 
 #include "view/DrawUtil.h"
 #include "view/SpriteDir.h"
@@ -127,7 +130,10 @@ void VehicleView::drawClaw(Vec2f car, float open) {
     const Texture2D& claw = c_.res.texture(open > 0.5f ? "ui/claw_open.png" : "ui/claw_closed.png");
     const float h = 190.f, sc = h / static_cast<float>(claw.height), w = static_cast<float>(claw.width) * sc;
     const Vec2f top{car.x, car.y - 210.f};
-    DrawLineEx({top.x, -20.f}, {top.x, top.y + 4.f}, 7.f, {170, 140, 100, 255});
+    // the rope comes from under the HUD: it starts below the top bar row, so it never shows
+    // through the top bar's pills (e.g. the fruit count while it fades back in)
+    const float ropeTop = c_.layout().topBarY + c_.layout().topBarH + 14.f;
+    if (top.y + 4.f > ropeTop) DrawLineEx({top.x, ropeTop}, {top.x, top.y + 4.f}, 7.f, {170, 140, 100, 255});
     DrawTexturePro(claw, {0, 0, static_cast<float>(claw.width), static_cast<float>(claw.height)}, {top.x, top.y, w, h},
                    {w / 2, 0}, 0.f, WHITE);
 }

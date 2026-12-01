@@ -7,6 +7,8 @@
 // baked lot when the fingerprint matches; otherwise it falls back to generating (and says so),
 // so a stale bake can never silently change a level. Tests validate the baked lot itself
 // (density, gaps, acyclic, depth) and only the slow suite regenerates it for comparison.
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>

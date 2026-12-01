@@ -4,8 +4,13 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "core/board/RefillPlanner.h"
 #include "core/game/RuleEngine.h"
@@ -190,4 +195,44 @@ TEST_CASE("Supply (D39): snapshot and state hash include the pool") {
     GameModel other = m;
     other.board.setSupply(w->supply, 6);
     CHECK(stateHash(other) != stateHash(m));
+}
+
+TEST_CASE("Supply (D39): an empty pool is exactly the task's rule (outer rings only, no fruit from off screen)") {
+    // Task text: holes are filled from the adjacent outer ring, then the next outer ring, "until the
+    // inner ring is full or there are no fruits left". With no supply pool (level JSON without
+    // "supply", or an empty one) nothing else happens: a radial with no fruit left stays empty.
+    BoardModel b = fullBoard(3, 6, {});
+    b.take(0, 1);                                  // collected from the inner ring
+    for (int r = 0; r < 3; ++r) b.take(r, 2);      // radial 2 is exhausted
+    REQUIRE(commitRefill(b, planRefill(b, 0, kTiming)));
+    CHECK(b.at(0, 1).valid());                     // refilled from further out on its radial
+    CHECK_FALSE(b.at(2, 1).valid());               // the outermost cell of that radial is now empty
+    for (int r = 0; r < 3; ++r) CHECK_FALSE(b.at(r, 2).valid());  // nothing comes from off screen
+    const RefillPlan again = planRefill(b, 1, kTiming);
+    CHECK(std::none_of(again.moves.begin(), again.moves.end(), [](const RefillMove& m) { return m.fromSupply; }));
+    // cleared = the board alone is empty
+    for (int r = 0; r < 3; ++r)
+        for (int j = 0; j < 6; ++j)
+            if (b.at(r, j).valid()) b.take(r, j);
+    CHECK(b.cleared());
+
+    // a real level with its pool set to 0: no queue, and its cars carry exactly the board's fruits.
+    // L1 (18 per color) works as is; L2 / L3 color counts were designed together with their pool
+    // (L2 has 9 purple on the board: no set of 4 / 6 / 8 cars carries 9, so it needs its pool).
+    std::string err;
+    auto w = loadWorld(kAssets, "L1", &err);
+    REQUIRE_MESSAGE(w.has_value(), err);
+    w->level.supply.clear();
+    rebuildSupply(*w);
+    CHECK(w->supply.empty());
+    const auto counts = w->level.fruitCountByColor(w->colors.keys.size());
+    int fruits = 0, capacity = 0;
+    for (int n : counts) fruits += n;
+    CHECK(fruits == w->level.ringCount * w->layout.rings.perRing);  // 54 on the board, nothing off screen
+    for (const auto& c : carsForLevel(w->level, w->colors.keys.size())) capacity += carSpec(c.size).capacity;
+    CHECK(capacity == fruits);
+    GameModel m;
+    REQUIRE(newGame(*w, m, &err));
+    CHECK(m.board.supplyLeft() == 0);
+    CHECK(m.board.total() == fruits);
 }

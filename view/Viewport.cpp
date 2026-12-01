@@ -4,8 +4,11 @@
 
 namespace farm::view {
 
-Viewport::~Viewport() {
+Viewport::~Viewport() { release(); }
+
+void Viewport::release() {
     if (ready_) UnloadRenderTexture(canvas_);
+    ready_ = false;
 }
 
 void Viewport::init() {

@@ -14,7 +14,9 @@
 //    harder) or the shallowest ones (urgentBurial < 0, easier).
 // The exit order is a topological order of the graph; its reverse is exactly a "reverse
 // construction" order: placing cars in that order, each car's exit ray is clear when placed.
+#include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "core/parking/ParkingLot.h"

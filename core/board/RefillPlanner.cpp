@@ -1,6 +1,10 @@
 #include "core/board/RefillPlanner.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "core/common/Assert.h"
 

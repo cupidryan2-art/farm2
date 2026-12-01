@@ -5,6 +5,7 @@
 // flipped to a new color by the shuffle.
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/game/GameTypes.h"

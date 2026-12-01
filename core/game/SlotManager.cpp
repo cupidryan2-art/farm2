@@ -1,6 +1,9 @@
 #include "core/game/SlotManager.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <utility>
+#include <vector>
 
 #include "core/common/Assert.h"
 

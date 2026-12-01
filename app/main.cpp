@@ -77,7 +77,12 @@
 #include "core/game/Snapshot.h"
 #include <rlgl.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <initializer_list>
+#include <map>
+#include <utility>
 
 #include "view/DrawUtil.h"
 #include "view/TextUtil.h"
@@ -772,6 +777,13 @@ int main(int argc, char** argv) {
         host->usePrefsFile(dir + "/prefs.txt");
     }
     std::unique_ptr<GameScene> scene;
+    // GPU resources must go before the GL context: the scene (BoardView's ground texture), the
+    // logical canvas and every texture / font. Every CloseWindow() below comes right after this.
+    auto releaseGraphics = [&] {
+        scene.reset();
+        viewport.release();
+        res.unloadAll();
+    };
     const nlohmann::json strings = [&] {
         std::ifstream in(res.path("i18n/strings_zh.json"));
         return nlohmann::json::parse(in, nullptr, false);
@@ -801,6 +813,7 @@ int main(int argc, char** argv) {
         return true;
     };
     if (!load(args.level)) {
+        releaseGraphics();
         CloseWindow();
         return 1;
     }
@@ -809,6 +822,7 @@ int main(int argc, char** argv) {
         std::string err;
         if (!scene->loadState(startState, &err)) {
             std::fprintf(stderr, "%s: %s\n", args.loadState.c_str(), err.c_str());
+            releaseGraphics();
             CloseWindow();
             return 1;
         }
@@ -1252,6 +1266,7 @@ int main(int argc, char** argv) {
 #endif
         saver.save(*scene, !scene->recording().commands.empty());
     }
+    releaseGraphics();
     CloseWindow();
     return rc;
 }

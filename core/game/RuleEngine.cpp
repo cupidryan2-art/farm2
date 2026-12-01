@@ -2,6 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <initializer_list>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "core/common/Assert.h"
 #include "core/parking/ParkingGenerator.h"

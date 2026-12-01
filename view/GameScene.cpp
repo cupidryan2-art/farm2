@@ -3,13 +3,19 @@
 #include <raylib.h>
 #include <rlgl.h>
 
-#include <cmath>
-#include <cstdio>
-#include <fstream>
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <deque>
+#include <fstream>
+#include <functional>
+#include <memory>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "view/BoardView.h"
 #include "view/DrawUtil.h"
@@ -427,7 +433,9 @@ void GameScene::draw() {
     d.hud->drawProps(d.propStates(), d.pressedProp);
     d.hud->drawSpeedButton(d.speed, d.pressedSpeed, d.speedLive());
     d.hud->drawResult(d.pressedPanel);
-    if (const double k = (d.uiClock - d.closingAt) / HudView::kCloseSeconds; k >= 0.0 && k < 1.0)
+    // a closing menu shrinks away, unless the app's ad dialog has taken over (held): the prop
+    // explanation panel must not show through the "get a prop" dialog (drawing only)
+    if (const double k = (d.uiClock - d.closingAt) / HudView::kCloseSeconds; k >= 0.0 && k < 1.0 && !d.held)
         d.hud->drawOverlay(d.closingOverlay, 1.f, -1, static_cast<float>(std::max(k, 1e-3)));
     d.hud->drawOverlay(d.overlay, static_cast<float>(d.uiClock - d.overlayOpened), d.pressedOverlay);
     if (debug) d.drawDebug(debugPanel);

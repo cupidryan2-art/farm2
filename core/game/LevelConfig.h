@@ -1,8 +1,11 @@
 #pragma once
 // A level as plain data, parsed from assets/levels/<id>.json (FARM2_PLAN.md 1.2 / 3.0).
 // Phase 0.5 scope: fruit rings + parking generation inputs. Rules fields arrive in Phase 1.
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/common/Types.h"

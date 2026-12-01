@@ -8,10 +8,16 @@
 // file between runs when a path is set (interactive desktop only: offline runs stay
 // deterministic, and the web build is no longer maintained, D45).
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <functional>
+#include <map>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "core/controller/IGameHost.h"
 

@@ -16,6 +16,7 @@ public:
     Viewport& operator=(const Viewport&) = delete;
 
     void init();                       // after InitWindow
+    void release();                    // frees the canvas (idempotent); call before CloseWindow
     void beginLogical();               // BeginTextureMode on the logical canvas
     void endLogical();
     void present(Color letterbox);     // draws the canvas scaled into the window (inside BeginDrawing)

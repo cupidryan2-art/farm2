@@ -1,8 +1,11 @@
 // D14: a refill only moves fruits inward along their own radial (same index on every ring).
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <fstream>
+#include <initializer_list>
 #include <string>
 
 #include "core/board/RefillPlanner.h"

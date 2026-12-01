@@ -1,6 +1,8 @@
 #include "Solver.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <vector>
 
 #include "core/common/Hash.h"
 

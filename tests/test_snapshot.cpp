@@ -1,6 +1,9 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
+#include <initializer_list>
 #include <string>
 
 #include "core/game/RuleEngine.h"

@@ -1,3 +1,5 @@
+#include <initializer_list>
+
 #include <doctest/doctest.h>
 
 #include "view/Interp.h"

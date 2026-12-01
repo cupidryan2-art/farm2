@@ -2,9 +2,12 @@
 // Turns player intents into Commands, advances the rules with a fixed 60 Hz step (decoupled
 // from the frame rate), records every command (replay) and publishes events on the EventBus.
 #include <array>
+#include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "core/controller/EventBus.h"
 #include "core/controller/PropHandlers.h"

@@ -1,8 +1,13 @@
 #include "core/game/LevelLot.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "core/common/Hash.h"
 

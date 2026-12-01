@@ -16,6 +16,10 @@ public:
     ResourceManager(const ResourceManager&) = delete;
     ResourceManager& operator=(const ResourceManager&) = delete;
 
+    // Frees every texture and font now (idempotent). Must run while the GL context is alive:
+    // the app calls it before CloseWindow(); the destructor only repeats it for anything left.
+    void unloadAll();
+
     const std::string& root() const { return root_; }
     std::string path(const std::string& rel) const { return root_ + "/" + rel; }
 

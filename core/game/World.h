@@ -4,6 +4,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "core/board/RingLayout.h"
 #include "core/game/GameTypes.h"

@@ -265,6 +265,13 @@ inline Pointer pointer() {
 // Audio needs a user gesture in browsers: open the device on the first press there.
 class AudioGate {
 public:
+    AudioGate() = default;
+    AudioGate(const AudioGate&) = delete;
+    AudioGate& operator=(const AudioGate&) = delete;
+    // The sounds (AudioView, declared after the gate) are unloaded first; then the device closes.
+    ~AudioGate() {
+        if (opened_ && IsAudioDeviceReady()) CloseAudioDevice();
+    }
     void startup() {
         if (!isWeb()) open();
     }

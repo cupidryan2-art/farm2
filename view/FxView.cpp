@@ -3,6 +3,9 @@
 #include <cmath>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string>
 
 #include "view/DrawUtil.h"
 #include "view/Interp.h"

@@ -8,6 +8,7 @@
 //  - everything honours the global UI alpha (DrawUtil uiAlpha) so a closing panel fades out.
 #include <raylib.h>
 
+#include <cstdint>
 #include <map>
 #include <string>
 

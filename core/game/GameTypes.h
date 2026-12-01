@@ -1,6 +1,7 @@
 #pragma once
 // Plain types shared by the gameplay core: vehicle state machine, commands (player intents),
 // events (notifications for the view; rules never wait for them), timing.
+#include <cstdint>
 #include <string>
 #include <vector>
 
