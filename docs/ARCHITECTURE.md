@@ -76,7 +76,7 @@ flowchart TB
 
 ## 3. 状态流
 
-**车辆**（`VehicleState`，`core/game/GameTypes.h`；只在 `RuleEngine::setState` 中改变）：
+**车辆**（`VehicleState`，`core/game/GameTypes.h`；只在 `RuleEngine::setState` 中改变；同一张图的 PNG 版：[images/vehicle_states.png](images/vehicle_states.png)）：
 
 ```mermaid
 stateDiagram-v2
