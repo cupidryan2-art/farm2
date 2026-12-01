@@ -51,7 +51,7 @@ SEG = [
      [(0, 3, "存档：完整局面写进快照\nSnapshot")]),
     ("t5_engineering", 39.0, 43.0, "40.3 s 读档",
      [(0, 4, "读档后继续 = 从未存档\nctest load_state_continues_L1")]),
-    ("terminal", 0.0, 4.0, "开始跑 ctest",
+    ("terminal", 3.5, 7.5, "粘贴并运行 ctest，出现 Start 1",
      [(0, 4, "ctest：27 项测试")]),
     ("terminal", 40.0, 44.0, "ctest 滚动（回放、×1/×2、音效、录制渲染）",
      [(0, 4, "通过真实点击路径回放整局\n×1/×2 逐 tick 一致，渲染两次逐帧相同")]),

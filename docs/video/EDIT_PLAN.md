@@ -40,7 +40,7 @@ IGameHost::requestRevive |
 Snapshot |
 | 19 | 2:14.4–2:18.4 | `takes/t5_engineering.mp4` | 0:39.0–0:43.0 | 4.0 s | 40.3 s 读档 | 读档后继续 = 从未存档
 ctest load_state_continues_L1 |
-| 20 | 2:18.4–2:22.4 | `takes/terminal.mov` | 0:00.0–0:04.0 | 4.0 s | 开始跑 ctest | ctest：27 项测试 |
+| 20 | 2:18.4–2:22.4 | `takes/terminal.mov` | 0:03.5–0:07.5 | 4.0 s | 粘贴并运行 ctest，出现 Start 1 | ctest：27 项测试 |
 | 21 | 2:22.4–2:26.4 | `takes/terminal.mov` | 0:40.0–0:44.0 | 4.0 s | ctest 滚动（回放、×1/×2、音效、录制渲染） | 通过真实点击路径回放整局
 ×1/×2 逐 tick 一致，渲染两次逐帧相同 |
 | 22 | 2:26.4–2:30.4 | `takes/terminal.mov` | 1:29.0–1:33.0 | 4.0 s | 100% tests passed out of 27 | 27 项全部通过 |

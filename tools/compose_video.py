@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Composes the final video from docs/video/EDIT_PLAN (tools/make_edit_plan.py SEG list):
-1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v2.mp4 (not committed).
+1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v3.mp4 (not committed).
 
 - game segments: takes/<take>.mp4 picture + takes/edit/<take>.sfx.wav (sound effects only, from
   farm2 --render ... --render-audio X --no-music), so ONE music track can run under the whole cut
@@ -9,7 +9,7 @@
 - every segment fades in and out over 0.2 s (picture and effects); the music does not restart
 - terminal segments: cropped, enlarged and centred on a warm background
 - end card: docs/images/architecture.png with a slow push-in; title card first (2 s)
-Usage: python3 tools/compose_video.py [--out takes/final_v2.mp4]
+Usage: python3 tools/compose_video.py [--out takes/final_v3.mp4]
 """
 import pathlib
 import subprocess
@@ -22,7 +22,7 @@ import make_edit_plan as plan  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "takes/edit"
-OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "takes/final_v2.mp4")
+OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "takes/final_v3.mp4")
 W, H, FPS, FADE = 1080, 1920, 60, 0.2
 ZCOOL = str(ROOT / "assets_raw/zcool_kuaile/ZCOOLKuaiLe-Regular.ttf")
 FALLBACK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
@@ -31,10 +31,11 @@ MUSIC = ROOT / "assets/audio/music_happy_clappy.ogg"
 MUSIC_GAIN = 0.22  # the in-game music volume (assets/audio/audio.json)
 
 # terminal crops (x, y, w, h) in the 2566 x 1318 recording, by the segment's source start time
-# Full width (x 40-2490): the text reaches x 2466 (ctest pads its rows with dots to the window edge,
-# farm_sim lines wrap at it), so a narrower crop would cut lines; the text is smaller instead.
-TERMINAL_CROP = {0.0: (40, 30, 2450, 600)}   # ctest just started: the first lines at the top
-TERMINAL_CROP_DEFAULT = (40, 627, 2450, 610)  # the newest lines at the bottom of the window
+# Left 1300 px of the 2566-px-wide recording, enlarged to 1040 px: big, readable text. Long lines
+# lose their right end (ctest's dot padding, the tail of farm_sim's wrapped result line); every
+# key result is in the left half (v2 tried the full width: every line whole, but the text too small).
+TERMINAL_CROP = {3.5: (0, 0, 1300, 760)}     # ctest just started: the first lines at the top
+TERMINAL_CROP_DEFAULT = (0, 470, 1300, 760)  # the newest lines at the bottom of the window
 
 
 def run(cmd):
