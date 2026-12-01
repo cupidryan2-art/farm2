@@ -129,6 +129,7 @@ struct Args {
     std::string renderIn, renderOut;    // step 5: --render IN OUT.mp4 (OUT "-": frame hashes only)
     std::string frameHashes;            // step 5: --frame-hashes PATH (one line per rendered frame)
     bool hand = true;                   // step 5: --no-hand hides the pointer hand in the video
+    int debugPanel = 0;                 // --debug-panel 0|1|2: the F1 text panel at the bottom / top / hidden (F2)
     bool verbose = false;               // --verbose: extra diagnostics (window geometry at the end of a recording)
     long long renderTail = 30;          // frames rendered after the last recorded one
     TickSpec recordUntil{true, 120};
@@ -159,6 +160,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--level") { a.level = next(); a.levelGiven = true; }
         else if (k == "--debug") a.debug = true;
         else if (k == "--verbose") a.verbose = true;
+        else if (k == "--debug-panel") a.debugPanel = std::atoi(next().c_str());
         else if (k == "--replay") a.replay = next();
         else if (k == "--screenshot") a.screenshot = next();
         else if (k == "--at-tick") a.atTick = next();
@@ -772,9 +774,11 @@ int main(int argc, char** argv) {
             std::rename(saver.path.c_str(), (saver.path.substr(0, saver.path.size() - 9) + "prev.json").c_str());
         }
         const bool debug = scene ? scene->debug : args.debug;
+        const int debugPanel = scene ? scene->debugPanel : args.debugPanel;
         host->cancelDialog();  // an unanswered ad of the old game
         scene = std::move(s);
         scene->debug = debug;
+        scene->debugPanel = debugPanel;
         if (onSceneCreated) onSceneCreated(*scene);
         saver.written = 0;
         return true;
@@ -1051,7 +1055,7 @@ int main(int argc, char** argv) {
                 in.down = ptr.down;
                 in.keys = static_cast<uint8_t>((IsKeyPressed(KEY_F1) ? app::kKeyF1 : 0) | (IsKeyPressed(KEY_R) ? app::kKeyR : 0) |
                                                (IsKeyPressed(KEY_P) ? app::kKeyP : 0) | (IsKeyPressed(KEY_S) ? app::kKeyS : 0) |
-                                               (IsKeyPressed(KEY_L) ? app::kKeyL : 0));
+                                               (IsKeyPressed(KEY_L) ? app::kKeyL : 0) | (IsKeyPressed(KEY_F2) ? app::kKeyF2 : 0));
                 if (recordingInput) inputLog.push(frameNo, in);
             }
             const Vec2f mouse{in.x, in.y};
@@ -1079,6 +1083,7 @@ int main(int argc, char** argv) {
             scene->setHeld(host->dialogOpen());  // D40: the countdown waits while an ad dialog is open
             if (!transition.active()) {
                 if (in.keys & app::kKeyF1) scene->debug = !scene->debug;
+                if (in.keys & app::kKeyF2) scene->debugPanel = (scene->debugPanel + 1) % 3;  // bottom / top / lines only
                 if (in.keys & app::kKeyR) goLevel(scene->levelId());
                 if (in.keys & app::kKeyP) scene->setPaused(!scene->paused());
                 if (in.keys & app::kKeyS) saveGame();

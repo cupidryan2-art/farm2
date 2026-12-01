@@ -499,6 +499,7 @@
   - 修复：`InitWindow` 之后按显示器可用区域把窗口缩放到能放下（保持 9:16），这次缩放经过 raylib 自己的回调，屏幕尺寸、视口和鼠标换算重新一致（`app/Platform.h` `fitWindowToMonitor`）；本机窗口变为 308 × 549 点、帧缓冲 616 × 1098，raylib 报告一致。`--verbose` 时录制结束打印窗口几何信息。
   - 验证：AI 用 CoreGraphics 向游戏窗口发送真实鼠标事件（一次按住 80 ms，一次按下与抬起紧接着，模拟触控板轻点），两次都录到、车都被派出（11 个音效），渲染 matches the recording；新 ctest `render_recorded_clicks_dispatch_L1`（`d8dcd0e`）。我随后手动重录验证通过（3 次点击、16 个音效、matches the recording）。
 - **状态**：✅ ctest 27/27（`d8dcd0e`）。
+- **F1 面板调整**（我，2026-12-01，录素材时提出：文字框挡住停车场）：文字框默认放到屏幕最底部（盖在道具栏上，不挡停车场和轨道），底色约 45% 不透明，字号 22 → 18、宽 700 → 600 px，底部最多 7 行（车辆多时显示"+N more cars"）；F2 在"底部 / 顶部 / 只显示调试线"之间切换，档位按键录进 `--record-input`（`kKeyF2`）、换关保留；离线可用 `--debug-panel 0|1|2`。截图 `docs/images/phase45_f1_panel.png`。
 
 ## D48 精简版 C'：配色与车型约束、L3 构造性有解证明、难度与时限重新标定、容量牌 ✅
 - **来源**：我，2026-11-30（取消完整的 C 之后，见 D41）。

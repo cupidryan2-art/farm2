@@ -84,6 +84,7 @@ public:
     const Replay& recording() const;
 
     bool debug = false;
+    int debugPanel = 0;  // F2 (step 5): where the F1 text panel goes: 0 bottom, 1 top, 2 debug lines only
     const GameModel& model() const;
     const std::string& levelId() const;
     std::string nextLevelId() const;     // "" if there is none

@@ -10,7 +10,7 @@
 //            on disk at the start (so a load during the session reloads the same game)
 //   events : one entry per frame where the input changed: frame number, pointer position in
 //            LOGICAL coordinates (1080x1920, so the window size does not matter), button down,
-//            and the keys pressed that frame (F1 / R / P / S / L)
+//            and the keys pressed that frame (F1 / F2 / R / P / S / L)
 //   frames : the session length in frames
 //   end    : level, logic tick and state hash when the recording ended; a render checks it
 #include <cstdint>
@@ -22,7 +22,7 @@
 
 namespace farm::app {
 
-enum InputKey : uint8_t { kKeyF1 = 1, kKeyR = 2, kKeyP = 4, kKeyS = 8, kKeyL = 16 };
+enum InputKey : uint8_t { kKeyF1 = 1, kKeyR = 2, kKeyP = 4, kKeyS = 8, kKeyL = 16, kKeyF2 = 32 };
 
 struct InputFrame {
     float x = 0.f, y = 0.f;  // logical pointer position

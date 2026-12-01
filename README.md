@@ -22,7 +22,7 @@ ctest --test-dir build --output-on-failure
 ./build/app/farm2
 ```
 
-按键：P 暂停，S / L 存档 / 读档，R 重开，F1 调试面板。
+按键：P 暂停，S / L 存档 / 读档，R 重开，F1 调试面板，F2 切换调试面板位置（底部 / 顶部 / 只显示调试线）。
 
 ## 录屏：录制 → 渲染（桌面版）
 

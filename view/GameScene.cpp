@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <algorithm>
 #include <deque>
 #include <optional>
 #include <utility>
@@ -198,7 +199,7 @@ struct GameScene::Impl {
     }
 
     // F1 only: centerline, contact points, junctions, stall routes, live routes of moving cars.
-    void drawDebug() {
+    void drawDebug(int panel) {
         const RouteNetwork& net = world.net;
         // D15 conflict zones: outline, filled while held (holder id in the corner)
         const auto& zones = net.conflictZones();
@@ -259,10 +260,25 @@ struct GameScene::Impl {
             }
             lines.push_back(line);
         }
-        const int top = static_cast<int>(world.layout.parkingOriginY) - 10;
-        DrawRectangle(0, top, 700, 12 + 26 * static_cast<int>(lines.size()), {0, 0, 0, 150});
-        for (size_t i = 0; i < lines.size(); ++i)
-            DrawText(lines[i].c_str(), 14, top + 6 + 26 * static_cast<int>(i), 22, i == 0 ? YELLOW : Color{255, 255, 255, 235});
+        // F2 layout: 0 = bottom (over the prop bar, the lot and the track stay visible), 1 = top
+        // (under the top bar), 2 = the debug lines only, no text panel
+        if (panel == 2) return;
+        const size_t ev = static_cast<size_t>(std::find(lines.begin(), lines.end(), std::string("-- latest events --")) - lines.begin());
+        const size_t maxLines = panel == 0 ? 7 : 14, maxEvents = panel == 0 ? 2 : 6;
+        std::vector<std::string> shown{lines[0]};
+        const size_t cars = ev > 0 ? ev - 1 : 0, events = ev < lines.size() ? lines.size() - ev - 1 : 0;
+        const size_t evShown = std::min(events, maxEvents);
+        const size_t carRoom = maxLines - 2 - evShown;
+        for (size_t i = 0; i < std::min(cars, carRoom); ++i) shown.push_back(lines[1 + i]);
+        if (cars > carRoom) shown.back() = "... +" + std::to_string(cars - carRoom + 1) + " more cars";
+        if (ev < lines.size()) shown.push_back(lines[ev]);
+        for (size_t i = 0; i < evShown; ++i) shown.push_back(lines[ev + 1 + i]);
+        constexpr int kFont = 18, kLine = 20, kWidth = 600;
+        const int h = 10 + kLine * static_cast<int>(shown.size());
+        const int top = panel == 0 ? 1920 - h - 4 : 100;
+        DrawRectangle(0, top, kWidth, h, {0, 0, 0, 115});  // ~45% opaque
+        for (size_t i = 0; i < shown.size(); ++i)
+            DrawText(shown[i].c_str(), 12, top + 5 + kLine * static_cast<int>(i), kFont, i == 0 ? YELLOW : Color{255, 255, 255, 235});
     }
 };
 
@@ -414,7 +430,7 @@ void GameScene::draw() {
     if (const double k = (d.uiClock - d.closingAt) / HudView::kCloseSeconds; k >= 0.0 && k < 1.0)
         d.hud->drawOverlay(d.closingOverlay, 1.f, -1, static_cast<float>(std::max(k, 1e-3)));
     d.hud->drawOverlay(d.overlay, static_cast<float>(d.uiClock - d.overlayOpened), d.pressedOverlay);
-    if (debug) d.drawDebug();
+    if (debug) d.drawDebug(debugPanel);
 }
 
 void GameScene::tap(Vec2f p) {
