@@ -43,7 +43,7 @@
 | 通过真实点击路径回放整局（L1–L3 胜利、L2/L3 死局、L2 超时） | ctest `gamescene_plays_L1/L2/L3`、`gamescene_fails_L2/L3`、`gamescene_fails_timeout_L2` |
 | 架构约束有测试守护：core 不 include 引擎头文件 | ctest `core_has_no_engine_includes` |
 
-全部测试：ctest 27 项（其中 `farm_tests` 含 66 个单元测试用例），全部通过。
+全部测试：ctest 27 项全部通过；其中 `farm_tests` 跑 65 个单元测试用例（另有 1 个 slow 套件用例"烘焙的停车场 == 重新生成"，`-DFARM2_SLOW_TESTS=ON` 时运行）。
 
 ### 1.4 交付项
 
