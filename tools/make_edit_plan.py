@@ -49,9 +49,9 @@ SEG = [
     ("t5_engineering", 25.0, 29.0, "25.9 s 只显示调试线，27.0 s 底部，27.8 s 顶部",
      [(0, 4, "只显示调试线 / 底部 / 顶部\n按键也录进输入文件")]),
     ("t5_engineering", 30.0, 33.0, "31.4 s 存档",
-     [(0, 3, "存档：完整局面写进快照\nSnapshot")]),
+     [(0, 3, "存档：完整局面写进快照\nSnapshot", "top")]),
     ("t5_engineering", 39.0, 43.0, "40.3 s 读档",
-     [(0, 4, "读档后继续 = 从未存档\nctest load_state_continues_L1")]),
+     [(0, 4, "读档后继续 = 从未存档\nctest load_state_continues_L1", "top")]),
     ("terminal", 3.5, 7.5, "粘贴并运行 ctest，出现 Start 1",
      [(0, 4, "ctest：27 项测试")]),
     ("terminal", 40.0, 44.0, "ctest 滚动（回放、×1/×2、音效、录制渲染）",
@@ -65,6 +65,26 @@ SEG = [
     ("terminal", 132.0, 136.8, "farm_sim L2 求解器",
      [(0, 4.8, "求解器找到 35 步解，证明 L2 停车场能清空\n（搜索预算内未证明最短）")]),
     ("architecture.png", 0.0, 15.0, "docs/images/architecture.png 静帧，缓慢推近（不放字幕，每个框完整可见）", []),
+]
+
+# Appendix video (submitted separately): the whole L2 game of takes/t2_L2 without cuts. Subtitle
+# times are the events of its render log (takes/t2_L2.highlights.txt), shifted by the 2 s title.
+APPENDIX = [
+    ("title", 0.0, 2.0, "片头标题卡（附录：L2 完整一局，不剪辑）", []),
+    ("t2_L2", 0.0, 106.9, "takes/t2_L2 全程",
+     [(0.2, 3.0, "L2 普通关：完整一局，不剪辑"),
+      (1.9, 3.0, "切到 ×2（表现层倍率，规则不变）"),
+      (8.5, 3.5, "道具：飞碟，吊起被挡住的车"),
+      (14.7, 3.5, "道具：刷新，同尺寸的车互换颜色"),
+      (21.1, 3.5, "道具：抓钩，把候车位上的车放进暂存位"),
+      (46.9, 3.0, "补给池水果从屏幕外飞入"),
+      (71.1, 4.5, "最后 10 秒：倒计时变红、每秒滴答"),
+      (76.1, 2.4, "超时失败", "top"),
+      (78.5, 3.0, "看广告复活 +30 秒", "top"),
+      (88.5, 4.5, "又到最后 10 秒"),
+      (93.5, 1.6, "第二次超时", "top"),
+      (95.1, 3.0, "再复活一次（每关 2 次）", "top"),
+      (103.0, 3.9, "L2 胜利", "top")]),
 ]
 
 SRC = {"title": "（标题卡，tools/compose_video.py 生成）", "t1_L1": "takes/t1_L1.mp4", "t2_L2": "takes/t2_L2.mp4", "t4_L3_deadlock": "takes/t4_L3_deadlock.mp4",

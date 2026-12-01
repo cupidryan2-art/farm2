@@ -114,19 +114,21 @@ stateDiagram-v2
 
 ## 5. 主流程追踪：从点车到对局结束
 
-| # | 发生了什么 | 文件 · 函数 |
+行号对应本次提交（`file:line` 是函数或分支的起始行）。
+
+| # | 发生了什么 | 文件 · 函数（行号） |
 |---|---|---|
-| 1 | 玩家按下停车场里的一辆车 | `view/GameScene.cpp` `GameScene::pointer` → `VehicleView::hit`（命中检测） |
-| 2 | 生成指令并记录 | `core/controller/GameController.cpp` `GameController::tapVehicle` → `submit`（`Command{tick, TapLotCar, id}`，写入 `recording_`） |
-| 3 | 下一个逻辑 tick 应用指令 | `core/game/RuleEngine.cpp` `RuleEngine::step` → `apply`：出口无遮挡且有名额 → `SlotManager::reserve`（预占名额、绑定候车位）、`startRoute(LotExit)`、`setState(ToEntrance)`；被挡 → `bumpBlocked`（撞一下弹回）；名额满 → `SlotsFull` 事件 |
-| 4 | 场外行驶与通行 | `RuleEngine::moveRoutes`：车身检查 `bodyBlocked`、冲突区一次性预约 `zonesOn / computeZoneSpans`、汇入空档 `mergeGapFree` |
-| 5 | 环形段行驶与收集 | `RuleEngine::moveTrack`：越过每个内圈格子的 `contactS` 记一个 `Contact{精确时刻}`；`resolveContacts` 按时刻、再按 vehicleId 排序结算，同色、已就绪、有容量才收（`FruitCollected` 事件） |
-| 6 | 驶离环形段 → 补位 | `RuleEngine::refillIfNeeded` → `planRefill`（纯函数）→ `commitRefill`（整批校验后原子替换），`RefillCommitted` 事件；`BoardView::onRefill` 按依赖顺序播放 |
-| 7 | 分流点 | `moveTrack`：满载 → `Leaving`；未满 → `ToSlot` → 停进候车位 `Parked` |
-| 8 | 离场释放名额 | `moveTrack`：`Leaving` 且车身完全出屏（`World::goneS`）→ `Gone` → `RuleEngine::release` → `SlotManager::release`（幂等，断言只允许 Gone / Stashed） |
-| 9 | 时限与胜负 | `RuleEngine::step` 末尾倒计时（最后 10 秒每秒 `TimerTick`）→ `evaluateOutcome`：收完 → Win；归零 → Fail / Timeout；静止且无车可用 → Fail / Deadlock |
-| 10 | 通知表现层 | `GameController::publishEvents` → `EventBus` → `VehicleView / FxView / HudView / AudioView::onGame`（结算面板、星级、音效） |
-| 11 | 复活或重试 | 失败面板 → `GameController::requestRevive` → `IGameHost::requestRevive`（模拟广告）→ `Command Revive` → `apply`（+30 s 或 +1 名额）→ 回到 Playing |
+| 1 | 玩家按下停车场里的一辆车 | `view/GameScene.cpp:487` `GameScene::pointer` → `view/VehicleView.cpp:234` `VehicleView::hit`（命中检测） |
+| 2 | 生成指令并记录 | `core/controller/GameController.cpp:54` `GameController::tapVehicle` → `:48` `submit`（`Command{tick, TapLotCar, id}`，写入回放） |
+| 3 | 下一个逻辑 tick 应用指令 | `core/game/RuleEngine.cpp:681` `RuleEngine::step` → `:235` `apply`，`:252` `case TapLotCar`：出口无遮挡且有名额 → `core/game/SlotManager.cpp:27` `SlotManager::reserve`（预占名额、绑定候车位）、`startRoute(LotExit)`、`setState(ToEntrance)`；被挡 → `RuleEngine.cpp:649` `bumpBlocked`（撞一下弹回）；名额满 → `SlotsFull` 事件 |
+| 4 | 场外行驶与通行 | `RuleEngine.cpp:497` `moveRoutes`：车身检查 `:440` `bodyBlocked`、冲突区预约 `:164` `zonesOn`、汇入空档 `:474` `mergeGapFree` |
+| 5 | 环形段行驶与收集 | `RuleEngine.cpp:379` `moveTrack`：越过内圈格子的 `contactS` 时记 `Contact{精确时刻}`（`:415`）；`:591` `resolveContacts` 按 `:585` `orderContacts` 的顺序结算（时刻、再 vehicleId），同色、已就绪、有容量才收（`FruitCollected` 事件） |
+| 6 | 驶离环形段 → 补位 | `RuleEngine.cpp:606` `refillIfNeeded` → `core/board/RefillPlanner.cpp:19` `planRefill`（纯函数）→ `:143` `commitRefill`（整批校验后原子替换），`RefillCommitted` 事件；`view/BoardView.cpp:37` `BoardView::onRefill` 按依赖顺序播放 |
+| 7 | 分流点 | `RuleEngine.cpp:424` 满载 → `Leaving`；`:429` 未满 → `ToSlot` → 停进候车位 `Parked` |
+| 8 | 离场释放名额 | `RuleEngine.cpp:433` `Leaving` 且车尾完全出屏（`core/game/World.cpp:98` 算出的 `goneS`）→ `Gone` → `RuleEngine.cpp:371` `release`（断言只允许 Gone / Stashed）→ `SlotManager.cpp:39` `SlotManager::release`（幂等） |
+| 9 | 时限与胜负 | `RuleEngine.cpp:705` 倒计时最后 10 秒每秒 `TimerTick` → `:661` `evaluateOutcome`：收完 → Win；归零 → Fail / Timeout；静止且无车可用 → Fail / Deadlock |
+| 10 | 通知表现层 | `core/controller/GameController.cpp:93` `publishEvents` → `EventBus` → `VehicleView / FxView / HudView`、`view/AudioView.cpp:132` `AudioView::onGame`（结算面板、星级、音效） |
+| 11 | 复活或重试 | 失败面板 → `GameController.cpp:79` `requestRevive` → `IGameHost::requestRevive`（模拟广告）→ `Command Revive` → `RuleEngine.cpp:290` `case Revive`（+30 s 或 +1 名额）→ 回到 Playing |
 
 ## 6. 一测评分要点对照表
 

@@ -18,6 +18,8 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build -j 4
+      - name: Diagnose the game binary (window / OpenGL on the runner)
+        run: ./build/app/farm2 --level L1 --shot 2:shot.png; echo "exit $?"
       - name: Test
         run: ctest --test-dir build --output-on-failure
 

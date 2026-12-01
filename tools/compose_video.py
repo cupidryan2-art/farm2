@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Composes the final video from docs/video/EDIT_PLAN (tools/make_edit_plan.py SEG list):
-1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v5.mp4 (not committed).
+1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v6.mp4 (not committed).
 
 - game segments: takes/<take>.mp4 picture + takes/edit/<take>.sfx.wav (sound effects only, from
   farm2 --render ... --render-audio X --no-music), so ONE music track can run under the whole cut
@@ -9,7 +9,8 @@
 - every segment fades in and out over 0.2 s (picture and effects); the music does not restart
 - terminal segments: cropped, enlarged and centred on a warm background
 - end card: docs/images/architecture.png with a slow push-in; title card first (2 s)
-Usage: python3 tools/compose_video.py [--out takes/final_v5.mp4]
+Usage: python3 tools/compose_video.py [--appendix] [--out PATH]   (default takes/final_v6.mp4,
+       --appendix: takes/appendix_L2_uncut.mp4)
 """
 import pathlib
 import subprocess
@@ -22,7 +23,13 @@ import make_edit_plan as plan  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "takes/edit"
-OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "takes/final_v5.mp4")
+# --appendix: the uncut L2 game (make_edit_plan.APPENDIX) instead of the edited video
+APPENDIX = "--appendix" in sys.argv
+SEGMENTS = plan.APPENDIX if APPENDIX else plan.SEG
+PREFIX = "appendix_" if APPENDIX else ""
+TITLE_SUB = "附录：L2 完整一局（不剪辑）" if APPENDIX else None
+DEFAULT_OUT = "takes/appendix_L2_uncut.mp4" if APPENDIX else "takes/final_v6.mp4"
+OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else DEFAULT_OUT)
 W, H, FPS, FADE = 1080, 1920, 60, 0.2
 ZCOOL = str(ROOT / "assets_raw/zcool_kuaile/ZCOOLKuaiLe-Regular.ttf")
 FALLBACK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
@@ -122,7 +129,7 @@ def subtitle_png(text, path, center_y, band=False):
     img.save(path)
 
 
-def title_png(path):
+def title_png(path, sub=None):
     """The L2 opening frame, blurred, under a translucent dark wash; big title on top."""
     frame = WORK / "title_bg_src.png"
     run(["ffmpeg", "-v", "error", "-y", "-ss", "0.3", "-i", str(ROOT / "takes/t2_L2.mp4"), "-frames:v", "1", str(frame)])
@@ -133,6 +140,8 @@ def title_png(path):
     draw_text(img, "Farm 二测", Fonts(150), 780, stroke=stroke, stroke_w=10)
     draw_text(img, "环形轨道模式", Fonts(110), 975, stroke=stroke, stroke_w=9)
     draw_text(img, "C++17 + raylib · 邱睿劼", Fonts(52), 1150, fill=(255, 236, 200), stroke=stroke, stroke_w=6)
+    if sub:
+        draw_text(img, sub, Fonts(56), 1300, fill=(255, 255, 255), stroke=stroke, stroke_w=7)
     img.convert("RGB").save(path)
 
 
@@ -161,15 +170,15 @@ def segment(i, seg, dst):
     d = b - a
     pngs = []
     for k, (off, dur, text, *where) in enumerate(subs):
-        p = WORK / f"sub_{i:02d}_{k}.png"
+        p = WORK / f"{PREFIX}sub_{i:02d}_{k}.png"
         # default: over the lane, above the prop bar; "top": above a result panel (it spans ~560-1530)
         y = SUB_Y_TOP if where and where[0] == "top" else SUB_Y
         subtitle_png(text, p, y)
         pngs.append((p, off, min(off + dur, d)))
     inputs, chain, a_in = [], [], None
     if src == "title":
-        p = WORK / "title.png"
-        title_png(p)
+        p = WORK / f"title_{i:02d}.png"
+        title_png(p, TITLE_SUB)
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d}", "-i", str(p)]
         chain.append(f"[0:v]fps={FPS},format=yuv420p[v0]")
     elif src == "architecture.png":
@@ -216,15 +225,15 @@ def segment(i, seg, dst):
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
     parts, total = [], 0.0
-    for i, seg in enumerate(plan.SEG, 1):
-        dst = WORK / f"seg_{i:02d}.mkv"
+    for i, seg in enumerate(SEGMENTS, 1):
+        dst = WORK / f"{PREFIX}seg_{i:02d}.mkv"
         segment(i, seg, dst)
         parts.append(dst)
         total += seg[2] - seg[1]
-        print(f"segment {i:2d}/{len(plan.SEG)}  {seg[0]:<18s} {seg[1]:6.1f}-{seg[2]:6.1f} s", flush=True)
-    lst = WORK / "concat.txt"
+        print(f"segment {i:2d}/{len(SEGMENTS)}  {seg[0]:<18s} {seg[1]:6.1f}-{seg[2]:6.1f} s", flush=True)
+    lst = WORK / f"{PREFIX}concat.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
-    joined = WORK / "joined.mkv"
+    joined = WORK / f"{PREFIX}joined.mkv"
     run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined)])
     # one continuous music bed under everything (the takes' own audio is effects only)
     fc = (f"[1:a]volume={MUSIC_GAIN},atrim=duration={total:.3f},afade=t=in:st=0:d=1,"

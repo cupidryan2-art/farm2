@@ -706,6 +706,8 @@ int renderVideo(const Args& a, const app::InputLog& log, Viewport& vp, AudioView
 
 int main(int argc, char** argv) {
     Args args;
+    // line-buffered stdout: raylib logs there, and a log must not be lost in a pipe buffer (ctest, CI)
+    std::setvbuf(stdout, nullptr, _IOLBF, 0);
     if (!parseArgs(argc, argv, args)) return 2;
     const bool offline = !args.shots.empty() || args.bench > 0 || !args.recordDir.empty() || !args.saveStates.empty() ||
                          !args.expect.empty() || args.monkey > 0 || args.speedCheck || args.soundCheck;
@@ -749,6 +751,10 @@ int main(int argc, char** argv) {
                    (offline || rendering ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
+    if (!IsWindowReady()) {  // no display / no OpenGL context (e.g. a headless machine): stop cleanly
+        std::fprintf(stderr, "farm2: cannot open a window with an OpenGL context (no display?)\n");
+        return 3;
+    }
     app::fitWindowToMonitor(540, 960);  // a display shorter than 960 points: see Platform.h
 #endif
     SetTargetFPS(offline || rendering ? 0 : 60);  // offline / render: as fast as possible (no wall clock)
