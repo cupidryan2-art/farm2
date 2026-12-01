@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/cupidryan2-art/farm2/actions/workflows/ci.yml/badge.svg)](https://github.com/cupidryan2-art/farm2/actions/workflows/ci.yml)
 
+> CI 日志见 [docs/ci/](docs/ci/)（[ubuntu.txt](docs/ci/ubuntu.txt)、[macos.txt](docs/ci/macos.txt)，提交 `f1cbf28` 的运行）。仓库为私有，上面的徽章和下文的 GitHub 链接仅供有权限的人查看。
+
 C++17 + raylib 5.5，CMake 构建。纯 C++ 玩法核心（`core/`，不依赖引擎）+ raylib 表现层（`view/`）+ 宿主模拟（`app/`）。
 
 > **评审入口是本 README**（下面的交付索引）。根目录的 `CLAUDE.md`（AI 协作规则）和 `FARM2_PLAN.md`（分阶段开发计划）是开发过程文件，`docs/PROGRESS.md` 是过程日志。
@@ -24,7 +26,7 @@ C++17 + raylib 5.5，CMake 构建。纯 C++ 玩法核心（`core/`，不依赖�
 
 ## 桌面版（macOS）
 
-前置条件：**macOS 和 Ubuntu 均由 CI 验证**（GitHub Actions，`.github/workflows/ci.yml`；最近一次成功运行：<https://github.com/cupidryan2-art/farm2/actions/runs/46597987861>）：
+前置条件：**macOS 和 Ubuntu 均由 CI 验证**（GitHub Actions，`.github/workflows/ci.yml`）。CI 日志见 [docs/ci/](docs/ci/)（仓库为私有，徽章和链接仅供有权限的人查看）：
 
 - **Ubuntu 24.04（GCC 13.3）**：从零配置、Release 编译、在虚拟 X 服务器下跑**全部 28 项 ctest**（含打开游戏窗口的 24 项）。需要先装 `libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`，无界面机器用 `xvfb-run` 跑测试：`xvfb-run -a ctest --test-dir build --output-on-failure`。CI 上没有音频设备，游戏会静音运行（`interactive_runs_and_exits` 覆盖）。
 - **macOS（Apple Clang 21）**：CI 上从零配置、Release 编译全部目标，并跑不需要窗口的 4 项（规则核心的 67 个单元测试、求解器有解证明、时限内可胜、架构依赖检查）。GitHub 的 macOS 虚拟机没有 GPU，系统不提供任何 OpenGL 像素格式，所以要开窗口的 24 项（ctest 标签 `gui`）只能在真机上跑：在 Mac 上本地运行全部 28 项都通过。

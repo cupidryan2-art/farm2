@@ -1,0 +1,44 @@
+GitHub Actions CI log (trimmed) - job: macos
+run: https://github.com/cupidryan2-art/farm2/actions/runs/46600212473
+commit: f1cbf28
+started 2026-12-01T07:39:59Z, finished 2026-12-01T07:41:14Z
+
+== Environment
+  OS: macOS 26.7.2 25G332
+  runner image: Image: macos-26-arm64, Version: 20261123.0526.1, Image Release: https://github.com/actions/runner-images/releases/tag/macos-26-arm64%2F20261123.0526
+  -- The C compiler identification is AppleClang 21.0.0.21000101
+  -- The CXX compiler identification is AppleClang 21.0.0.21000101
+
+== Configure: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  -- Configuring done (7.7s)
+  -- Generating done (0.1s)
+  -- Build files have been written to: /Users/runner/work/farm2/farm2/build
+  CMake warnings during configure: 3 (from third-party CMakeLists: raylib / doctest)
+
+== Build: cmake --build build -j 4
+  Built target glfw
+  Built target farm_core
+  Built target farm_sim
+  Built target raylib
+  Built target farm_tests
+  Built target farm_view
+  Built target farm2
+  compiler warnings: 1 total; 0 in project code (core/ view/ app/ tools/ tests/); 1 in third-party code under build/_deps
+    third-party: raylib-src/src/external/stb_vorbis.c:1404:75: pointer comparison always evaluates to false [-Wtautological-compare]
+
+== Test: ctest --test-dir build --output-on-failure -LE gui
+  (macOS runners are VMs without a GPU: no OpenGL pixel format, so the 24 tests that open the game
+   window, ctest label "gui", are excluded here; they run in the Ubuntu job and on a real Mac)
+  Test project /Users/runner/work/farm2/farm2/build
+      Start  1: levels_are_solvable
+  1/4 Test  #1: levels_are_solvable ..............   Passed   26.10 sec
+      Start  2: levels_winnable_in_time
+  2/4 Test  #2: levels_winnable_in_time ..........   Passed    4.21 sec
+      Start 27: core_has_no_engine_includes
+  3/4 Test #27: core_has_no_engine_includes ......   Passed    0.01 sec
+      Start 28: farm_tests
+  4/4 Test #28: farm_tests .......................   Passed    7.95 sec
+  100% tests passed out of 4
+  Total Test time (real) =  38.29 sec
+
+job result: success

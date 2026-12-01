@@ -1,0 +1,101 @@
+GitHub Actions CI log (trimmed) - job: ubuntu
+run: https://github.com/cupidryan2-art/farm2/actions/runs/46600212473
+commit: f1cbf28
+started 2026-12-01T07:40:00Z, finished 2026-12-01T07:52:53Z
+
+== Environment
+  OS: Ubuntu 24.04.5 LTS
+  runner image: Image: ubuntu-24.04, Version: 20261122.23.1, Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261122.23
+  -- The C compiler identification is GNU 13.3.0
+  -- The CXX compiler identification is GNU 13.3.0
+
+== Configure: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  -- Configuring done (5.3s)
+  -- Generating done (0.0s)
+  -- Build files have been written to: /home/runner/work/farm2/farm2/build
+  CMake warnings during configure: 0
+
+== Build: cmake --build build -j 4
+  Built target glfw
+  Built target farm_core
+  Built target farm_sim
+  Built target raylib
+  Built target farm_tests
+  Built target farm_view
+  Built target farm2
+  compiler warnings: 9 total; 0 in project code (core/ view/ app/ tools/ tests/); 9 in third-party code under build/_deps
+    third-party: raylib-src/src/external/miniaudio.h:28086:9: ignoring return value of ‘read’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+    third-party: raylib-src/src/external/miniaudio.h:28107:9: ignoring return value of ‘read’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+    third-party: raylib-src/src/external/jar_mod.h:1541:13: ignoring return value of ‘fread’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+    third-party: raylib-src/src/external/jar_mod.h:370:13: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+    third-party: raylib-src/src/external/jar_mod.h:370:13: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+    third-party: raylib-src/src/external/jar_mod.h:370:13: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+    third-party: raylib-src/src/external/jar_mod.h:370:13: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+    third-party: raylib-src/src/rcore.c:2909:13: ignoring return value of ‘fgets’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+    third-party: raylib-src/src/rcore.c:2926:17: ignoring return value of ‘fgets’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+
+== Test: xvfb-run -a -s "-screen 0 1920x1080x24" ctest --test-dir build --output-on-failure
+  Internal ctest changing into directory: /home/runner/work/farm2/farm2/build
+  Test project /home/runner/work/farm2/farm2/build
+        Start  1: levels_are_solvable
+   1/28 Test  #1: levels_are_solvable ..................   Passed   27.61 sec
+        Start  2: levels_winnable_in_time
+   2/28 Test  #2: levels_winnable_in_time ..............   Passed    4.16 sec
+        Start  3: gamescene_plays_L1
+   3/28 Test  #3: gamescene_plays_L1 ...................   Passed    1.04 sec
+        Start  4: recorded_replay_reproduces_L1
+   4/28 Test  #4: recorded_replay_reproduces_L1 ........   Passed    0.45 sec
+        Start  5: gamescene_plays_L2
+   5/28 Test  #5: gamescene_plays_L2 ...................   Passed    0.22 sec
+        Start  6: gamescene_fails_L2
+   6/28 Test  #6: gamescene_fails_L2 ...................   Passed    0.22 sec
+        Start  7: gamescene_plays_L3
+   7/28 Test  #7: gamescene_plays_L3 ...................   Passed    0.23 sec
+        Start  8: gamescene_fails_L3
+   8/28 Test  #8: gamescene_fails_L3 ...................   Passed    0.22 sec
+        Start  9: gamescene_fails_timeout_L2
+   9/28 Test  #9: gamescene_fails_timeout_L2 ...........   Passed    0.22 sec
+        Start 10: monkey_soak_2min
+  10/28 Test #10: monkey_soak_2min .....................   Passed  279.10 sec
+        Start 11: monkey_soak_x2_2min
+  11/28 Test #11: monkey_soak_x2_2min ..................   Passed  147.37 sec
+        Start 12: speed_x1_x2_identical_L1
+  12/28 Test #12: speed_x1_x2_identical_L1 .............   Passed    0.41 sec
+        Start 13: speed_x1_x2_identical_L2
+  13/28 Test #13: speed_x1_x2_identical_L2 .............   Passed    0.43 sec
+        Start 14: speed_x1_x2_identical_L3
+  14/28 Test #14: speed_x1_x2_identical_L3 .............   Passed    0.43 sec
+        Start 15: sound_check_L2_win
+  15/28 Test #15: sound_check_L2_win ...................   Passed    0.26 sec
+        Start 16: sound_check_L2_timeout
+  16/28 Test #16: sound_check_L2_timeout ...............   Passed    0.26 sec
+        Start 17: sound_check_L3_deadlock
+  17/28 Test #17: sound_check_L3_deadlock ..............   Passed    0.26 sec
+        Start 18: render_twice_identical
+  18/28 Test #18: render_twice_identical ...............   Passed  124.90 sec
+        Start 19: render_matches_recording_L1
+  19/28 Test #19: render_matches_recording_L1 ..........   Passed   13.11 sec
+        Start 20: render_recorded_clicks_dispatch_L1
+  20/28 Test #20: render_recorded_clicks_dispatch_L1 ...   Passed   17.91 sec
+        Start 21: interactive_runs_and_exits
+  21/28 Test #21: interactive_runs_and_exits ...........   Passed    4.74 sec
+        Start 22: record_mode_writes_frames
+  22/28 Test #22: record_mode_writes_frames ............   Passed    3.87 sec
+        Start 23: pause_freezes_game
+  23/28 Test #23: pause_freezes_game ...................   Passed    0.64 sec
+        Start 24: save_state_L1
+  24/28 Test #24: save_state_L1 ........................   Passed    0.22 sec
+        Start 25: load_state_continues_L1
+  25/28 Test #25: load_state_continues_L1 ..............   Passed    0.23 sec
+        Start 26: loaded_game_recording_replays_L1
+  26/28 Test #26: loaded_game_recording_replays_L1 .....   Passed    0.23 sec
+        Start 27: core_has_no_engine_includes
+  27/28 Test #27: core_has_no_engine_includes ..........   Passed    0.01 sec
+        Start 28: farm_tests
+  28/28 Test #28: farm_tests ...........................   Passed    9.11 sec
+  100% tests passed, 0 tests failed out of 28
+  Label Time Summary:
+  gui    = 596.97 sec*proc (24 tests)
+  Total Test time (real) = 637.88 sec
+
+job result: success

@@ -44,7 +44,7 @@
 | 架构约束有测试守护：core 不 include 引擎头文件 | ctest `core_has_no_engine_includes` |
 | 视频 | 1:29 死局 → 1:32 复活、1:40 超时 → 1:41 复活、1:50 复活次数用完只能重试；2:13 存档、2:16 读档；2:18–2:30 ctest 全部通过（录屏时共 27 项）；2:30–2:47 farm_sim 失败率与求解器 |
 
-全部测试：ctest 28 项全部通过（Ubuntu CI 和本机 Mac 跑全部 28 项；macOS CI 没有 OpenGL，跑不需要窗口的 4 项，见 README）；其中 `farm_tests` 跑 67 个单元测试用例（另有 1 个 slow 套件用例"烘焙的停车场 == 重新生成"，`-DFARM2_SLOW_TESTS=ON` 时运行）。编译警告：项目代码在 Apple Clang 21（本机与 macOS CI）和 GCC 13.3（Ubuntu CI）上开 `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` 均为 0 条；剩下的只来自第三方依赖（raylib 自带的 stb_vorbis 等）。CI：<https://github.com/cupidryan2-art/farm2/actions/runs/46597987861>。
+全部测试：ctest 28 项全部通过（Ubuntu CI 和本机 Mac 跑全部 28 项；macOS CI 没有 OpenGL，跑不需要窗口的 4 项；CI 日志见 [ci/ubuntu.txt](ci/ubuntu.txt)、[ci/macos.txt](ci/macos.txt)）；其中 `farm_tests` 跑 67 个单元测试用例（另有 1 个 slow 套件用例"烘焙的停车场 == 重新生成"，`-DFARM2_SLOW_TESTS=ON` 时运行）。编译警告：项目代码在 Apple Clang 21（本机与 macOS CI）和 GCC 13.3（Ubuntu CI）上开 `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` 均为 0 条；剩下的只来自第三方依赖（raylib 自带的 stb_vorbis 等）。CI 日志（含编译器版本、编译警告统计和完整测试列表）见 [ci/](ci/)；仓库为私有，GitHub 上的运行页面仅供有权限的人查看。
 
 ### 1.4 交付项
 
@@ -70,7 +70,7 @@
 | 帧哈希只在同一台机器上可比 | 不同 GPU / 驱动的像素可能不同，`render_twice_identical` 比较的是同一台机器上的两次渲染 | 规则层的状态哈希与平台无关（`Rng: golden values are platform independent`） |
 | 依赖 raylib 5.5 内部的 GLFW | 点击锁存把 GLFW 的鼠标回调串在 raylib 的回调前面，换 raylib 版本需要复查 | `app/Platform.h` 写明原因；有 ctest 覆盖录制中的点击 |
 | 音效由 AI 按文件名和频谱挑选 | 音色可能不合适 | 用户已试玩，只换了 ×1 / ×2 切换音（D44） |
-| 平台覆盖有限 | macOS（Apple Clang 21）与 Ubuntu 24.04（GCC 13.3）均由 CI 验证，但 macOS CI 的虚拟机没有 OpenGL，游戏窗口相关的 24 项只在本机 Mac 和 Ubuntu（虚拟 X 服务器 + Mesa）上跑过；Windows 没有验证 | CI 两个平台全绿；README 写明 Linux 依赖和 `xvfb-run`；标准头文件逐个补齐；两种编译器上项目代码 0 警告 |
+| 平台覆盖有限 | macOS（Apple Clang 21）与 Ubuntu 24.04（GCC 13.3）均由 CI 验证（日志见 [ci/](ci/)），但 macOS CI 的虚拟机没有 OpenGL，游戏窗口相关的 24 项只在本机 Mac 和 Ubuntu（虚拟 X 服务器 + Mesa）上跑过；Windows 没有验证 | CI 两个平台全绿；README 写明 Linux 依赖和 `xvfb-run`；标准头文件逐个补齐；两种编译器上项目代码 0 警告 |
 | 只在桌面用鼠标测试过 | 手机触屏的点击精度、性能未在当前版本验证 | 网页版旧版本曾在 iPhone 上试玩（D34） |
 
 ## 4. 下一步
