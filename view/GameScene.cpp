@@ -432,13 +432,16 @@ void GameScene::draw() {
     d.hud->drawTopBar(d.pressedPause);
     d.hud->drawProps(d.propStates(), d.pressedProp);
     d.hud->drawSpeedButton(d.speed, d.pressedSpeed, d.speedLive());
-    d.hud->drawResult(d.pressedPanel);
+    // F1 debug drawing sits above the game and the HUD but under every panel and menu
+    if (debug) d.drawDebug(debugPanel);
+    // the win / fail panel steps aside while the app's ad dialog is up (revive / extra slot),
+    // like the prop explanation panel below (drawing only)
+    if (!d.held) d.hud->drawResult(d.pressedPanel);
     // a closing menu shrinks away, unless the app's ad dialog has taken over (held): the prop
     // explanation panel must not show through the "get a prop" dialog (drawing only)
     if (const double k = (d.uiClock - d.closingAt) / HudView::kCloseSeconds; k >= 0.0 && k < 1.0 && !d.held)
         d.hud->drawOverlay(d.closingOverlay, 1.f, -1, static_cast<float>(std::max(k, 1e-3)));
     d.hud->drawOverlay(d.overlay, static_cast<float>(d.uiClock - d.overlayOpened), d.pressedOverlay);
-    if (debug) d.drawDebug(debugPanel);
 }
 
 void GameScene::tap(Vec2f p) {

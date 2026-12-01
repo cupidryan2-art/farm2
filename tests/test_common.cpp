@@ -62,9 +62,9 @@ TEST_CASE("Rng: state save/restore reproduces the stream") {
 }
 
 TEST_CASE("Rng: shuffle is a deterministic permutation") {
-    std::vector<int> a(20), b(20);
+    std::vector<int> a(20);
     std::iota(a.begin(), a.end(), 0);
-    b = a;
+    std::vector<int> b(a);  // copy-construct (assigning into a sized vector trips GCC's -Wstringop-overflow)
     Rng r1(5), r2(5);
     r1.shuffle(a.begin(), a.end());
     r2.shuffle(b.begin(), b.end());

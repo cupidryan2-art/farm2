@@ -584,7 +584,7 @@
 - **实现**（AI）：
   - `LevelConfig::shortestRunByColor` + `carsForFruits(..., maxCapByColor)`（生成约束，不是游戏规则，RULES 4.6）；
   - L2：种子 20100，`urgentPos` 1，时限 145 s；L3：种子 30185（不变），`urgentPos` 0.25 → 0.5，时限 100 → 130 s，大车被约束排除（内圈段长 6 < 8）；
-  - L3 的有解证明：`tests/data/L3_fast_win.json`，由 ctest `gamescene_plays_L3`（点击路径）和单元测试 "Replay: every shipped solution / fast win…" 回放；`levels_are_solvable` 查 L1、L2（L2 新解 35 步）；
+  - L3 的有解证明：`tests/data/L3_fast_win.json`，由 ctest `gamescene_plays_L3`（点击路径）和单元测试 "Replay: every shipped solution / fast win…" 回放；`levels_are_solvable` 查 L1、L2（L2 找到 35 步解，搜索预算内未证明最短）；
   - 容量牌：半径 21、往车内收，最多伸出车身 7 px（`view/VehicleView.cpp` `drawBadge`）；
   - `tests/test_snapshot.cpp`：简单测试玩家在新 L2 上几步就死局，L2 的输入改用随包的 fast 获胜回放。
 - **实测**（`fast`、1 秒、100 局）：L2 43%（43 死局 + 0 超时），L3 59%（53 + 6），L3 **比 60–75% 低 1 个百分点，未进区间**（见 RULES 4.3、SELF_REVIEW）。

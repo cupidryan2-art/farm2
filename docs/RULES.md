@@ -74,7 +74,7 @@
 | 目标 | ≈ 0% | 35–50% | 60–75% |
 | 失败率（死局 + 超时） | 0% | **43%**（43 + 0） | **59%**（53 + 6），**差 1 个百分点，未进区间**（SELF_REVIEW） |
 
-命令：`farm_sim --level L2 --random 100 --policy fast`。有解：L1、L2 由求解器证明（ctest `levels_are_solvable`，L2 的解 35 步）；L3 见 4.6。
+命令：`farm_sim --level L2 --random 100 --policy fast`。有解：L1、L2 由求解器证明（ctest `levels_are_solvable`，L2 找到 35 步解，L1 找到 25 步解，均为搜索预算内找到的解、未证明最短）；L3 见 4.6。
 
 ### 4.4 补给顺序 urgentPos（D39）
 

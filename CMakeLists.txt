@@ -51,7 +51,7 @@ if(FARM2_BUILD_TESTS)
   add_test(NAME levels_winnable_in_time COMMAND farm_sim --level L2 --level L3 --random 50 --policy fast --require-win)
   if(FARM2_BUILD_VIEW)
     # The playable scene (hidden window) plays a winning L1 game through the click path
-    # (D40: a fast-policy win from farm_sim, within the time limit; the shortest solutions act
+    # (D40: a fast-policy win from farm_sim, within the time limit; the solver's solutions act
     # only at rest and run out of time)
     # (hit testing + GameController) and must reach the win screen.
     add_test(NAME gamescene_plays_L1
@@ -115,6 +115,12 @@ if(FARM2_BUILD_TESTS)
     add_test(NAME render_recorded_clicks_dispatch_L1
              COMMAND farm2 --render ${CMAKE_SOURCE_DIR}/tests/data/take_L1_clicks.json - --render-tail 0)
     set_tests_properties(render_recorded_clicks_dispatch_L1 PROPERTIES PASS_REGULAR_EXPRESSION "matches the recording.*\n.*[1-9][0-9]* sound cues")
+    # The interactive game (window, input, audio) starts, runs 2 s on the frame clock and exits
+    # cleanly; on a machine without an audio device (CI) the sound falls back to silence
+    add_test(NAME interactive_runs_and_exits
+             COMMAND farm2 --level L1 --record-input ${CMAKE_BINARY_DIR}/interactive_take.json --record-seconds 2
+                     --save-replay ${CMAKE_BINARY_DIR}/interactive_replay.json)
+    set_tests_properties(interactive_runs_and_exits PROPERTIES PASS_REGULAR_EXPRESSION "end of recording \\(frame 120\\)")
     # Phase 3 recording mode: one PNG per logic tick (ticks 0..59 = 60 frames).
     add_test(NAME record_mode_writes_frames
              COMMAND farm2 --level L1 --replay ${CMAKE_SOURCE_DIR}/tests/data/L1_fast_win.json

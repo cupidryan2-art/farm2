@@ -12,8 +12,8 @@
 //            [--require-win]                  exit 1 if a level has no win in the random games
 //
 // Validation: color capacities == fruit counts, parking generated (dense, solvable lot order).
-// Solve: shortest solution in player actions (see Solver.h), difficulty metrics:
-//   shortest solution steps, average number of available actions along it, peak quota used.
+// Solve: a solution in player actions, shortest when the search proves it (see Solver.h), difficulty
+//   metrics: solution steps, average number of available actions along it, peak quota used.
 #include <algorithm>
 #include <chrono>
 #include <climits>
@@ -336,8 +336,10 @@ int run(const Args& a) {
                                  : (r.exhaustive ? "search complete: unsolvable" : "stopped at the node budget"),
                         r.nodes, r.simulatedTicks, secs);
             if (r.solved) {
-                std::printf("shortest solution: %zu actions (%zu dispatches + %d re-sends)\n", r.path.size(),
-                            r.path.size() - static_cast<size_t>(r.resends), r.resends);
+                std::printf("%s: %zu actions (%zu dispatches + %d re-sends)%s\n",
+                            r.exhaustive ? "shortest solution (proven)" : "solution found", r.path.size(),
+                            r.path.size() - static_cast<size_t>(r.resends), r.resends,
+                            r.exhaustive ? "" : " - not proven shortest within the search budget");
                 std::printf("average available actions: %.2f\n", r.avgLegalActions);
                 std::printf("peak quota used: %d / %d\n", r.peakQuota, m.slots.capacity());
                 std::printf("actions:");

@@ -63,7 +63,7 @@ SEG = [
     ("terminal", 117.0, 121.0, "farm_sim L3 fast 100 局",
      [(0, 4, "L3 失败率 59%")]),
     ("terminal", 132.0, 136.8, "farm_sim L2 求解器",
-     [(0, 4.8, "求解器证明 L2 能清空停车场：最短 35 步")]),
+     [(0, 4.8, "求解器找到 35 步解，证明 L2 停车场能清空\n（搜索预算内未证明最短）")]),
     ("architecture.png", 0.0, 15.0, "docs/images/architecture.png 静帧，缓慢推近（不放字幕，每个框完整可见）", []),
 ]
 
@@ -81,7 +81,7 @@ def main():
     rows, srt, t0, n = [], [], 0.0, 0
     for i, (src, a, b, what, subs) in enumerate(SEG, 1):
         d = b - a
-        rows.append(f"| {i} | {mmss(t0)}–{mmss(t0 + d)} | `{SRC[src]}` | {mmss(a)}–{mmss(b)} | {d:.1f} s | {what} | {' / '.join(s[2] for s in subs) or '—'} |")
+        rows.append(f"| {i} | {mmss(t0)}–{mmss(t0 + d)} | `{SRC[src]}` | {mmss(a)}–{mmss(b)} | {d:.1f} s | {what} | {' / '.join(s[2].replace(chr(10), '<br>') for s in subs) or '—'} |")
         for off, dur, text, *_ in subs:
             n += 1
             srt.append(f"{n}\n{ts(t0 + off)} --> {ts(t0 + min(off + dur, d))}\n{text}\n")
@@ -96,6 +96,7 @@ def main():
     | # | 成片时间 | 素材 | 素材内时间 | 时长 | 画面 | 字幕 |
     |---|---|---|---|---|---|---|
     """ + "\n".join(rows) + "\n"
+    md = "\n".join(ln[4:] if ln.startswith("    ") else ln for ln in md.split("\n"))  # the template sits indented in main()
     (ROOT / "docs/video/EDIT_PLAN.md").write_text(md, encoding="utf-8")
     (ROOT / "docs/video/subtitles.srt").write_text("\n".join(srt), encoding="utf-8")
     print(f"{len(SEG)} segments, {n} subtitles, {t0:.1f} s")

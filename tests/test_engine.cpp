@@ -54,11 +54,18 @@ TEST_CASE("Quota: taken at dispatch, kept while Leaving, released exactly once w
     CHECK(g.model.vehicles[static_cast<size_t>(v)].state == VehicleState::ToEntrance);
     bool sawLeaving = false;
     int releases = 0;
+    // "fully off screen" as World.cpp defines it: the car's tail (centre minus half its length
+    // along the track direction) is past the right screen edge (+4 px)
+    const TrackPath& track = e.world().net.track();
+    const float half = g.world.carLength(g.model.vehicles[static_cast<size_t>(v)].size) * 0.5f;
+    auto tailX = [&](float s) { return track.positionAt(s).x - half * std::abs(track.tangentAt(s).x); };
+    float lastLeavingS = -1.f;
     for (int i = 0; i < 60 * 30 && g.model.vehicles[static_cast<size_t>(v)].state != VehicleState::Gone; ++i) {
         e.step();
         const auto& car = g.model.vehicles[static_cast<size_t>(v)];
         if (car.state == VehicleState::Leaving) {
             sawLeaving = true;
+            lastLeavingS = car.s;
             CHECK(g.model.slots.used() == 1);  // still held while driving off
         }
         for (const auto& ev : e.drainEvents()) releases += ev.type == EventType::Gone;
@@ -69,9 +76,11 @@ TEST_CASE("Quota: taken at dispatch, kept while Leaving, released exactly once w
     CHECK(g.model.slots.used() == 0);
     CHECK(releases == 1);
     CHECK_FALSE(g.model.slots.release(v));  // idempotent: a second release is a no-op
-    // the car was fully off screen when it was released
-    CHECK(e.world().net.track().positionAt(g.model.vehicles[static_cast<size_t>(v)].s).x >
-          g.world.layout.screenW + g.world.carLength(g.model.vehicles[static_cast<size_t>(v)].size) * 0.3f);
+    // released on the tick its tail left the screen, not earlier: on the last Leaving tick the
+    // tail was still on screen, on the Gone tick it is past the edge
+    REQUIRE(lastLeavingS >= 0.f);
+    CHECK(tailX(lastLeavingS) <= g.world.layout.screenW + 4.f);
+    CHECK(tailX(g.model.vehicles[static_cast<size_t>(v)].s) > g.world.layout.screenW + 4.f);
 }
 
 TEST_CASE("SlotManager: reserve binds a stall, release is idempotent, capacity limits") {
@@ -94,8 +103,12 @@ TEST_CASE("Contacts in the same tick: exact contact time first, vehicle id only 
     CHECK(c[1].vehicle == 9);
     CHECK(c[2].vehicle == 1);
 
-    // In the engine: two same-color cars pass the only fruit in the same tick. The car with the
-    // HIGHER id is ahead (earlier contact) and must win it.
+    // In the engine: two same-color cars drive one behind the other towards the only fruit; the
+    // leading car (the HIGHER id) passes its column in this tick. The trailing car is held back by
+    // the minimum gap (car lengths + minGap), so it does NOT reach that column in the same tick:
+    // this checks that the car physically first takes the fruit and the other one gets nothing,
+    // whatever their ids. Two contacts on one column in one tick cannot happen on the single lane
+    // (the gap is larger than a tick's travel); the arbitration itself is tested directly below.
     Game g("L1");
     RuleEngine e(g.world, g.model);
     const ColorId green = g.world.colors.find("green");
@@ -126,6 +139,50 @@ TEST_CASE("Contacts in the same tick: exact contact time first, vehicle id only 
             CHECK(ev.a == fruit);
         }
     CHECK(collected);
+}
+
+
+TEST_CASE("resolveContacts: one column, two cars in one tick - the earlier exact contact wins, vehicle id breaks ties") {
+    // Hand-made contact lists (the lane geometry never produces them, see the case above): the
+    // arbitration is a defensive rule, tested here on its own.
+    Game g("L1");
+    RuleEngine e(g.world, g.model);
+    const ColorId green = g.world.colors.find("green");
+    std::vector<VehicleId> greens;
+    for (const auto& v : g.model.vehicles)
+        if (v.color == green) greens.push_back(v.id);
+    REQUIRE(greens.size() >= 2);
+    const VehicleId a = std::min(greens[0], greens[1]), b = std::max(greens[0], greens[1]);  // a < b
+    const int col = 5;
+    auto reset = [&] {
+        g.model.board = BoardModel(g.world.level.ringCount, g.world.rings.perRing());
+        g.model.board.spawn(0, col, green);
+        g.model.vehicles[static_cast<size_t>(a)].load = 0;
+        g.model.vehicles[static_cast<size_t>(b)].load = 0;
+    };
+    const double t = static_cast<double>(g.model.tick);
+
+    // different fractions: b (higher id) touches the column first -> b takes it, a gets nothing
+    reset();
+    std::vector<Contact> c1{{t + 0.70, a, col}, {t + 0.25, b, col}};
+    e.resolveContacts(c1);
+    CHECK(g.model.vehicles[static_cast<size_t>(b)].load == 1);
+    CHECK(g.model.vehicles[static_cast<size_t>(a)].load == 0);
+    CHECK_FALSE(g.model.board.occupied(0, col));
+
+    // the same exact time: the lower vehicle id wins
+    reset();
+    std::vector<Contact> c2{{t + 0.40, b, col}, {t + 0.40, a, col}};
+    e.resolveContacts(c2);
+    CHECK(g.model.vehicles[static_cast<size_t>(a)].load == 1);
+    CHECK(g.model.vehicles[static_cast<size_t>(b)].load == 0);
+
+    // the winner is full: the fruit goes to the next contact in order
+    reset();
+    g.model.vehicles[static_cast<size_t>(b)].load = g.model.vehicles[static_cast<size_t>(b)].capacity;
+    std::vector<Contact> c3{{t + 0.10, b, col}, {t + 0.90, a, col}};
+    e.resolveContacts(c3);
+    CHECK(g.model.vehicles[static_cast<size_t>(a)].load == 1);
 }
 
 TEST_CASE("A full car never collects") {

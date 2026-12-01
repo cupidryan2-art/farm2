@@ -97,7 +97,7 @@ TEST_CASE("Replay: the same input twice gives the same state hash (L1, L2)") {
 }
 
 TEST_CASE("Replay: every shipped solution / fast win played twice wins with the same state hash (L1, L2, L3)") {
-    // <id>_solution.json: the solver's shortest solution, acting only at rest (D40: it proves the
+    // <id>_solution.json: the solver's solution (found within its node budget, not proven shortest), acting only at rest (D40: it proves the
     // lot can be cleared, so it runs without the clock); <id>_fast_win.json: a fast-policy win
     // within the level's time limit (the GameScene ctests play these)
     // (no L3 solution: the solver does not solve L3 with the pool in the ctest budget; L3's

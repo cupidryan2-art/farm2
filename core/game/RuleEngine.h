@@ -67,6 +67,11 @@ public:
     Obb body(const Vehicle& v, Vec2f pos, Vec2f heading, float grow = 0.f) const;
     Obb body(VehicleId id) const;
 
+    // Collection for this tick's contacts in arbitration order (orderContacts): a car takes the
+    // fruit under it if it is not full, the fruit is ready and has its color. step() calls it with
+    // the contacts moveTrack found; it is public so tests can feed hand-made contact lists.
+    void resolveContacts(std::vector<Contact>& contacts);
+
 private:
     void apply(const Command& c);
     void setState(Vehicle& v, VehicleState s);
@@ -83,7 +88,6 @@ private:
     float nextUnheldZoneS(VehicleId id, float from, float to) const;
     void releaseZones(Vehicle& v, bool all);
     void computeZoneSpans(VehicleId id);
-    void resolveContacts(std::vector<Contact>& contacts);
     void refillIfNeeded();
     void release(Vehicle& v);
     void evaluateOutcome();
