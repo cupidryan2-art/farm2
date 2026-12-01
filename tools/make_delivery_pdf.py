@@ -112,8 +112,17 @@ def build_html(pages):
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     rows = "".join(f'<tr><td><a href="#{doc_id(p)}">{i}. {title}</a></td><td class="p">{pages.get(p, "")}</td></tr>'
                    for i, (p, title) in enumerate(DOCS, 1))
+    ci = re.search(r"^commit: (\w+)", (ROOT / "docs/ci/ubuntu.txt").read_text(encoding="utf-8"), flags=re.M).group(1)
+    # the CI logs are committed after the run they record, so HEAD is one docs-only commit later
+    parent = subprocess.run(["git", "rev-parse", "--short", "HEAD~1"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+    if ci == commit:
+        ci_note = f"CI 日志（docs/ci/）对应同一提交 {ci}"
+    elif ci == parent:
+        ci_note = f"CI 日志（docs/ci/）对应提交 {ci}；{commit} 只在它之上加入这两份日志，代码相同"
+    else:
+        ci_note = f"CI 日志（docs/ci/）对应提交 {ci}"
     cover = f"""<section class="cover"><h1>Farm 二测 · 环形轨道模式<br>交付文档合集</h1>
-<div class="meta">邱睿劼　·　C++17 + raylib　·　源码提交 {commit}<br>
+<div class="meta">邱睿劼　·　C++17 + raylib　·　源码提交 {commit}<br>{ci_note}<br>
 演示视频、附加视频和源码压缩包另附；本文件由 tools/make_delivery_pdf.py 从仓库中的 Markdown 生成。</div>
 <h2>目录</h2><table class="toc">{rows}</table></section>"""
     body = "".join(convert(p) for p, _ in DOCS)
