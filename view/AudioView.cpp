@@ -172,12 +172,12 @@ std::vector<float> decode(const std::string& path) {
 }
 } // namespace
 
-bool AudioView::writeMix(const std::string& wavPath, double seconds, std::string* error) const {
+bool AudioView::writeMix(const std::string& wavPath, double seconds, std::string* error, bool withMusic) const {
     const size_t frames = static_cast<size_t>(std::ceil(seconds * kRate));
     std::vector<float> mix(frames * 2, 0.f);
     std::map<std::string, std::vector<float>> cache;
     // music: loops from musicStart_, gain follows the mute switch with a 20 ms ramp (no clicks)
-    if (musicLoaded_) {
+    if (musicLoaded_ && withMusic) {
         const auto m = decode(res_.path("audio/" + musicFile_));
         if (m.empty()) {
             if (error) *error = "cannot decode the music";

@@ -52,7 +52,8 @@ public:
 
     // Capture: everything that would have been heard, mixed into a 44.1 kHz stereo 16-bit WAV.
     const std::vector<Cue>& cues() const { return cues_; }
-    bool writeMix(const std::string& wavPath, double seconds, std::string* error = nullptr) const;
+    // withMusic = false: the sound effects only (a video edit lays one continuous music track under all cuts)
+    bool writeMix(const std::string& wavPath, double seconds, std::string* error = nullptr, bool withMusic = true) const;
 
     // the sound a game / UI event plays ("" = none)
     static std::string soundFor(const GameEvent& e);

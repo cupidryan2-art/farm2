@@ -31,6 +31,8 @@
 //                   mixed offline at their frame times (AAC). OUT "-": no video, hashes only.
 //   --frame-hashes PATH   with --render: one "frame hash" line per frame (determinism ctest)
 //   --no-hand       with --render: no pointer hand over the video
+//   --render-audio PATH [--no-music]  with --render: also write the mix as a WAV (effects only with
+//                   --no-music, for an edit with one continuous music track)
 //   --render-log PATH  with --render: one line per highlight with its video time (supply fly-in, x2,
 //                   props, last 10 s, fails / revives, F1 / F2, save / load) for editing
 //   --verbose       with --record-input: also print the window geometry (points, framebuffer, raylib sizes)
@@ -132,6 +134,8 @@ struct Args {
     std::string frameHashes;            // step 5: --frame-hashes PATH (one line per rendered frame)
     bool hand = true;                   // step 5: --no-hand hides the pointer hand in the video
     int debugPanel = 0;                 // --debug-panel 0|1|2: the F1 text panel at the bottom / top / hidden (F2)
+    std::string renderAudio;            // --render-audio PATH: also write the render's mix as a WAV
+    bool noMusic = false;               // --no-music: that WAV without the music (sound effects only)
     std::string renderLog;              // --render-log PATH: timestamped highlights of the render (editing)
     bool verbose = false;               // --verbose: extra diagnostics (window geometry at the end of a recording)
     long long renderTail = 30;          // frames rendered after the last recorded one
@@ -164,6 +168,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--debug") a.debug = true;
         else if (k == "--verbose") a.verbose = true;
         else if (k == "--render-log") a.renderLog = next();
+        else if (k == "--render-audio") a.renderAudio = next();
+        else if (k == "--no-music") a.noMusic = true;
         else if (k == "--debug-panel") a.debugPanel = std::atoi(next().c_str());
         else if (k == "--replay") a.replay = next();
         else if (k == "--screenshot") a.screenshot = next();
@@ -661,6 +667,13 @@ int renderVideo(const Args& a, const app::InputLog& log, Viewport& vp, AudioView
         if (f % 600 == 599) std::printf("  %lld / %lld frames\n", f + 1, total);
     }
     const double seconds = static_cast<double>(total) / 60.0;
+    if (!a.renderAudio.empty()) {
+        std::string err;
+        if (!sound.writeMix(a.renderAudio, seconds, &err, !a.noMusic)) {
+            std::fprintf(stderr, "render: %s\n", err.c_str());
+            return 1;
+        }
+    }
     if (video) {
         if (pclose(pipe) != 0) {
             std::fprintf(stderr, "render: ffmpeg (video) failed\n");

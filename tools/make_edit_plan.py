@@ -8,6 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # (source, in, out, what is on screen, [(offset within the segment, duration, subtitle)])
 SEG = [
+    ("title", 0.0, 2.0, "片头标题卡：Farm 二测 · 环形轨道模式 / C++17 + raylib · 邱睿劼", []),
     ("t1_L1", 0.0, 16.0, "L1 开局、点车、车经过内圈收集；2.9 s 第一次补给飞入",
      [(0, 6, "L1 教学关：车经过内圈时收集同色水果（RuleEngine::moveTrack → resolveContacts）"),
       (6, 6, "收走后沿径向补位，屏幕外补给池飞入（RefillPlanner：plan → commit 事务）"),
@@ -68,7 +69,7 @@ SEG = [
       (10, 5, "源码与文档：README 交付索引 · docs/ARCHITECTURE.md")]),
 ]
 
-SRC = {"t1_L1": "takes/t1_L1.mp4", "t2_L2": "takes/t2_L2.mp4", "t4_L3_deadlock": "takes/t4_L3_deadlock.mp4",
+SRC = {"title": "（标题卡，tools/compose_video.py 生成）", "t1_L1": "takes/t1_L1.mp4", "t2_L2": "takes/t2_L2.mp4", "t4_L3_deadlock": "takes/t4_L3_deadlock.mp4",
        "t5_engineering": "takes/t5_engineering.mp4", "terminal": "takes/terminal.mov",
        "architecture.png": "docs/images/architecture.png"}
 
@@ -78,24 +79,29 @@ def ts(t, sep=","):
 def mmss(t):
     return f"{int(t // 60)}:{t % 60:04.1f}"
 
-rows, srt, t0, n = [], [], 0.0, 0
-for i, (src, a, b, what, subs) in enumerate(SEG, 1):
-    d = b - a
-    rows.append(f"| {i} | {mmss(t0)}–{mmss(t0 + d)} | `{SRC[src]}` | {mmss(a)}–{mmss(b)} | {d:.1f} s | {what} | {' / '.join(s for _, _, s in subs)} |")
-    for off, dur, text in subs:
-        n += 1
-        srt.append(f"{n}\n{ts(t0 + off)} --> {ts(t0 + min(off + dur, d))}\n{text}\n")
-    t0 += d
+def main():
+    rows, srt, t0, n = [], [], 0.0, 0
+    for i, (src, a, b, what, subs) in enumerate(SEG, 1):
+        d = b - a
+        rows.append(f"| {i} | {mmss(t0)}–{mmss(t0 + d)} | `{SRC[src]}` | {mmss(a)}–{mmss(b)} | {d:.1f} s | {what} | {' / '.join(s for _, _, s in subs) or '—'} |")
+        for off, dur, text in subs:
+            n += 1
+            srt.append(f"{n}\n{ts(t0 + off)} --> {ts(t0 + min(off + dur, d))}\n{text}\n")
+        t0 += d
 
-md = f"""# 剪辑方案（约 {t0 / 60:.1f} 分钟，总长 {t0:.1f} s）
+    md = f"""# 剪辑方案（约 {t0 / 60:.1f} 分钟，总长 {t0:.1f} s）
 
-由 `tools/make_edit_plan.py` 生成；字幕文件 [subtitles.srt](subtitles.srt) 与本表同源，可直接导入剪映（时间按成片计）。
-素材：`takes/*.mp4` 是 `farm2 --render` 的渲染结果（1080 × 1920，60 fps，已含音效和音乐；四条都 matches the recording）；亮点时间来自 `--render-log`。
-字幕里的模块名与 [ARCHITECTURE.md](../ARCHITECTURE.md) 一致。终端录屏是横屏，放进竖屏成片时建议居中加底色、放大到字能看清。
+    由 `tools/make_edit_plan.py` 生成，`tools/compose_video.py` 按本表直接合成成片（段间 0.2 s 淡入淡出，背景音乐跨段连续，字幕烧进画面）；字幕文件 [subtitles.srt](subtitles.srt) 与本表同源，可直接导入剪映（时间按成片计）。
+    素材：`takes/*.mp4` 是 `farm2 --render` 的渲染结果（1080 × 1920，60 fps，已含音效和音乐；四条都 matches the recording）；亮点时间来自 `--render-log`。
+    字幕里的模块名与 [ARCHITECTURE.md](../ARCHITECTURE.md) 一致。终端录屏是横屏，放进竖屏成片时建议居中加底色、放大到字能看清。
 
-| # | 成片时间 | 素材 | 素材内时间 | 时长 | 画面 | 字幕 |
-|---|---|---|---|---|---|---|
-""" + "\n".join(rows) + "\n"
-(ROOT / "docs/video/EDIT_PLAN.md").write_text(md, encoding="utf-8")
-(ROOT / "docs/video/subtitles.srt").write_text("\n".join(srt), encoding="utf-8")
-print(f"{len(SEG)} segments, {n} subtitles, {t0:.1f} s")
+    | # | 成片时间 | 素材 | 素材内时间 | 时长 | 画面 | 字幕 |
+    |---|---|---|---|---|---|---|
+    """ + "\n".join(rows) + "\n"
+    (ROOT / "docs/video/EDIT_PLAN.md").write_text(md, encoding="utf-8")
+    (ROOT / "docs/video/subtitles.srt").write_text("\n".join(srt), encoding="utf-8")
+    print(f"{len(SEG)} segments, {n} subtitles, {t0:.1f} s")
+
+
+if __name__ == "__main__":
+    main()
