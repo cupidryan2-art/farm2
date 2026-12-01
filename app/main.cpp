@@ -31,6 +31,8 @@
 //                   mixed offline at their frame times (AAC). OUT "-": no video, hashes only.
 //   --frame-hashes PATH   with --render: one "frame hash" line per frame (determinism ctest)
 //   --no-hand       with --render: no pointer hand over the video
+//   --render-log PATH  with --render: one line per highlight with its video time (supply fly-in, x2,
+//                   props, last 10 s, fails / revives, F1 / F2, save / load) for editing
 //   --verbose       with --record-input: also print the window geometry (points, framebuffer, raylib sizes)
 //   --render-tail N with --render: frames rendered after the recording ends (default 30 = 0.5 s)
 //   --sound-check   with --replay (D44): every sound file decodes, and playing the replay through the
@@ -130,6 +132,7 @@ struct Args {
     std::string frameHashes;            // step 5: --frame-hashes PATH (one line per rendered frame)
     bool hand = true;                   // step 5: --no-hand hides the pointer hand in the video
     int debugPanel = 0;                 // --debug-panel 0|1|2: the F1 text panel at the bottom / top / hidden (F2)
+    std::string renderLog;              // --render-log PATH: timestamped highlights of the render (editing)
     bool verbose = false;               // --verbose: extra diagnostics (window geometry at the end of a recording)
     long long renderTail = 30;          // frames rendered after the last recorded one
     TickSpec recordUntil{true, 120};
@@ -160,6 +163,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         else if (k == "--level") { a.level = next(); a.levelGiven = true; }
         else if (k == "--debug") a.debug = true;
         else if (k == "--verbose") a.verbose = true;
+        else if (k == "--render-log") a.renderLog = next();
         else if (k == "--debug-panel") a.debugPanel = std::atoi(next().c_str());
         else if (k == "--replay") a.replay = next();
         else if (k == "--screenshot") a.screenshot = next();
@@ -816,11 +820,15 @@ int main(int argc, char** argv) {
         inputLog.quickSave = text ? nlohmann::json::parse(*text, nullptr, false) : nlohmann::json();
         if (inputLog.quickSave.is_discarded()) inputLog.quickSave = nlohmann::json();
     }
+    // --render-log: highlights with their video time (frame / 60 s); set by the interactive branch
+    std::function<void(const std::string&)> highlight = [](const std::string&) {};
     auto saveGame = [&] {
+        highlight("存档（S / 暂停菜单）");
         if (!app::isWeb() && !DirectoryExists(saveDir.c_str())) MakeDirectory(saveDir.c_str());
         scene->toast(app::storageWrite(savePath, scene->saveState().dump(1)) ? "saved" : "save_failed");
     };
     auto loadGame = [&] {
+        highlight("读档（L / 暂停菜单）");
         const auto text = app::storageRead(savePath);
         const nlohmann::json j = text ? nlohmann::json::parse(*text, nullptr, false) : nlohmann::json();
         if (!j.is_object()) return scene->toast("no_save");
@@ -959,6 +967,16 @@ int main(int argc, char** argv) {
         const bool frameClock = rendering || recordingInput;
         const double wallStart = GetTime();
         auto clockNow = [&] { return frameClock ? static_cast<double>(frameNo) / 60.0 : GetTime() - wallStart; };
+        std::ofstream hlog;
+        if (rendering && !args.renderLog.empty()) {
+            hlog.open(args.renderLog);
+            highlight = [&](const std::string& what) {
+                const long long f = frameNo;
+                char t[32];
+                std::snprintf(t, sizeof t, "%02lld:%05.2f", f / 3600, static_cast<double>(f % 3600) / 60.0);
+                hlog << t << "  frame " << f << "  " << what << "\n";
+            };
+        }
         // D44: sound listens to the scene's buses (rules + buttons); offline runs stay silent.
         // A render captures the cues instead of playing them and mixes them into the video.
         AudioView sound(res, *host, rendering ? AudioView::Mode::Capture : AudioView::Mode::Live);
@@ -973,9 +991,38 @@ int main(int argc, char** argv) {
                          host->flag(AudioView::kMuteSfxPref) ? "muted" : "on");
         };
         ensureSound();
-        onSceneCreated = [&sound, rendering](GameScene& s) {
-            s.onEvent([&sound](const GameEvent& e) { sound.onGame(e); });
-            s.onUi([&sound](UiEvent e) { sound.onUi(e); });
+        onSceneCreated = [&sound, rendering, &highlight](GameScene& s) {
+            highlight("关卡开始 " + s.levelId());
+            GameScene* sp = &s;
+            s.onEvent([&sound, &highlight, sp](const GameEvent& e) {
+                sound.onGame(e);
+                switch (e.type) {
+                    case EventType::RefillCommitted:
+                        if (e.b > 0) highlight("补给飞入 " + std::to_string(e.b) + " 个（补位共 " + std::to_string(e.a) + " 步）");
+                        break;
+                    case EventType::PropUsed: highlight(e.a == 0 ? "道具：飞碟" : e.a == 1 ? "道具：抓钩" : "道具：刷新"); break;
+                    case EventType::TimerTick:
+                        if (e.a == 10) highlight("倒计时最后 10 秒");
+                        break;
+                    case EventType::OutcomeChanged: {
+                        const auto o = static_cast<Outcome>(e.a);
+                        if (o == Outcome::Win) highlight("胜利");
+                        else if (o == Outcome::Playing) highlight("复活 / 解围，回到对局");
+                        else
+                            highlight(std::string(static_cast<FailCause>(e.b) == FailCause::Timeout ? "失败：超时" : "失败：死局") +
+                                      "（还能复活 " + std::to_string(sp->revivesLeft()) + " 次" +
+                                      (sp->revivesLeft() == 0 ? "，面板提示复活次数已用完" : "") + "）");
+                        break;
+                    }
+                    case EventType::QuotaChanged: break;
+                    default: break;
+                }
+            });
+            s.onUi([&sound, &highlight](UiEvent e) {
+                sound.onUi(e);
+                if (e == UiEvent::SpeedX2) highlight("切到 ×2");
+                if (e == UiEvent::SpeedX1) highlight("切回 ×1");
+            });
             if (rendering) s.setFpsLabel(60);  // the F1 panel: same pixels in every render
         };
         onSceneCreated(*scene);
@@ -1082,8 +1129,15 @@ int main(int argc, char** argv) {
             }
             scene->setHeld(host->dialogOpen());  // D40: the countdown waits while an ad dialog is open
             if (!transition.active()) {
-                if (in.keys & app::kKeyF1) scene->debug = !scene->debug;
-                if (in.keys & app::kKeyF2) scene->debugPanel = (scene->debugPanel + 1) % 3;  // bottom / top / lines only
+                if (in.keys & app::kKeyF1) {
+                    scene->debug = !scene->debug;
+                    highlight(scene->debug ? "F1 调试面板打开" : "F1 调试面板关闭");
+                }
+                if (in.keys & app::kKeyF2) {
+                    scene->debugPanel = (scene->debugPanel + 1) % 3;  // bottom / top / lines only
+                    const char* where[3] = {"底部", "顶部", "只显示调试线"};
+                    highlight(std::string("F2 面板切到") + where[scene->debugPanel]);
+                }
                 if (in.keys & app::kKeyR) goLevel(scene->levelId());
                 if (in.keys & app::kKeyP) scene->setPaused(!scene->paused());
                 if (in.keys & app::kKeyS) saveGame();
@@ -1156,6 +1210,8 @@ int main(int argc, char** argv) {
             });
             std::printf("after %lld tail frames: %s\n", args.renderTail, stateLine().c_str());
             if (rc == 0 && !endOk) rc = 1;
+            if (hlog) hlog << "end of recording frame " << inputLog.frames << " (" << static_cast<double>(inputLog.frames) / 60.0 << " s): "
+                           << (endOk ? "matches the recording" : "MISMATCH") << "\n";
         } else {
             const long long limit = args.recordSeconds > 0 ? static_cast<long long>(args.recordSeconds * 60.0) : -1;
             while (!WindowShouldClose() && (limit < 0 || frameNo < limit)) {
