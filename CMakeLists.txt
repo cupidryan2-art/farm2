@@ -146,6 +146,17 @@ if(FARM2_BUILD_TESTS)
     add_test(NAME loaded_game_recording_replays_L1
              COMMAND farm2 --level L1 --replay ${CMAKE_BINARY_DIR}/after_load_L1.json --expect win)
     set_tests_properties(loaded_game_recording_replays_L1 PROPERTIES FIXTURES_REQUIRED loaded_L1)
+    # Every test above runs the game binary, which opens a (hidden) window with an OpenGL context:
+    # label "gui". Machines without OpenGL (GitHub's macOS runners have no GPU and no software
+    # renderer) run `ctest -LE gui`; Ubuntu CI runs them all under a virtual X server.
+    set_tests_properties(gamescene_plays_L1 recorded_replay_reproduces_L1 gamescene_plays_L2 gamescene_fails_L2
+                         gamescene_plays_L3 gamescene_fails_L3 gamescene_fails_timeout_L2 monkey_soak_2min
+                         monkey_soak_x2_2min speed_x1_x2_identical_L1 speed_x1_x2_identical_L2 speed_x1_x2_identical_L3
+                         sound_check_L2_win sound_check_L2_timeout sound_check_L3_deadlock render_twice_identical
+                         render_matches_recording_L1 render_recorded_clicks_dispatch_L1 interactive_runs_and_exits
+                         record_mode_writes_frames pause_freezes_game save_state_L1 load_state_continues_L1
+                         loaded_game_recording_replays_L1
+                         PROPERTIES LABELS gui)
   endif()
   add_test(NAME core_has_no_engine_includes
            COMMAND ${CMAKE_SOURCE_DIR}/tools/check_core_deps.sh ${CMAKE_SOURCE_DIR}/core)

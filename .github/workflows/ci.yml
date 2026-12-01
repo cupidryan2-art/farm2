@@ -1,8 +1,8 @@
 name: CI
 
-# Builds the game from a clean checkout and runs every ctest, on macOS and on Ubuntu (under a
-# virtual X server: the game's tests open a hidden window; there is no audio device on CI, so the
-# interactive test also proves the sound falls back to silence).
+# Builds the game from a clean checkout on macOS and Ubuntu. Ubuntu runs every ctest under a virtual
+# X server (the game's tests open a hidden window; there is no audio device on CI, so the interactive
+# test also proves the sound falls back to silence). macOS runs every test that needs no window.
 on:
   push:
   pull_request:
@@ -10,7 +10,7 @@ on:
 
 jobs:
   macos:
-    runs-on: macos-13
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -18,10 +18,12 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build -j 4
-      - name: Diagnose the game binary (window / OpenGL on the runner)
-        run: ./build/app/farm2 --level L1 --shot 2:shot.png; echo "exit $?"
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+      # GitHub's macOS runners are virtual machines without a GPU: macOS offers them no OpenGL
+      # pixel format at all ("NSGL: Failed to find a suitable pixel format"), so the tests that open
+      # the game window (label "gui") cannot run here. They run on Ubuntu below (virtual X server,
+      # Mesa) and on a real Mac (README). Everything else runs here.
+      - name: Test (everything that needs no window)
+        run: ctest --test-dir build --output-on-failure -LE gui
 
   ubuntu:
     runs-on: ubuntu-24.04
