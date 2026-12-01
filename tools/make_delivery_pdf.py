@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Builds the delivery document bundle as one PDF:
-README, ARCHITECTURE, RULES, EXTENSION_EXAMPLE, SELF_REVIEW, AI_USAGE - each on a new page, after a
-contents page with page numbers. Markdown -> HTML (python-markdown) -> PDF (headless Google Chrome).
+README, ARCHITECTURE, RULES, EXTENSION_EXAMPLE, SELF_REVIEW, AI_USAGE and, as an appendix, the index
+table of DECISIONS - each on a new page, after a contents page with page numbers. PDF bookmarks come
+from the headings (Chrome --generate-pdf-document-outline). Markdown -> HTML (python-markdown) -> PDF (headless Google Chrome).
 Mermaid blocks become their PNG versions (docs/images/architecture.png, vehicle_states.png).
 Two passes: the first PDF tells (pdftotext) on which page each document starts; the second prints
 the contents page with those numbers.
@@ -17,9 +18,11 @@ import markdown
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist/邱睿劼_Farm二测_交付文档.pdf"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+APPENDIX = "docs/DECISIONS.md"  # only its index table goes into the bundle
 DOCS = [("README.md", "README：交付索引与构建运行"), ("docs/ARCHITECTURE.md", "ARCHITECTURE：架构说明"),
         ("docs/RULES.md", "RULES：规则说明"), ("docs/EXTENSION_EXAMPLE.md", "EXTENSION_EXAMPLE：扩展示例"),
-        ("docs/SELF_REVIEW.md", "SELF_REVIEW：自评说明"), ("docs/AI_USAGE.md", "AI_USAGE：AI 使用说明")]
+        ("docs/SELF_REVIEW.md", "SELF_REVIEW：自评说明"), ("docs/AI_USAGE.md", "AI_USAGE：AI 使用说明"),
+        (APPENDIX, "附录：DECISIONS 设计决策索引")]
 MERMAID_PNG = {"flowchart": "docs/images/architecture.png", "stateDiagram": "docs/images/vehicle_states.png"}
 
 CSS = """
@@ -34,12 +37,15 @@ code { font-family: "SF Mono", Menlo, monospace; font-size: 8.6pt; background: #
 pre { background: #f6efe4; padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 8.4pt; }
 pre code { background: none; padding: 0; }
 table { border-collapse: collapse; width: 100%; font-size: 8.4pt; line-height: 1.4; margin: 8px 0; page-break-inside: auto; }
-th, td { border: 1px solid #d8c8b4; padding: 3px 5px; vertical-align: top; word-break: break-word; }
+th, td { border: 1px solid #d8c8b4; padding: 3px 5px; vertical-align: top; overflow-wrap: break-word; }
+/* paths and identifiers never break inside a word: they wrap only at / . _ (see wrap_points) */
+td code { word-break: keep-all; overflow-wrap: normal; white-space: normal; }
 th { background: #f3e6d3; }
-tr { page-break-inside: avoid; }
+tr { page-break-inside: auto; }  /* a tall row may split: no half-empty pages before it */
+td, th { min-width: 4.5em; }
 blockquote { margin: 6px 0; padding: 4px 10px; border-left: 4px solid #d9a066; background: #fbf6ee; color: #5a4a3a; }
 img { max-width: 100%; }
-img.diagram { display: block; margin: 8px auto; max-height: 215mm; max-width: 100%; }
+img.diagram { display: block; margin: 8px auto; max-height: 165mm; max-width: 100%; }
 .doc { page-break-before: always; }
 .cover h1 { font-size: 26pt; border: none; margin-top: 30mm; }
 .cover .meta { color: #6a5a4a; margin-bottom: 14mm; }
@@ -54,8 +60,25 @@ def doc_id(path):
     return "doc-" + pathlib.Path(path).stem.lower()
 
 
+def appendix_md():
+    src = (ROOT / APPENDIX).read_text(encoding="utf-8")
+    m = re.search(r"^## 索引\n(.*?)(?=^## )", src, flags=re.M | re.S)
+    head = re.search(r"^> .*?(?=\n\n)", src, flags=re.M | re.S).group(0)
+    return ("# Farm 二测 · 附录：设计决策索引\n\n" + head + "\n\n每一条的完整内容（来源、问题、备选、决定、理由、提出者、状态）见仓库中的 "
+            "docs/DECISIONS.md。\n\n" + m.group(1).strip() + "\n")
+
+
+def wrap_points(html):
+    """inside <code> in tables: allow line breaks only after / . _ - (a long path wraps between its
+    parts, never in the middle of a word)"""
+    def fix(m):
+        inner = re.sub(r"([/._-])(?=\w)", "\\1<wbr>", m.group(1))
+        return f"<code>{inner}</code>"
+    return re.sub(r"<td>(.*?)</td>", lambda t: "<td>" + re.sub(r"<code>(.*?)</code>", fix, t.group(1), flags=re.S) + "</td>", html, flags=re.S)
+
+
 def convert(path):
-    src = (ROOT / path).read_text(encoding="utf-8")
+    src = appendix_md() if path == APPENDIX else (ROOT / path).read_text(encoding="utf-8")
     base = (ROOT / path).parent
 
     def mermaid(m):
@@ -66,8 +89,8 @@ def convert(path):
         return f'\n<img class="diagram" src="file://{png}" alt="{cap}">\n<p style="text-align:center;color:#8a7a6a;font-size:8.5pt">{cap}</p>\n'
     src = re.sub(r"```mermaid\n(.*?)```", mermaid, src, flags=re.S)
     # the CI badge is a remote image of a private repository: say so instead of showing a broken image
-    src = re.sub(r"\[!\[CI\]\([^)]*\)\]\([^)]*\)", "（CI 状态徽章在 PDF 中省略：仓库为私有）", src)
-    html = markdown.markdown(src, extensions=["tables", "fenced_code", "sane_lists"])
+    src = re.sub(r"\[!\[CI\]\([^)]*\)\]\([^)]*\)\n*", "", src)
+    html = wrap_points(markdown.markdown(src, extensions=["tables", "fenced_code", "sane_lists"]))
 
     bundled = {str((ROOT / p).resolve()): doc_id(p) for p, _ in DOCS}
 
@@ -102,6 +125,7 @@ def print_pdf(html, out):
         page = pathlib.Path(tmp) / "bundle.html"
         page.write_text(html, encoding="utf-8")
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--allow-file-access-from-files",
+                        "--generate-pdf-document-outline",
                         f"--print-to-pdf={out}", f"file://{page}"], check=True, capture_output=True)
 
 
@@ -111,7 +135,7 @@ def start_pages(pdf):
     pages = text.split("\f")
     first = {}
     for p, _ in DOCS:
-        h1 = re.search(r"^# (.+)$", (ROOT / p).read_text(encoding="utf-8"), flags=re.M).group(1).strip()
+        h1 = re.search(r"^# (.+)$", appendix_md() if p == APPENDIX else (ROOT / p).read_text(encoding="utf-8"), flags=re.M).group(1).strip()
         key = re.sub(r"\s+", "", h1)[:10]
         for i, pg in enumerate(pages[1:], start=2):
             top = next((ln for ln in pg.splitlines() if ln.strip()), "")  # a document starts a page with its title

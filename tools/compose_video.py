@@ -6,9 +6,11 @@
   farm2 --render ... --render-audio X --no-music), so ONE music track can run under the whole cut
 - subtitles: drawn with Pillow (ZCOOL KuaiLe, white with a dark outline; glyphs the font lacks fall
   back to Hiragino) and overlaid (this ffmpeg build has no libass / drawtext)
-- every segment fades in and out over 0.2 s (picture and effects); the music does not restart
+- segments join with a 0.2 s cross-dissolve (xfade / acrossfade; no black frames); the music does
+  not restart; a cut that skips ahead inside one take is tagged "（中间剪辑）" for 2 s
 - terminal segments: cropped, enlarged and centred on a warm background
-- end card: docs/images/architecture.png with a slow push-in; title card first (2 s)
+- end card: docs/images/architecture.png with a slow push-in; title card first (2 s), then the
+  start screen (takes/edit/start_screen.png from farm2 --start-screen-shot, 2 s)
 Usage: python3 tools/compose_video.py [--appendix] [--out PATH]   (default takes/final_v7.mp4,
        --appendix: takes/appendix_L2_uncut.mp4)
 """
@@ -36,7 +38,7 @@ FALLBACK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 WARM = (247, 233, 208)
 MUSIC = ROOT / "assets/audio/music_happy_clappy.ogg"
 MUSIC_GAIN = 0.22
-SUB_Y, SUB_Y_TOP = 1310, 450  # subtitle centre: over the lane / above a win or fail panel  # the in-game music volume (assets/audio/audio.json)
+SUB_Y, SUB_Y_TOP, SUB_Y_MID = 1310, 450, 1060  # subtitle centre: over the lane / above a win or fail panel  # the in-game music volume (assets/audio/audio.json)
 
 # terminal crops (x, y, w, h) in the 2566 x 1318 recording, by the segment's source start time
 # Left 1300 px of the 2566-px-wide recording, enlarged to 1040 px: big, readable text. Long lines
@@ -155,6 +157,22 @@ def end_card_png(path, scale=0.9):
     canvas.save(path)
 
 
+def cut_tag_png(path):
+    """A small dark pill under the HUD timer (top right): the in-game timer jumps at this cut."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    fonts = Fonts(36)
+    tw = width(plan.CUT_TAG, fonts)
+    x1, y0 = W - 24, 92
+    ImageDraw.Draw(img).rounded_rectangle((x1 - tw - 40, y0, x1, y0 + 60), 26, fill=(40, 28, 18, 200))
+    d = ImageDraw.Draw(img)
+    x = x1 - tw - 20
+    for ch in plan.CUT_TAG:
+        f = fonts.font(ch)
+        d.text((x, y0 + 9), ch, font=f, fill=(255, 236, 200))
+        x += f.getlength(ch)
+    img.save(path)
+
+
 def terminal_bg(path, box):
     x, y, w, h = box
     img = Image.new("RGB", (W, H), WARM)
@@ -165,14 +183,18 @@ def terminal_bg(path, box):
     img.save(path)
 
 
-def segment(i, seg, dst):
+def segment(i, seg, dst, tagged=False):
     src, a, b, _, subs = seg
     d = b - a
     pngs = []
+    if tagged:
+        p = WORK / "cut_tag.png"
+        cut_tag_png(p)
+        pngs.append((p, 0.0, min(2.0, d)))
     for k, (off, dur, text, *where) in enumerate(subs):
         p = WORK / f"{PREFIX}sub_{i:02d}_{k}.png"
         # default: over the lane, above the prop bar; "top": above a result panel (it spans ~560-1530)
-        y = SUB_Y_TOP if where and where[0] == "top" else SUB_Y
+        y = {"top": SUB_Y_TOP, "mid": SUB_Y_MID}.get(where[0] if where else "", SUB_Y)
         subtitle_png(text, p, y)
         pngs.append((p, off, min(off + dur, d)))
     inputs, chain, a_in = [], [], None
@@ -181,6 +203,9 @@ def segment(i, seg, dst):
         title_png(p, TITLE_SUB)
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d}", "-i", str(p)]
         chain.append(f"[0:v]fps={FPS},format=yuv420p[v0]")
+    elif src == "start_screen":
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d}", "-i", str(WORK / "start_screen.png")]
+        chain.append(f"[0:v]fps={FPS},scale={W}:{H},format=yuv420p[v0]")
     elif src == "architecture.png":
         frames = int(round(d * FPS))
         card = WORK / "end_card.png"
@@ -210,10 +235,9 @@ def segment(i, seg, dst):
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d}", "-i", str(p)]
         chain.append(f"[{last}][{n0 + k}:v]overlay=0:0:enable='between(t,{t0:.3f},{t1 - 0.02:.3f})'[s{k}]")
         last = f"s{k}"
-    chain.append(f"[{last}]fade=t=in:st=0:d={FADE},fade=t=out:st={d - FADE:.3f}:d={FADE},trim=duration={d},setpts=PTS-STARTPTS[v]")
+    chain.append(f"[{last}]trim=duration={d},setpts=PTS-STARTPTS[v]")
     if a_in:
-        chain.append(f"[{a_in}]aresample=44100,aformat=channel_layouts=stereo,apad,atrim=duration={d},"
-                     f"afade=t=in:st=0:d={FADE},afade=t=out:st={d - FADE:.3f}:d={FADE}[a]")
+        chain.append(f"[{a_in}]aresample=44100,aformat=channel_layouts=stereo,apad,atrim=duration={d}[a]")
     else:
         inputs += ["-f", "lavfi", "-t", f"{d}", "-i", "anullsrc=r=44100:cl=stereo"]
         chain.append(f"[{len([x for x in inputs if x == '-i']) - 1}:a]atrim=duration={d}[a]")
@@ -224,23 +248,34 @@ def segment(i, seg, dst):
 
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
-    parts, total = [], 0.0
+    start = WORK / "start_screen.png"
+    if not APPENDIX:  # the start screen as the game draws it (needs build/app/farm2)
+        run([str(ROOT / "build/app/farm2"), "--start-screen-shot", str(start)])
+    parts = []
     for i, seg in enumerate(SEGMENTS, 1):
         dst = WORK / f"{PREFIX}seg_{i:02d}.mkv"
-        segment(i, seg, dst)
+        segment(i, seg, dst, plan.jumped(SEGMENTS, i - 1))
         parts.append(dst)
-        total += seg[2] - seg[1]
         print(f"segment {i:2d}/{len(SEGMENTS)}  {seg[0]:<18s} {seg[1]:6.1f}-{seg[2]:6.1f} s", flush=True)
-    lst = WORK / f"{PREFIX}concat.txt"
-    lst.write_text("".join(f"file '{p}'\n" for p in parts))
-    joined = WORK / f"{PREFIX}joined.mkv"
-    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined)])
+    t_start, total = plan.starts(SEGMENTS)
+    # cross-dissolve chain: segment k starts plan.XFADE before segment k-1 ends (no black frames)
+    inputs, fc = [], []
+    for p in parts:
+        inputs += ["-i", str(p)]
+    vlast, alast = "0:v", "0:a"
+    for k in range(1, len(parts)):
+        fc.append(f"[{vlast}][{k}:v]xfade=transition=fade:duration={plan.XFADE}:offset={t_start[k]:.3f}[v{k}]")
+        fc.append(f"[{alast}][{k}:a]acrossfade=d={plan.XFADE}:c1=tri:c2=tri[a{k}]")
+        vlast, alast = f"v{k}", f"a{k}"
+    n = len(parts)
+    inputs += ["-stream_loop", "-1", "-i", str(MUSIC)]
     # one continuous music bed under everything (the takes' own audio is effects only)
-    fc = (f"[1:a]volume={MUSIC_GAIN},atrim=duration={total:.3f},afade=t=in:st=0:d=1,"
-          f"afade=t=out:st={total - 2.5:.3f}:d=2.5[m];[0:a][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0[a]")
-    run(["ffmpeg", "-v", "error", "-y", "-i", str(joined), "-stream_loop", "-1", "-i", str(MUSIC),
-         "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-         "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(OUT)])
+    fc.append(f"[{n}:a]volume={MUSIC_GAIN},atrim=duration={total:.3f},afade=t=in:st=0:d=1,"
+              f"afade=t=out:st={total - 2.5:.3f}:d=2.5[m]")
+    fc.append(f"[{alast}][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0[a]")
+    run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", f"[{vlast}]", "-map", "[a]",
+         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS),
+         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(OUT)])
     print(f"{OUT}  ({total:.1f} s planned)")
 
 

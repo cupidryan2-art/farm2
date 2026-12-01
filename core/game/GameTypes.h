@@ -50,7 +50,7 @@ enum class EventType : uint8_t {
     StateChanged,      // a = old state, b = new state
     Merged,            // entered the track
     FruitCollected,    // a = fruit id, b = column, c = color; t = exact contact time (tick fraction)
-    RefillCommitted,   // a = moves, b = moves from the supply pool (D39); plan via RuleEngine::drainRefills
+    RefillCommitted,   // a = moves, b = moves from the supply pool (D39), c = fallback moves along the ring (D52); plan via RuleEngine::drainRefills
     QuotaChanged,      // a = used, b = capacity
     Gone,              // drove off screen; quota released
     StashChanged,      // a = vehicle in the stash (or -1)

@@ -612,8 +612,12 @@ void RuleEngine::refillIfNeeded() {
     const bool ok = commitRefill(m_.board, plan, &why);
     FARM_ASSERT(ok, "planned refill failed validation: " + why);
     int fromSupply = 0;
-    for (const auto& m : plan.moves) fromSupply += m.fromSupply ? 1 : 0;
-    emit(EventType::RefillCommitted, kInvalidId, static_cast<int>(plan.moves.size()), fromSupply);
+    int alongRing = 0;
+    for (const auto& m : plan.moves) {
+        fromSupply += m.fromSupply ? 1 : 0;
+        alongRing += m.alongRing ? 1 : 0;
+    }
+    emit(EventType::RefillCommitted, kInvalidId, static_cast<int>(plan.moves.size()), fromSupply, alongRing);
     refills_.push_back(std::move(plan));
 }
 

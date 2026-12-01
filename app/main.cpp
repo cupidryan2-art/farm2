@@ -1055,6 +1055,11 @@ int main(int argc, char** argv) {
                 switch (e.type) {
                     case EventType::RefillCommitted:
                         if (e.b > 0) highlight("补给飞入 " + std::to_string(e.b) + " 个（补位共 " + std::to_string(e.a) + " 步）");
+                        if (e.c > 0) {
+                            static int fallbacks = 0;
+                            highlight("兜底补位（D52）第 " + std::to_string(++fallbacks) + " 次：" + std::to_string(e.c) +
+                                      " 格从相邻径向补入，逻辑 tick " + std::to_string(e.tick));
+                        }
                         break;
                     case EventType::PropUsed: highlight(e.a == 0 ? "道具：飞碟" : e.a == 1 ? "道具：抓钩" : "道具：刷新"); break;
                     case EventType::TimerTick:
