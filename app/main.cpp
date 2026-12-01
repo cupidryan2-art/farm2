@@ -31,6 +31,7 @@
 //                   mixed offline at their frame times (AAC). OUT "-": no video, hashes only.
 //   --frame-hashes PATH   with --render: one "frame hash" line per frame (determinism ctest)
 //   --no-hand       with --render: no pointer hand over the video
+//   --verbose       with --record-input: also print the window geometry (points, framebuffer, raylib sizes)
 //   --render-tail N with --render: frames rendered after the recording ends (default 30 = 0.5 s)
 //   --sound-check   with --replay (D44): every sound file decodes, and playing the replay through the
 //                   scene's buses, every event the audio view would sound has a file (no device needed)
@@ -128,6 +129,7 @@ struct Args {
     std::string renderIn, renderOut;    // step 5: --render IN OUT.mp4 (OUT "-": frame hashes only)
     std::string frameHashes;            // step 5: --frame-hashes PATH (one line per rendered frame)
     bool hand = true;                   // step 5: --no-hand hides the pointer hand in the video
+    bool verbose = false;               // --verbose: extra diagnostics (window geometry at the end of a recording)
     long long renderTail = 30;          // frames rendered after the last recorded one
     TickSpec recordUntil{true, 120};
     float recordScale = 1.f;
@@ -156,6 +158,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         if (k == "--assets") a.assets = next();
         else if (k == "--level") { a.level = next(); a.levelGiven = true; }
         else if (k == "--debug") a.debug = true;
+        else if (k == "--verbose") a.verbose = true;
         else if (k == "--replay") a.replay = next();
         else if (k == "--screenshot") a.screenshot = next();
         else if (k == "--at-tick") a.atTick = next();
@@ -1167,7 +1170,7 @@ int main(int argc, char** argv) {
             }
             std::ofstream(args.recordInput) << inputLog.toJson().dump() << "\n";
             std::printf("end of recording (frame %lld): %s\n", inputLog.frames, stateLine().c_str());
-            std::printf("window: %s\n", app::windowUnits().c_str());
+            if (args.verbose) std::printf("window: %s\n", app::windowUnits().c_str());
             std::printf("recorded input: %lld frames (%.1f s), %zu changes, %d presses -> %s\n  render: farm2 --render %s out.mp4\n",
                         inputLog.frames, static_cast<double>(inputLog.frames) / 60.0, inputLog.events.size(), presses,
                         args.recordInput.c_str(), args.recordInput.c_str());
