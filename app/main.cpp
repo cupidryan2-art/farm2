@@ -747,7 +747,10 @@ int main(int argc, char** argv) {
     farm2_viewport_metrics(m);
     InitWindow(m[0] > 0 ? m[0] : 540, m[1] > 0 ? m[1] : 960, "Farm 2");
 #else
-    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
+    // No MSAA hint: the game is drawn into the logical canvas (a render texture, never multisampled)
+    // and only that texture is drawn to the window, so MSAA on the window gave nothing; and without a
+    // GPU (CI virtual machines) macOS has no multisampled pixel format and window creation fails.
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE |
                    (offline || rendering ? FLAG_WINDOW_HIDDEN : 0));
     SetTraceLogLevel(LOG_WARNING);
     InitWindow(540, 960, "Farm 2");
