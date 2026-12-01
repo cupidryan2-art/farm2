@@ -17,7 +17,7 @@
 | 车尾容量牌不再压到相邻车角（D48 验收项） | 截图 `docs/images/phase45_c_L2.png` |
 | 调试内容只在 F1 面板里出现，默认关闭；面板放在屏幕底部，不挡停车场和轨道（F2 可切换） | 截图 `docs/images/phase45_f1_panel.png` |
 | 一处由录制暴露的显示问题：矮屏上 macOS 压扁窗口而 raylib 不知道，画面被纵向压扁、点击偏移约 40%；现在启动时按显示器调整窗口 | D49；ctest `render_recorded_clicks_dispatch_L1` |
-| 视频 | 0:02–1:55 三关游玩全程（车不压水果、不重叠，补位沿径向）；1:56–2:11 F1 调试面板显示中心线、接触点、冲突区和实时路线，F2 切换位置 |
+| 视频 | 0:02.02–1:55 三关游玩全程（车不压水果、不重叠，补位沿径向）；1:56–2:11 F1 调试面板显示中心线、接触点、冲突区和实时路线，F2 切换位置 |
 
 ### 1.2 动画流程和节奏合理
 
@@ -28,7 +28,7 @@
 | 车速按试玩反馈提到 12 px/tick，另有 ×2；×1 与 ×2 的结果逐 tick 相同 | ctest `speed_x1_x2_identical_L1/L2/L3`、`monkey_soak_x2_2min` |
 | 收集飞行、满载离场、补给飞入、道具（飞碟吊车、抓钩、刷新翻转）、失败 / 胜利面板、关卡过渡都有动画；音效 15 个 + 背景音乐，倒计时最后 10 秒有滴答 | `Sound events (D44): …` 三条、ctest `sound_check_L2_win / _L2_timeout / _L3_deadlock`；用户试玩确认（D44） |
 | 节奏：L1 教学关不限时；L2、L3 时限按"快速玩家通关中位数 × 1.5 / × 1.25"标定 | RULES 4.5 |
-| 视频 | 0:02–0:24 收集、补位（0:05 第一次补给飞入）；0:28 胜利面板；0:33 ×2；0:36 飞碟、0:42 刷新、0:49 抓钩；1:00 最后 10 秒变红滴答 → 1:05 超时 → 1:07 复活 |
+| 视频 | 0:02.02–0:24 收集、补位（0:05 第一次补给飞入）；0:28 胜利面板；0:33 ×2；0:36 飞碟、0:42 刷新、0:49 抓钩；1:00 最后 10 秒变红滴答 → 1:05 超时 → 1:07 复活 |
 
 ### 1.3 没有影响游戏玩法的重大 bug
 
@@ -42,9 +42,9 @@
 | 存档读档、回放确定：读档后继续 = 不存档；同一输入回放两次状态哈希相同；同一录制渲染两次逐帧相同 | `Snapshot: …`、`Replay: …`、ctest `save_state_L1`、`load_state_continues_L1`、`render_twice_identical`、`render_matches_recording_L1` |
 | 通过真实点击路径回放整局（L1–L3 胜利、L2/L3 死局、L2 超时） | ctest `gamescene_plays_L1/L2/L3`、`gamescene_fails_L2/L3`、`gamescene_fails_timeout_L2` |
 | 架构约束有测试守护：core 不 include 引擎头文件 | ctest `core_has_no_engine_includes` |
-| 视频 | 1:29 死局 → 1:32 复活、1:40 超时 → 1:41 复活、1:50 复活次数用完只能重试；2:13 存档、2:16 读档；2:18–2:30 ctest 27 项通过；2:30–2:47 farm_sim 失败率与求解器 |
+| 视频 | 1:29 死局 → 1:32 复活、1:40 超时 → 1:41 复活、1:50 复活次数用完只能重试；2:13 存档、2:16 读档；2:18–2:30 ctest 全部通过（录屏时共 27 项）；2:30–2:47 farm_sim 失败率与求解器 |
 
-全部测试：ctest 27 项全部通过；其中 `farm_tests` 跑 66 个单元测试用例（另有 1 个 slow 套件用例"烘焙的停车场 == 重新生成"，`-DFARM2_SLOW_TESTS=ON` 时运行）。
+全部测试：ctest 28 项全部通过（Ubuntu CI 和本机 Mac 跑全部 28 项；macOS CI 没有 OpenGL，跑不需要窗口的 4 项，见 README）；其中 `farm_tests` 跑 67 个单元测试用例（另有 1 个 slow 套件用例"烘焙的停车场 == 重新生成"，`-DFARM2_SLOW_TESTS=ON` 时运行）。编译警告：项目代码在 Apple Clang 21（本机与 macOS CI）和 GCC 13.3（Ubuntu CI）上开 `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` 均为 0 条；剩下的只来自第三方依赖（raylib 自带的 stb_vorbis 等）。CI：<https://github.com/cupidryan2-art/farm2/actions/runs/46597987861>。
 
 ### 1.4 交付项
 
@@ -70,7 +70,7 @@
 | 帧哈希只在同一台机器上可比 | 不同 GPU / 驱动的像素可能不同，`render_twice_identical` 比较的是同一台机器上的两次渲染 | 规则层的状态哈希与平台无关（`Rng: golden values are platform independent`） |
 | 依赖 raylib 5.5 内部的 GLFW | 点击锁存把 GLFW 的鼠标回调串在 raylib 的回调前面，换 raylib 版本需要复查 | `app/Platform.h` 写明原因；有 ctest 覆盖录制中的点击 |
 | 音效由 AI 按文件名和频谱挑选 | 音色可能不合适 | 用户已试玩，只换了 ×1 / ×2 切换音（D44） |
-| 只在 macOS + Apple Clang 上完整验证 | Linux（GCC / Clang）和 Windows 没有完整跑过编译和测试，可能遇到编译器差异或缺少系统库 | README 写明 Linux 需要的系统库和 `xvfb-run`；标准头文件已逐个补齐（不依赖间接 include）；编译开 `-Wall -Wextra -Wpedantic -Wshadow -Wconversion` 无警告 |
+| 平台覆盖有限 | macOS（Apple Clang 21）与 Ubuntu 24.04（GCC 13.3）均由 CI 验证，但 macOS CI 的虚拟机没有 OpenGL，游戏窗口相关的 24 项只在本机 Mac 和 Ubuntu（虚拟 X 服务器 + Mesa）上跑过；Windows 没有验证 | CI 两个平台全绿；README 写明 Linux 依赖和 `xvfb-run`；标准头文件逐个补齐；两种编译器上项目代码 0 警告 |
 | 只在桌面用鼠标测试过 | 手机触屏的点击精度、性能未在当前版本验证 | 网页版旧版本曾在 iPhone 上试玩（D34） |
 
 ## 4. 下一步

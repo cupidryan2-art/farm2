@@ -59,6 +59,7 @@
 | D48 | 精简版 C'：配色与车型约束、L3 构造性有解证明、难度与时限重新标定、容量牌 | 我（方案与取舍）；AI（实现、测量） | ✅ |
 | D49 | 录屏管线：录输入、离线渲染 | 我（目标和要求、发现录制验证不通过）；AI（帧时钟、输入文件格式、混音方式、排查与修复） | ✅ |
 | D50 | 模拟评分（82 分）后的修复 | 我（全部 6 条）；AI（实现、全局扫描范围、L2 无补给池时颜色数不满足容量的发现） | ✅ |
+| D51 | 第二轮模拟评分（86 分）后的修复 | 我（全部要求）；AI（实现；CI 中发现 macOS 虚拟机无 OpenGL 及标签方案、GCC 另两条警告、L1 证明尝试） | ✅ |
 
 > 正文按记录时间排列（D16–D22、D41–D49 的位置与编号顺序略有出入）；索引按编号排序。被后续决策取代或取消的条目标 🔁。
 
@@ -531,6 +532,19 @@
 - **未做**：倒计时滴答和超时音效放到 F（D44）。
 - **D46 修改**（我，2026-11-30）：L1 取消限时（`timeLimit` 可选）；L2 135 s、L3 100 s 是临时值，A 和 C 完成后用 1 秒反应的 `fast` 获胜用时中位数 × 1.5 / 1.25（C' 已标定：L2 145 s、L3 130 s，D48） 重新标定，结果写回本条。
 - **状态**：✅ 已实现并验证；D27 改为 🔁；时限待 A、C 之后重新标定（D46）。
+
+## D51 第二轮模拟评分（86 分）后的修复 ✅
+- **来源**：我（2026-12-01，按评分项给出的修改要求）。
+- **决定与实现**（我提要求，AI 实现）：
+  1. **仲裁证据如实化**：`test_engine.cpp` 里"两车同 tick"那个引擎测试，注释改为如实描述（后车被最小车距挡住，同一 tick 碰不到那一格，测的是"物理上先到的车收走、另一辆什么也不拿"）；`RuleEngine::resolveContacts` 移到公开接口（行为不变），新增 `resolveContacts: one column, two cars in one tick - …` 直接构造接触列表（不同小数时刻、时刻相同按 vehicleId、先到的车已满时顺延）。RULES 和 ARCHITECTURE 第 6 节写明：单车道最小车距大于每 tick 位移，同格同 tick 两车接触在几何上不会发生，这条仲裁是防御性设计。
+  2. **绘制层次**：看广告弹窗（复活 / 加车位）出现时不再画失败面板（`if (!d.held)`）；F1 调试绘制移到所有面板和菜单下面。
+  3. **编译警告**：`test_common.cpp` 改为拷贝构造（消除 GCC `-Wstringop-overflow`）；CI 上 GCC 又报出两条（F1 面板 `snprintf` 缓冲区、HUD 星星 int→float），一并修掉。项目代码在 Apple Clang 21 和 GCC 13.3 上 0 警告。
+  4. **CI**（`.github/workflows/ci.yml`）：Ubuntu 24.04 装 X11 / GL 开发包，Release 编译，`xvfb-run` 跑全部 28 项（含新增 `interactive_runs_and_exits`：交互模式运行 2 秒并正常退出，CI 没有音频设备，证明静音降级不崩）；macOS 编译全部目标，跑不需要窗口的 4 项。**发现与取舍**（AI）：GitHub 的 macOS 虚拟机没有 GPU，系统不提供任何 OpenGL 像素格式（"NSGL: Failed to find a suitable pixel format"），raylib 在 `InitWindow` 里崩溃；去掉无用的 MSAA 提示、试过 Intel 镜像（已无可用 runner）都不行，所以给开窗口的 24 项加 ctest 标签 `gui`，macOS CI 跑 `-LE gui`，这 24 项由 Ubuntu CI 和本机 Mac 覆盖。程序在窗口创建失败时改为打印原因并退出（码 3），stdout 改为行缓冲（日志不再在崩溃时丢失）。两个平台全绿：<https://github.com/cupidryan2-art/farm2/actions/runs/46597987861>。README 加 CI 徽章、"无图形环境"一节（`-DFARM2_BUILD_VIEW=OFF`，4 项测试）。
+  5. **测试与文档**：Leaving → Gone 的测试改为按车尾（中心减半车长、沿轨道方向）完全出屏判定，与 `World.cpp` 一致；RULES 抓钩一行写明它是道具对"收集满驶出才释放"的显式例外及理由；AI_USAGE 表格断行修好；ARCHITECTURE 第 5 节每一步补行号。
+  6. **视频**：全部素材重新渲染（5 条都 matches the recording），合成 `final_v6.mp4`（2:13 / 2:16 的字幕挪到暂停菜单上方；0:02 改为第一个非黑帧 0:02.02，其余时间点按剪辑表逐个复算无变化）；另出附加视频 `appendix_L2_uncut.mp4`（L2 完整一局 + 标题 + 关键事件字幕）。
+  7. **求解器措辞**：输出 "best found, NOT proven shortest"，文档和字幕里的"最短 35 步"属于夸大，全部改为"找到 35 步解（搜索预算内未证明最短）"；`farm_sim` 打印的 "shortest solution" 改为 "solution found … not proven shortest within the search budget"（证明了才打印 "shortest solution (proven)"）。L1 用 60 万节点也未能证明最短（找到 25 步解），照实写。
+- **提出者**：我（全部要求）；AI（实现；CI 中发现 macOS 虚拟机无 OpenGL 及标签方案、GCC 另两条警告、L1 证明尝试）。
+- **状态**：✅ ctest 28/28（本机 Mac、Ubuntu CI），macOS CI 4/4；`farm_tests` 67 个用例。
 
 ## D50 模拟评分（82 分）后的修复 ✅
 - **来源**：我（2026-12-01，按评分项给出 6 条修改要求）。

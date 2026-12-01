@@ -1,5 +1,7 @@
 # Farm 2 · 环形轨道模式 demo
 
+[![CI](https://github.com/cupidryan2-art/farm2/actions/workflows/ci.yml/badge.svg)](https://github.com/cupidryan2-art/farm2/actions/workflows/ci.yml)
+
 C++17 + raylib 5.5，CMake 构建。纯 C++ 玩法核心（`core/`，不依赖引擎）+ raylib 表现层（`view/`）+ 宿主模拟（`app/`）。
 
 > **评审入口是本 README**（下面的交付索引）。根目录的 `CLAUDE.md`（AI 协作规则）和 `FARM2_PLAN.md`（分阶段开发计划）是开发过程文件，`docs/PROGRESS.md` 是过程日志。
@@ -8,20 +10,24 @@ C++17 + raylib 5.5，CMake 构建。纯 C++ 玩法核心（`core/`，不依赖�
 
 | 交付项 / 考察项 | 题面要求 | 对应文件与章节 | 视频时间点 |
 |---|---|---|---|
-| 源码工程 | 可编译、可运行 | 本文"桌面版（macOS）"：构建、运行、测试命令；目录：`core/`、`view/`、`app/`、`tools/`、`tests/` | 2:18–2:30（ctest 27 项通过） |
+| 源码工程 | 可编译、可运行 | 本文"桌面版（macOS）"：构建、运行、测试命令；目录：`core/`、`view/`、`app/`、`tools/`、`tests/` | 2:18–2:30（录屏时 ctest 27 项全部通过；现在共 28 项，见 CI） |
 | 架构说明 | 核心模块职责、数据流、状态流、扩展点 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 1–4 节；主流程追踪（第 5 节）；架构图 [docs/images/architecture.png](docs/images/architecture.png) | 2:47–3:02（架构图） |
-| 能追踪到核心模块边界与主流程 | 从源码追踪 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 5 节（每一步的文件和函数）、第 6 节（一测评分要点对照表） | 全片字幕标出对应模块（如 0:02 `RuleEngine::moveTrack → resolveContacts`、0:08 `RefillPlanner`）；2:47 架构图 |
+| 能追踪到核心模块边界与主流程 | 从源码追踪 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 5 节（每一步的文件和函数）、第 6 节（一测评分要点对照表） | 全片字幕标出对应模块（如 0:02.02 `RuleEngine::moveTrack → resolveContacts`、0:08 `RefillPlanner`）；2:47 架构图 |
 | 扩展示例 | 新增一种道具要改哪些文件、类或模块 | [docs/EXTENSION_EXAMPLE.md](docs/EXTENSION_EXAMPLE.md)（彩虹炸弹） | — |
 | 自评说明 | 已完成、未完成、风险、下一步 | [docs/SELF_REVIEW.md](docs/SELF_REVIEW.md) | — |
 | AI 使用说明 | AI 参与环节、人工复核方式 | [docs/AI_USAGE.md](docs/AI_USAGE.md)；协作规则 [CLAUDE.md](CLAUDE.md) | — |
-| 考察项 1：对项目完成度的理解 | 没有明显的视觉穿帮、动画流程和节奏合理、没有影响玩法的重大 bug | [docs/SELF_REVIEW.md](docs/SELF_REVIEW.md)"已完成"（每条附测试名或视频时间点） | 0:02–1:55 游玩全程；1:56–2:11 F1 调试面板（中心线、接触点、冲突区、实时路线）；2:18–2:47 测试与模拟 |
-| 考察项 2：基于游戏理解自行补全规则 | 胜利和失败条件、水果收集和填补规则、停车场和轨道中车辆的运行规则 | [docs/RULES.md](docs/RULES.md) 第 1–3 节（题面原文 \| 我的设定及理由） | 胜负：0:27 胜利、1:05 超时 → 1:07 复活、1:29 死局 → 1:32 复活、1:50 复活次数用完；收集与填补：0:02 起（0:05 第一次补给飞入）；车辆规则：0:33 ×2、0:36 飞碟、0:42 刷新、0:49 抓钩 |
-| 运行效果录制视频 | 一份运行效果视频 | 成片 `final_v5.mp4`（3:02，1080 × 1920，60 fps，**单独提交，不在仓库和源码压缩包里**）；剪辑表 [docs/video/EDIT_PLAN.md](docs/video/EDIT_PLAN.md)、字幕 [docs/video/subtitles.srt](docs/video/subtitles.srt)；录制 → 渲染 → 合成的方法见本文"录屏" | 全片 |
+| 考察项 1：对项目完成度的理解 | 没有明显的视觉穿帮、动画流程和节奏合理、没有影响玩法的重大 bug | [docs/SELF_REVIEW.md](docs/SELF_REVIEW.md)"已完成"（每条附测试名或视频时间点） | 0:02.02–1:55 游玩全程；1:56–2:11 F1 调试面板（中心线、接触点、冲突区、实时路线）；2:18–2:47 测试与模拟 |
+| 考察项 2：基于游戏理解自行补全规则 | 胜利和失败条件、水果收集和填补规则、停车场和轨道中车辆的运行规则 | [docs/RULES.md](docs/RULES.md) 第 1–3 节（题面原文 \| 我的设定及理由） | 胜负：0:27 胜利、1:05 超时 → 1:07 复活、1:29 死局 → 1:32 复活、1:50 复活次数用完；收集与填补：0:02.02 起（0:05 第一次补给飞入）；车辆规则：0:33 ×2、0:36 飞碟、0:42 刷新、0:49 抓钩 |
+| 运行效果录制视频 | 一份运行效果视频 | 成片 `final_v6.mp4`（3:02，1080 × 1920，60 fps，**单独提交，不在仓库和源码压缩包里**）；剪辑表 [docs/video/EDIT_PLAN.md](docs/video/EDIT_PLAN.md)、字幕 [docs/video/subtitles.srt](docs/video/subtitles.srt)；录制 → 渲染 → 合成的方法见本文"录屏"。本表的时间点都按 `final_v6.mp4` 计，0:02.02 是片头标题卡淡出后的第一个非黑帧 | 全片 |
+| 附加视频（可选） | — | `appendix_L2_uncut.mp4`（1:49，单独提交）：L2 完整一局不剪辑（开头 2 s 标题卡，之后是录制的整局），关键事件配字幕：×2、三个道具、两次最后 10 秒 → 超时 → 复活、胜利 | 全片 |
 | 决策记录 | — | [docs/DECISIONS.md](docs/DECISIONS.md)（开头有索引，标明提出者） | — |
 
 ## 桌面版（macOS）
 
-前置条件：在 macOS（Apple Clang）上验证过（CMake 4.5、Apple Clang 21，从零克隆、编译、跑完全部测试）；Linux 需要 `libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`，无界面跑测试用 `xvfb-run`，未完整验证。
+前置条件：**macOS 和 Ubuntu 均由 CI 验证**（GitHub Actions，`.github/workflows/ci.yml`；最近一次成功运行：<https://github.com/cupidryan2-art/farm2/actions/runs/46597987861>）：
+
+- **Ubuntu 24.04（GCC 13.3）**：从零配置、Release 编译、在虚拟 X 服务器下跑**全部 28 项 ctest**（含打开游戏窗口的 24 项）。需要先装 `libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`，无界面机器用 `xvfb-run` 跑测试：`xvfb-run -a ctest --test-dir build --output-on-failure`。CI 上没有音频设备，游戏会静音运行（`interactive_runs_and_exits` 覆盖）。
+- **macOS（Apple Clang 21）**：CI 上从零配置、Release 编译全部目标，并跑不需要窗口的 4 项（规则核心的 67 个单元测试、求解器有解证明、时限内可胜、架构依赖检查）。GitHub 的 macOS 虚拟机没有 GPU，系统不提供任何 OpenGL 像素格式，所以要开窗口的 24 项（ctest 标签 `gui`）只能在真机上跑：在 Mac 上本地运行全部 28 项都通过。
 
 - **必需**：CMake ≥ 3.20、支持 C++17 的编译器（macOS 上是 Apple Clang，即 Xcode 命令行工具）。
 - **第一次配置需要联网**：CMake 的 FetchContent 会下载 raylib 5.5、nlohmann/json 3.11.3、doctest 2.4.11（之后离线也能编译）。
@@ -44,6 +50,22 @@ ctest --test-dir build --output-on-failure
 按键：P 暂停，S / L 存档 / 读档，R 重开，F1 调试面板，F2 切换调试面板位置（底部 / 顶部 / 只显示调试线）。
 
 > Mac 键盘的 F1、F2 默认是亮度等系统功能键，要按 **fn + F1 / fn + F2** 才会发给游戏（或在"系统设置 → 键盘"里打开"将 F1、F2 等键用作标准功能键"）。录制时同样如此。
+
+## 无图形环境
+
+没有显示器 / OpenGL 时，可以只编规则核心、离线模拟工具和单元测试（不下载 raylib，不编游戏窗口）：
+
+```bash
+cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release -DFARM2_BUILD_VIEW=OFF
+```
+```bash
+cmake --build build-core -j
+```
+```bash
+ctest --test-dir build-core --output-on-failure
+```
+
+预期：只生成 `farm_core`、`farm_tests`、`farm_sim` 三个目标；ctest 共 4 项全部通过（`levels_are_solvable`、`levels_winnable_in_time`、`core_has_no_engine_includes`、`farm_tests`），最后一行是 `100% tests passed out of 4`，本机约 30 秒。`./build-core/tools/farm_sim --level L2 --random 100 --policy fast` 可以直接跑难度统计。
 
 ## 录屏：录制 → 渲染（桌面版）
 

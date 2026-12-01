@@ -69,7 +69,7 @@ d.line((1020, 615, 1044, 600), fill=EDGE["view"], width=6)
 d.line((1020, 615, 1044, 630), fill=EDGE["view"], width=6)
 
 box(60, 1690, 340, 1880, "side", "tools/", ["farm_sim", "模拟 · 求解"])
-box(400, 1690, 680, 1880, "side", "tests/", ["doctest", "27 个 ctest"])
+box(400, 1690, 680, 1880, "side", "tests/", ["doctest · ctest", "CI 双平台"])
 box(700, 1690, 1020, 1890, "side", "assets/", ["layout.json", "关卡 · 美术", "音频"])
 img.save(OUT)
 print(OUT, img.size)
