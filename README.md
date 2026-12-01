@@ -1,9 +1,21 @@
 # Farm 2 · 环形轨道模式 demo
 
 C++17 + raylib 5.5，CMake 构建。纯 C++ 玩法核心（`core/`，不依赖引擎）+ raylib 表现层（`view/`）+ 宿主模拟（`app/`）。
-完整的规则说明见 `docs/RULES.md`，设计决策见 `docs/DECISIONS.md`。
 
-> 本 README 在 Phase 4 第 6 步会补全（操作说明、目录导览等）；目前写明构建、运行和网页版。
+## 交付索引
+
+| 交付项 / 考察项 | 题面要求 | 对应文件与章节 | 视频时间点 |
+|---|---|---|---|
+| 源码工程 | 可编译、可运行 | 本文"桌面版（macOS）"：构建、运行、测试命令；目录：`core/`、`view/`、`app/`、`tools/`、`tests/` | 待填 |
+| 架构说明 | 核心模块职责、数据流、状态流、扩展点 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 1–4 节；主流程追踪（第 5 节）；架构图 [docs/images/architecture.png](docs/images/architecture.png) | 待填 |
+| 能追踪到核心模块边界与主流程 | 从源码追踪 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 5 节（每一步的文件和函数）、第 6 节（一测评分要点对照表） | 待填 |
+| 扩展示例 | 新增一种道具要改哪些文件、类或模块 | [docs/EXTENSION_EXAMPLE.md](docs/EXTENSION_EXAMPLE.md)（彩虹炸弹） | — |
+| 自评说明 | 已完成、未完成、风险、下一步 | [docs/SELF_REVIEW.md](docs/SELF_REVIEW.md) | — |
+| AI 使用说明 | AI 参与环节、人工复核方式 | [docs/AI_USAGE.md](docs/AI_USAGE.md)；协作规则 [CLAUDE.md](CLAUDE.md) | — |
+| 考察项 1：对项目完成度的理解 | 没有明显的视觉穿帮、动画流程和节奏合理、没有影响玩法的重大 bug | [docs/SELF_REVIEW.md](docs/SELF_REVIEW.md)"已完成"（每条附测试名或视频时间点） | 待填 |
+| 考察项 2：基于游戏理解自行补全规则 | 胜利和失败条件、水果收集和填补规则、停车场和轨道中车辆的运行规则 | [docs/RULES.md](docs/RULES.md) 第 1–3 节（题面原文 \| 我的设定及理由） | 待填 |
+| 运行效果录制视频 | 一份运行效果视频 | 录制 → 渲染的方法见本文"录屏" | 全片 |
+| 决策记录 | — | [docs/DECISIONS.md](docs/DECISIONS.md)（开头有索引，标明提出者） | — |
 
 ## 桌面版（macOS）
 
@@ -46,7 +58,9 @@ ctest --test-dir build --output-on-failure
 - 自检：录制结束时打印 `end of recording (frame N): L1 tick T, state hash H` 和按下次数，并把这个结束状态写进文件；渲染跑到第 N 帧时打印同样一行并比较，一致显示 `matches the recording`，不一致显示 `MISMATCH` 且退出码为 1。之后的 tail 帧另打一行 `after 30 tail frames: …`。
 - 样例：`docs/video/sample_input.json`（脚本 `tools/make_sample_input.py` 生成，格式与录制文件相同）→ `docs/video/sample.mp4`。
 
-## 网页版（WebAssembly）
+## 网页版（WebAssembly，已停止维护）
+
+> 网页版只用于前期给朋友试玩，最后验证于 `5720221`；之后的玩法改动（限时、补给池、×2、音效、录屏等）没有同步，交付以桌面版为准（DECISIONS.md D45）。
 
 同一份代码用 Emscripten 编译成 WebAssembly（raylib PLATFORM_WEB，WebGL 2）。`core/` 与桌面版完全相同，网页相关的适配都在 `app/Platform.h`、`app/web/shell.html`：
 
