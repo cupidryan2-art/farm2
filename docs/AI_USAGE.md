@@ -136,9 +136,9 @@
 | `icon_clock.png` / `icon_prop_count.png` | 96×96 | 胜利面板统计卡：用时（闹钟）、使用道具（小礼盒） |
 | `hand_point.png` | 200×240 | L1 新手引导手指：白色卡通手套伸出食指向左上方点，蓝色袖口，指尖在图片左上角附近 |
 
-| `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光。D40 删除爱心制后不再使用（文件保留在 assets/ui） |
+| `icon_heart.png` | 256 | 顶栏爱心（Phase 4 爱心制新增）：红色立体爱心，粗描边、高光。D40 删除爱心制后不再使用，已从 `assets/ui` 删除（原图只留在本地 `assets_raw/`，不发布） |
 
-- **用户用 AI 生图工具生成的图标**（13 张，`assets_raw/icons/`，由用户使用 AI 生图工具生成，按上表清单命名；处理后在 `assets/ui/`，全部已接入）：
+- **用户用 AI 生图工具生成的图标**（13 张，`assets_raw/icons/`，由用户使用 AI 生图工具生成，按上表清单命名；处理后在 `assets/ui/`；icon_heart 随爱心制删除，现发布 12 张，全部已接入）：
   - 处理：`tools/process_icons.py`。7 张自带真实透明通道（icon_heart、icon_ad、icon_claw、icon_clock、icon_revive、icon_ufo、hand_point），按 alpha > 8 的可见范围裁边、留 4 px、在预乘 alpha 下缩放（长边 256 px，手指 320 px），避免软边出现黑边或白边。
   - 6 张的"透明棋盘格"是画进 RGB 里的（claw_open、claw_closed、ufo_side、icon_shuffle、icon_pause、icon_prop_count），先去底：从图像边缘泛洪填充浅色、无彩色的棋盘格（图标的粗深色描边会挡住填充）；被描边围住的洞（刷新箭头中间、合拢的抓钩爪子之间）只有在明暗按格子交替（7–24 px 滞后自相关 ≤ −0.5）时才算背景，所以白色高光和银色金属不会被挖掉；描边外 2–3 px 的抗锯齿边按"离棋盘格亮度有多远"反算 alpha，颜色取最近的实心前景色，不留浅色毛边。
   - 检查：`python3 tools/process_icons.py --check out.png` 把每张图放在深色、米色、品红三种底色上拼成总览（`docs/images/phase4_icons.png`），并逐张放大 3 倍检查边缘（抓钩爪间、刷新箭头中间、飞碟边缘、礼盒）：没有白边或棋盘格残留。

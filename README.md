@@ -14,12 +14,17 @@ C++17 + raylib 5.5，CMake 构建。纯 C++ 玩法核心（`core/`，不依赖�
 | AI 使用说明 | AI 参与环节、人工复核方式 | [docs/AI_USAGE.md](docs/AI_USAGE.md)；协作规则 [CLAUDE.md](CLAUDE.md) | — |
 | 考察项 1：对项目完成度的理解 | 没有明显的视觉穿帮、动画流程和节奏合理、没有影响玩法的重大 bug | [docs/SELF_REVIEW.md](docs/SELF_REVIEW.md)"已完成"（每条附测试名或视频时间点） | 0:02–1:55 游玩全程；1:56–2:11 F1 调试面板（中心线、接触点、冲突区、实时路线）；2:18–2:47 测试与模拟 |
 | 考察项 2：基于游戏理解自行补全规则 | 胜利和失败条件、水果收集和填补规则、停车场和轨道中车辆的运行规则 | [docs/RULES.md](docs/RULES.md) 第 1–3 节（题面原文 \| 我的设定及理由） | 胜负：0:27 胜利、1:05 超时 → 1:07 复活、1:29 死局 → 1:32 复活、1:50 复活次数用完；收集与填补：0:02 起（0:05 第一次补给飞入）；车辆规则：0:33 ×2、0:36 飞碟、0:42 刷新、0:49 抓钩 |
-| 运行效果录制视频 | 一份运行效果视频 | 成片 3:02（1080 × 1920，60 fps）；剪辑表 [docs/video/EDIT_PLAN.md](docs/video/EDIT_PLAN.md)、字幕 [docs/video/subtitles.srt](docs/video/subtitles.srt)；录制 → 渲染 → 合成的方法见本文"录屏" | 全片 |
+| 运行效果录制视频 | 一份运行效果视频 | 成片 `final_v4.mp4`（3:02，1080 × 1920，60 fps，**单独提交，不在仓库和源码压缩包里**）；剪辑表 [docs/video/EDIT_PLAN.md](docs/video/EDIT_PLAN.md)、字幕 [docs/video/subtitles.srt](docs/video/subtitles.srt)；录制 → 渲染 → 合成的方法见本文"录屏" | 全片 |
 | 决策记录 | — | [docs/DECISIONS.md](docs/DECISIONS.md)（开头有索引，标明提出者） | — |
 
 ## 桌面版（macOS）
 
-环境：CMake ≥ 3.20、Apple Clang（Xcode 命令行工具）、Python 3（资源工具）。依赖（raylib 5.5、nlohmann/json 3.11.3、doctest 2.4.11）在第一次配置时自动下载。
+前置条件（已在 macOS、CMake 4.5、Apple Clang 21 上从零克隆验证；只测过 macOS）：
+
+- **必需**：CMake ≥ 3.20、支持 C++17 的编译器（Apple Clang，即 Xcode 命令行工具）。
+- **第一次配置需要联网**：CMake 的 FetchContent 会下载 raylib 5.5、nlohmann/json 3.11.3、doctest 2.4.11（之后离线也能编译）。
+- **可选**：ffmpeg（需带 libx264 和 aac 编码器），只有录屏渲染（`--render`）和视频合成要用，编译、运行、测试都不需要。
+- **可选**：Python 3 + Pillow、fontTools、numpy、scipy、scikit-image，只用于重新生成资源的 `tools/*.py`；处理好的 `assets/` 已经提交，正常编译运行不需要。`tools/compose_video.py` 还依赖本地的原始素材（`assets_raw/`、`takes/`），不随仓库提供。
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -59,7 +64,7 @@ ctest --test-dir build --output-on-failure
 - 录完结尾多渲染 0.5 秒（`--render-tail N` 改帧数）。
 - 录制时游戏按"每帧 1/60 秒"推进（与渲染同一套计算），机器卡顿时游戏会相应变慢，但录出的视频不受影响。
 - 自检：录制结束时打印 `end of recording (frame N): L1 tick T, state hash H` 和按下次数，并把这个结束状态写进文件；渲染跑到第 N 帧时打印同样一行并比较，一致显示 `matches the recording`，不一致显示 `MISMATCH` 且退出码为 1。之后的 tail 帧另打一行 `after 30 tail frames: …`。
-- 成片合成：`python3 tools/make_edit_plan.py`（剪辑表 + 字幕，`docs/video/`）→ 各条素材另渲染一份只有音效的 WAV（`--render-audio takes/edit/<名>.sfx.wav --no-music`）→ `python3 tools/compose_video.py`（截取拼接、字幕烧录、段间 0.2 s 淡入淡出、背景音乐跨段连续，输出 `takes/final_v3.mp4`）。
+- 成片合成：`python3 tools/make_edit_plan.py`（剪辑表 + 字幕，`docs/video/`）→ 各条素材另渲染一份只有音效的 WAV（`--render-audio takes/edit/<名>.sfx.wav --no-music`）→ `python3 tools/compose_video.py`（截取拼接、字幕烧录、段间 0.2 s 淡入淡出、背景音乐跨段连续，输出 `takes/final_v4.mp4`）。
 - 样例：`docs/video/sample_input.json`（脚本 `tools/make_sample_input.py` 生成，格式与录制文件相同）→ `docs/video/sample.mp4`。
 
 ## 网页版（WebAssembly，已停止维护）

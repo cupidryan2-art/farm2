@@ -6,7 +6,8 @@ farm2 --render-log (takes/*.highlights.txt)."""
 import pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# (source, in, out, what is on screen, [(offset within the segment, duration, subtitle)])
+# (source, in, out, what is on screen, [(offset within the segment, duration, subtitle[, "top"])])
+# "top": the subtitle goes above a result panel (win / fail / revive) instead of the default spot
 SEG = [
     ("title", 0.0, 2.0, "片头标题卡：Farm 二测 · 环形轨道模式 / C++17 + raylib · 邱睿劼", []),
     ("t1_L1", 0.0, 16.0, "L1 开局、点车、车经过内圈收集；2.9 s 第一次补给飞入",
@@ -16,7 +17,7 @@ SEG = [
     ("t1_L1", 20.0, 26.0, "21.3 s 补给飞入 6 个",
      [(0, 6, "补位按依赖顺序播放，水果落位后才可收集\nreadyTick")]),
     ("t1_L1", 59.0, 65.8, "62.2 s 胜利面板",
-     [(0, 6.8, "L1 胜利：场上和补给池都收完")]),
+     [(0, 6.8, "L1 胜利：场上和补给池都收完", "top")]),
     ("t2_L2", 0.0, 4.0, "1.5 s 切回 ×1，1.9 s 切到 ×2",
      [(0, 4, "×1 / ×2 只是表现层倍率，规则逐 tick 相同\nctest speed_x1_x2_identical")]),
     ("t2_L2", 7.0, 25.0, "8.5 s 飞碟，14.7 s 刷新，21.1 s 抓钩",
@@ -27,20 +28,20 @@ SEG = [
      [(0, 6, "补给池持续补入，顶栏 = 场上 + 补给池\nBoardModel")]),
     ("t2_L2", 70.0, 80.0, "71.1 s 最后 10 秒，76.1 s 超时失败，78.5 s 复活",
      [(0, 5, "最后 10 秒：倒计时变红、每秒滴答\nTimerTick → EventBus → AudioView"),
-      (5, 5, "超时 → 看广告复活 +30 秒\nIGameHost::requestRevive")]),
+      (5, 5, "超时 → 看广告复活 +30 秒\nIGameHost::requestRevive", "top")]),
     ("t2_L2", 92.0, 97.0, "93.5 s 第二次超时，95.1 s 再复活",
-     [(0, 5, "第二次超时，再复活一次\n每关 2 次，超时和死局共用")]),
+     [(0, 5, "第二次超时，再复活一次\n每关 2 次，超时和死局共用", "top")]),
     ("t2_L2", 102.0, 106.9, "103.0 s 胜利",
-     [(0, 4.9, "L2 胜利（复活过，最多两星）")]),
+     [(0, 4.9, "L2 胜利（复活过，最多两星）", "top")]),
     ("t4_L3_deadlock", 0.0, 16.0, "L3 开局（7 色、每圈 3 段）；10.4 s 死局失败，13.8 s 复活",
      [(0, 8, "L3 困难：7 种颜色，急需颜色埋在停车场深处"),
-      (8, 8, "死局：全场静止且无车可用才判定\n复活 +1 名额")]),
+      (8, 8, "死局：全场静止且无车可用才判定\n复活 +1 名额", "top")]),
     ("t4_L3_deadlock", 17.0, 21.0, "17.5 s 飞碟",
      [(0, 4, "用飞碟挖出埋在深处的急需颜色")]),
     ("t4_L3_deadlock", 72.0, 76.0, "73.4 s 超时，74.8 s 复活",
-     [(0, 4, "超时 → 复活（本关第 2 次）")]),
+     [(0, 4, "超时 → 复活（本关第 2 次）", "top")]),
     ("t4_L3_deadlock", 83.0, 95.7, "84.8 s 最后 10 秒，89.8 s 第三次失败，面板提示复活次数已用完",
-     [(0, 6, "最后 10 秒……"), (6, 6.7, "第三次失败：复活次数已用完，只能重试")]),
+     [(0, 6, "最后 10 秒……"), (6, 6.7, "第三次失败：复活次数已用完，只能重试", "top")]),
     ("t5_engineering", 1.0, 10.0, "1.9 s F1 调试面板打开",
      [(0, 9, "F1 调试面板：中心线、接触点、冲突区、路线")]),
     ("t5_engineering", 11.0, 14.0, "12.1 s F2 → 顶部",
@@ -80,8 +81,8 @@ def main():
     rows, srt, t0, n = [], [], 0.0, 0
     for i, (src, a, b, what, subs) in enumerate(SEG, 1):
         d = b - a
-        rows.append(f"| {i} | {mmss(t0)}–{mmss(t0 + d)} | `{SRC[src]}` | {mmss(a)}–{mmss(b)} | {d:.1f} s | {what} | {' / '.join(s for _, _, s in subs) or '—'} |")
-        for off, dur, text in subs:
+        rows.append(f"| {i} | {mmss(t0)}–{mmss(t0 + d)} | `{SRC[src]}` | {mmss(a)}–{mmss(b)} | {d:.1f} s | {what} | {' / '.join(s[2] for s in subs) or '—'} |")
+        for off, dur, text, *_ in subs:
             n += 1
             srt.append(f"{n}\n{ts(t0 + off)} --> {ts(t0 + min(off + dur, d))}\n{text}\n")
         t0 += d

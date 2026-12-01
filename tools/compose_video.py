@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Composes the final video from docs/video/EDIT_PLAN (tools/make_edit_plan.py SEG list):
-1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v3.mp4 (not committed).
+1080x1920, 60 fps, H.264 CRF 18 + AAC -> takes/final_v4.mp4 (not committed).
 
 - game segments: takes/<take>.mp4 picture + takes/edit/<take>.sfx.wav (sound effects only, from
   farm2 --render ... --render-audio X --no-music), so ONE music track can run under the whole cut
@@ -9,7 +9,7 @@
 - every segment fades in and out over 0.2 s (picture and effects); the music does not restart
 - terminal segments: cropped, enlarged and centred on a warm background
 - end card: docs/images/architecture.png with a slow push-in; title card first (2 s)
-Usage: python3 tools/compose_video.py [--out takes/final_v3.mp4]
+Usage: python3 tools/compose_video.py [--out takes/final_v4.mp4]
 """
 import pathlib
 import subprocess
@@ -22,13 +22,14 @@ import make_edit_plan as plan  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK = ROOT / "takes/edit"
-OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "takes/final_v3.mp4")
+OUT = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "takes/final_v4.mp4")
 W, H, FPS, FADE = 1080, 1920, 60, 0.2
 ZCOOL = str(ROOT / "assets_raw/zcool_kuaile/ZCOOLKuaiLe-Regular.ttf")
 FALLBACK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 WARM = (247, 233, 208)
 MUSIC = ROOT / "assets/audio/music_happy_clappy.ogg"
-MUSIC_GAIN = 0.22  # the in-game music volume (assets/audio/audio.json)
+MUSIC_GAIN = 0.22
+SUB_Y, SUB_Y_TOP = 1310, 450  # subtitle centre: over the lane / above a win or fail panel  # the in-game music volume (assets/audio/audio.json)
 
 # terminal crops (x, y, w, h) in the 2566 x 1318 recording, by the segment's source start time
 # Left 1300 px of the 2566-px-wide recording, enlarged to 1040 px: big, readable text. Long lines
@@ -159,9 +160,11 @@ def segment(i, seg, dst):
     src, a, b, _, subs = seg
     d = b - a
     pngs = []
-    for k, (off, dur, text) in enumerate(subs):
+    for k, (off, dur, text, *where) in enumerate(subs):
         p = WORK / f"sub_{i:02d}_{k}.png"
-        subtitle_png(text, p, 1660 if src == "architecture.png" else 1310, band=src == "architecture.png")
+        # default: over the lane, above the prop bar; "top": above a result panel (it spans ~560-1530)
+        y = SUB_Y_TOP if where and where[0] == "top" else SUB_Y
+        subtitle_png(text, p, y)
         pngs.append((p, off, min(off + dur, d)))
     inputs, chain, a_in = [], [], None
     if src == "title":

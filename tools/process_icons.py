@@ -33,7 +33,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-TRANSPARENT = ["icon_heart", "icon_ad", "icon_claw", "icon_clock", "icon_revive", "icon_ufo", "hand_point"]
+# icon_heart (the hearts rule, D27) is no longer shipped: hearts were replaced by the time limit (D40)
+TRANSPARENT = ["icon_ad", "icon_claw", "icon_clock", "icon_revive", "icon_ufo", "hand_point"]
 CHECKERBOARD = ["claw_open", "claw_closed", "ufo_side", "icon_shuffle", "icon_pause", "icon_prop_count"]
 # longer side in assets/ui (in-game sprites are drawn larger than the button icons)
 SIZES = {"ufo_side": 512, "claw_open": 384, "claw_closed": 384, "hand_point": 320}
